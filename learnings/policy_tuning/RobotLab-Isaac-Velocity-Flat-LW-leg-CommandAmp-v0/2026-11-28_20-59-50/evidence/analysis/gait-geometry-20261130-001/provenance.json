@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "checkpoint_pair": [
+    "2026-11-28_00-51-17",
+    "2026-11-28_20-59-50"
+  ],
+  "dataset_sha256": "5bc49a2256b4d09796409880dc5bea5278681888398a293604892b263f012c44",
+  "command_set": "21 held moving conditions including three nominal controls, plus two standing conditions. Sixteen candidate environments each. Both policies have full-population foot telemetry in 13 moving conditions.",
+  "paired_moving": 13,
+  "unique_commands_paired": 10,
+  "paired_env_cases": 208,
+  "num_env_cases_with_larger_error": 201,
+  "training_control_step_s": 0.02,
+  "expert_layout": "left_foot_link and right_foot_link origins in full base frame, columns 22:25 and 25:28 of the 28-d AMP sample",
+  "mean_width_m": "signed y_left - y_right in the full base frame, positive when left is left of right; mean of all frames and 16 environment IDs",
+  "expert": "exact command grid clip, training loader [CruiseStart,BrakeStart) or the entire stand clip. The optional next-window weighting recomputes sampling multiplicity for all ten-frame next windows.",
+  "expert_max_window_weighting_change_m": 0.00020602976203593082,
+  "width_quantiles": "width_p05, width_p95 are quantiles over all control-step samples; env_mean_p10/p90 are quantiles of per-env means",
+  "episode_window": "last 6 s of held movement, 2 to 14 s of stand, no reset-crossing cases",
+  "heading_width": "world foot displacement projected onto instantaneous heading-lateral unit vector",
+  "touchdown": "load > 5 N and 5-frame median filter. Touchdown separation uses simultaneous foot origins in the horizontal heading frame. Successive placement width projects the vector between consecutive opposite touchdown positions on the mean lateral heading across both touchdowns, intervals 0.24 to 0.60 s. These two policy measures are intentionally separate from the expert full-body-width measure because expert AMP frames have no measured contact loads.",
+  "cadence_hz": "per-env inverse mean same-foot touchdown interval for 0.60 to 1.04 s cycles, averaged across envs",
+  "swing_relative_z_diff_p95_m": "P95 of absolute left-right foot-height difference in the full body frame. It includes body roll and is not ground clearance.",
+  "reward": "exact feet_distance_y_exp with left/right desired body y +0.20/-0.20 m, std 0.5 m; policy values checked frame by frame against logged per-term weight 3.0; expert values calculated from the same equation",
+  "hip_angles": "degrees relative to the nominal hip joint offset on axes right/left hip, both defined as -x in the URDF",
+  "dependencies": [
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_20-59-50/evaluations/commandamp-50000-lerp045-paired-20261130-001/analysis/paired-results.json",
+      "sha256": "1a5883a67674efb2f23c36bfa23e596ca1b6378980bc48f04fcd576bc08c8905"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_20-59-50/evaluations/commandamp-50000-lerp045-paired-20261130-001/manifest.json",
+      "sha256": "501531d7498897458e2b1a36b16a36fba39b91786e9f81c76c014eeabf554083"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/evaluations/commandamp-50000-paired-flat-20261128-001/manifest.json",
+      "sha256": "7e765e60245d6a9a273c88ae589a58676352fff61a3b899ec68ca1bf977a9ee7"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/evaluations/commandamp-50000-underspeed-20261128-002/manifest.json",
+      "sha256": "b834fb833323050823fbfd8f9607249c79972e4aea43e5a2ccc5d9c7cbba9671"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/source/robot_lab/robot_lab/datasets/LW/lw_grid153_125hz_tracking_002_heading_velocity/SHA256SUMS",
+      "sha256": "207112567fa5a31e862f3882205d6d45e4822570cfde09c81c12f16bf9d21f44"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/source/robot_lab/robot_lab/datasets/LW/lw_grid153_125hz_tracking_002_heading_velocity/README.md",
+      "sha256": "b923a9c11a8a82963a4916abef75c6de04324288ab45f3ecd8bfd2b6c1a09761"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/rsl_rl/rsl_rl/utils/command_amp_loader.py",
+      "sha256": "20f5da4c63d93434a70e7d472b02d6460650472fc4acdc3338a38bef6a9e4005"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-28_00-51-17/params/env.yaml",
+      "sha256": "5ccf23096070950a1139d45fe193b9d7dc0ee7235117fa5c46c6e9a9e81cb30d"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-28_00-51-17/params/agent.yaml",
+      "sha256": "4f03d0fd97f5c49c207c236226c8bc2fc20a133dfb77000ef1ee779a14e40aa2"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-28_20-59-50/params/env.yaml",
+      "sha256": "32318995811373d25f1506ac66712f88799efdb7c94066104acf224ed651653c"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-28_20-59-50/params/agent.yaml",
+      "sha256": "ff9d571bae0c7f0d11638ef2edb165edb03a41b396739788b89aa76bee4a057f"
+    }
+  ],
+  "products": [
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_20-59-50/evidence/analysis/gait-geometry-20261130-001/foot-geometry.csv",
+      "sha256": "d2534664ac3e20d14aa31f12bf15d9e51db6861f3b78857f34a237daee3f1258"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_20-59-50/evidence/analysis/gait-geometry-20261130-001/paired-width-changes.csv",
+      "sha256": "664837a49aee8f9647ae8643d427b13732288a36dc046e590bd786a0800de553"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_20-59-50/evidence/analysis/gait-geometry-20261130-001/expert-foot-width.png",
+      "sha256": "9b9b55d00f1c1e3c0909e5a47380874c7392c6c63faf3f2c41bc7c68c6c15fe7"
+    }
+  ]
+}
