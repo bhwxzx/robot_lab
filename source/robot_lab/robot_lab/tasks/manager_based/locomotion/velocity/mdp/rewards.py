@@ -528,6 +528,21 @@ def feet_distance_y_exp(
     return reward
 
 
+def feet_lateral_distance_penalty(
+    env: ManagerBasedRLEnv, min_width: float, asset_cfg: SceneEntityCfg
+) -> torch.Tensor:
+    """Squared shortfall below the minimum signed lateral foot spacing (metres) in the heading frame.
+
+    The body selector must provide the left foot first and the right foot second.
+    """
+    asset: Articulation = env.scene[asset_cfg.name]
+    left_xy, right_xy = asset.data.body_link_pos_w[:, asset_cfg.body_ids, :2].unbind(dim=1)
+    delta_xy = left_xy - right_xy
+    heading = asset.data.heading_w
+    width = heading.cos() * delta_xy[:, 1] - heading.sin() * delta_xy[:, 0]
+    return (min_width - width).clamp_min(0.0).square()
+
+
 def feet_distance_xy_exp(
     env: ManagerBasedRLEnv,
     stance_width: float,

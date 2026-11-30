@@ -214,7 +214,7 @@ class LWLegCommandsCfg(CommandsCfg):
 
     base_velocity = mdp.UniformVelocityCommandCfg(
         asset_name="robot",
-        resampling_time_range=(10.0, 10.0), # (3.0, 15.0)
+        resampling_time_range=(3.0, 15.0), # (3.0, 15.0)
         rel_standing_envs=0.02,
         rel_heading_envs=1.0,
         heading_command=False,
@@ -276,6 +276,15 @@ class LWLegRewardsCfg(RewardsCfg):
         func=mdp.feet_distance_penalize,
         weight=0.0,
         params={"min_feet_distance": 0.115,"feet_links_name": [".*_foot_link"]}
+    )
+
+    feet_lateral_distance_penalty = RewTerm(
+        func=mdp.feet_lateral_distance_penalty,
+        weight=0.0,
+        params={
+            "min_width": 0.0,
+            "asset_cfg": SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True),
+        },
     )
 
     stop_motion = RewTerm(func=mdp.stop_motion, weight=0.0)
@@ -2125,6 +2134,7 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
             params={"gait_freq": 1.25, "vel_command_name": "base_velocity", "vel_threshold": 0.1},
         )
 
+        # 特权观测
         base_lin_vel_heading = ObsTerm(func=mdp.base_link_velocity_heading, params={"linear_only": True})
 
         height_scan = ObsTerm(
@@ -2285,7 +2295,9 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         
 
         # Rewards
-        self.rewards.upward.weight = 1.0
+        self.rewards.upward.weight = 0.0
+        self.rewards.is_terminated.weight = -200.0
+        self.rewards.keep_alive.weight = 0.15
 
         # Root penalties
         self.rewards.lin_vel_z_l2.weight = -1.0
@@ -2296,12 +2308,12 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.base_height_l2.params["asset_cfg"].body_names = [self.base_link_name]
 
         # Joint penalties
-        self.rewards.joint_torques_l2.weight = -8e-5
+        self.rewards.joint_torques_l2.weight = -1.25e-5
         self.rewards.joint_torques_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
         self.rewards.joint_torques_wheel_l2.weight = -1.6e-4
         self.rewards.joint_torques_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
 
-        self.rewards.joint_acc_l2.weight = -1e-6
+        self.rewards.joint_acc_l2.weight = -2.5e-7
         self.rewards.joint_acc_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
         self.rewards.joint_acc_wheel_l2.weight = -1.5e-7
         self.rewards.joint_acc_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
@@ -2319,6 +2331,9 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.stop_motion.weight = -3.0
         self.rewards.stand_still.weight = -3.0
         self.rewards.stand_still.params["asset_cfg"].joint_names = self.joint_names_without_wheels
+
+        self.rewards.joint_deviation_hip.weight = -0.3
+        self.rewards.joint_deviation_hip.params["asset_cfg"].joint_names = ["right_hip_joint", "left_hip_joint"]
 
         self.rewards.joint_pos_penalty.weight = -0.5
         self.rewards.joint_pos_penalty.params["asset_cfg"].joint_names = self.joint_names_without_wheels
@@ -2357,7 +2372,7 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.feet_height_body.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_height_body.params["target_height"] = -0.5
         self.rewards.feet_distance_y_exp.weight = 0.0
-        self.rewards.feet_distance_y_exp.params["stance_width"] = 0.40
+        self.rewards.feet_distance_y_exp.params["stance_width"] = 0.42
         self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_distance_penalize.weight = 0.0
         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.2

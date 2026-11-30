@@ -25,7 +25,8 @@ def load_tensor_math():
     sys.modules[module.__name__] = module  # Warp needs the original filename for kernel compilation.
     for path, functions in (
         (SOURCE, ("_contact_motion", "swing_clearance_score", "feet_clearance_reward", "terrain_height_below")),
-        (SOURCE.with_name("rewards.py"), ("base_height_l2", "foot_landing_vel", "foot_impact_reduction")),
+        (SOURCE.with_name("rewards.py"), ("base_height_l2", "foot_landing_vel", "foot_impact_reduction",
+                                          "feet_lateral_distance_penalty")),
     ):
         nodes = [node for node in ast.parse(path.read_text()).body
                  if (isinstance(node, ast.FunctionDef) and node.name in functions)
@@ -38,6 +39,25 @@ MATH = load_tensor_math()
 
 
 class FootRewardTests(unittest.TestCase):
+    def test_signed_lateral_width_during_walking_and_standing(self):
+        heading = torch.tensor([0., 0., 0., math.pi / 2, -math.pi / 2])
+        # Heading-frame widths: .42, .35, .20, .20 and -.10 m. Vary forward stride and foot height independently.
+        left_minus_right = torch.tensor([[0., .42, 0.], [0., .35, 0.], [.6, .2, .15],
+                                        [-.2, .6, -.15], [-.1, .2, .4]])
+        positions = torch.tensor([1., -2., .5]).repeat(5, 3, 1)
+        positions[:, 2] += left_minus_right
+        data = types.SimpleNamespace(body_link_pos_w=positions, heading_w=heading)
+        commands = torch.zeros(5, 3)
+        commands[2, 0] = .3  # Same narrow stance while walking (row 2) and after release (row 3).
+        env = types.SimpleNamespace(scene={"robot": types.SimpleNamespace(data=data)},
+                                    command_manager=types.SimpleNamespace(get_command=lambda name: commands))
+        feet = types.SimpleNamespace(name="robot", body_ids=[2, 0])
+
+        penalty = MATH.feet_lateral_distance_penalty(env, .35, feet)
+        torch.testing.assert_close(penalty, torch.tensor([0., 0., .15**2, .15**2, .45**2]))
+        penalty = MATH.feet_lateral_distance_penalty(env, .20, feet)
+        torch.testing.assert_close(penalty, torch.tensor([0., 0., 0., 0., .30**2]))
+
     def test_legacy_checkpoint_link_target_is_converted_once(self):
         class RecordedTerm:
             legacy_sole_offset = -.071
