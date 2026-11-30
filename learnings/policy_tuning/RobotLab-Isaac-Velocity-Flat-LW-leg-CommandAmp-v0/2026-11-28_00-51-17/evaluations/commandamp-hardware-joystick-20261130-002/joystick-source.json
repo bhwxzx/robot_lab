@@ -1,0 +1,55 @@
+{
+  "evaluation_checkout": "72d34fa9473f9b1cbef0e794986dc85f00909aab",
+  "frames": [
+    {
+      "count": 2343,
+      "first_bag_s": 41.284159707,
+      "first_index": 2064,
+      "last_bag_s": 88.128202905,
+      "last_index": 4406,
+      "max_timestamp_deviation_from_20ms_ms": 4.092994000004069,
+      "scope": "policy"
+    },
+    {
+      "count": 4815,
+      "first_bag_s": 0.0,
+      "first_index": 0,
+      "last_bag_s": 96.288813902,
+      "last_index": 4814,
+      "max_timestamp_deviation_from_20ms_ms": 8.882333999991943,
+      "scope": "full"
+    }
+  ],
+  "hardware_manifest": {
+    "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261130-152338-biped-walking-left-lean/manifest.json",
+    "sha256": "3b12252eed4d8dc6c9565dbdfe111d9f3d60ce43067bb9efbe6b8fa462840a28"
+  },
+  "hardware_repository_commit": "d7f5963f7c15d77b211f80d6aa0d5cc7e68ba120",
+  "release": "lw-release-20261130-02",
+  "replay_arrays": [
+    "cmd_vel.position",
+    "cmd_vel.velocity",
+    "cmd_vel.effort"
+  ],
+  "scene": {
+    "full": "All raw messages, sensitivity to activating the policy from the beginning. Pre-controller joystick input and the final non-policy portion are not equivalent hardware trials.",
+    "overrides": "Matched 50 Hz sample index; no filtering, interpolation, removal of zero intervals or command quantization. The inspector verifies the actual commands and phases at the actor on every tick. Both cases extend episode time to 120 seconds and override only the command source/ranges (forced to zero on initial reset); genuine terminations remain enabled. Nominal disables random perturbations, uses level plane and zero actuator delay. Training keeps saved train-time events/terrain, actor noise and actuator delays. Default seed 42, 32 environments per case.",
+    "primary": "From first changing joint targets and nonzero wheel policy targets until their last nonzero frame. Recorded FSM not present. Raw policy state at entry is unavailable. Initial state is nominal or training-reset state. No hardware joint trajectories imposed."
+  },
+  "source": {
+    "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261130-152338-biped-walking-left-lean/analysis/decoded.npz",
+    "sha256": "adc0a75ca35c17c98629c0361449d87c5fda4fe31ce76627faea63cc9b21e3d5"
+  },
+  "source_rosbag": {
+    "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261130-152338-biped-walking-left-lean/raw/lw_real_20261130-152338/lw_real_20261130-152338_0.db3",
+    "sha256": "cd14f1a6faa9961f16584358eda6eff498dad69cf0d8af3763f32325e9a2dfbb"
+  },
+  "training_agent": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-28_00-51-17/params/agent.yaml",
+    "sha256": "4f03d0fd97f5c49c207c236226c8bc2fc20a133dfb77000ef1ee779a14e40aa2"
+  },
+  "training_env": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-28_00-51-17/params/env.yaml",
+    "sha256": "5ccf23096070950a1139d45fe193b9d7dc0ee7235117fa5c46c6e9a9e81cb30d"
+  }
+}

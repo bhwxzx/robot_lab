@@ -6,6 +6,10 @@
 
 - [commandamp-50000-paired-flat-20261128-001](<evaluations/commandamp-50000-paired-flat-20261128-001/report.md>)：22 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-50000-paired-flat-20261128-001/manifest.json>)。
 - [commandamp-50000-underspeed-20261128-002](<evaluations/commandamp-50000-underspeed-20261128-002/report.md>)：13 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-50000-underspeed-20261128-002/manifest.json>)。
+- [commandamp-hardware-joystick-20261130-001](<evaluations/commandamp-hardware-joystick-20261130-001/report.md>)：0 完成 / 4 失败 / 0 未运行；[manifest](<evaluations/commandamp-hardware-joystick-20261130-001/manifest.json>)。
+- [commandamp-hardware-joystick-20261130-002](<evaluations/commandamp-hardware-joystick-20261130-002/report.md>)：0 完成 / 1 失败 / 3 未运行；[manifest](<evaluations/commandamp-hardware-joystick-20261130-002/manifest.json>)。
+- [commandamp-hardware-joystick-20261130-003](<evaluations/commandamp-hardware-joystick-20261130-003/report.md>)：4 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-hardware-joystick-20261130-003/manifest.json>)。
+- [commandamp-nopush-straight-bias-20261130-001](<evaluations/commandamp-nopush-straight-bias-20261130-001/report.md>)：4 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-nopush-straight-bias-20261130-001/manifest.json>)。
 
 ## 原始记录与生命周期
 
