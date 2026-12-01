@@ -1,0 +1,143 @@
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/agents/rsl_rl_amp_cfg.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/agents/rsl_rl_amp_cfg.py
+index a29584828e7515c72f560d4167b9e54888dfa5e9..28f3e31f42860562b13f9401ee39f1cd6f50e312 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/agents/rsl_rl_amp_cfg.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/agents/rsl_rl_amp_cfg.py
+@@ -67,7 +67,7 @@ class LWFlatCommandAmpRunnerCfg(LWFlatAmpRunnerCfg):
+     amp_dataset_version: str = "lw_grid153_125hz_tracking_002_heading_velocity"
+     amp_stand_threshold: float = 0.1
+     amp_reward_coef=2.0
+-    amp_task_reward_lerp=0.45
++    amp_task_reward_lerp=0.3
+     amp_num_preload_transitions = 0  # Windows are gathered from the selected clip during each AMP update.
+ 
+     def __post_init__(self):
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py
+index 03142c3ba133accba36ffa47144efd2a32c7b4f0..14b57992b1d4229ca3646e2e3ca23abbed201dcf 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py
+@@ -290,7 +290,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
+         self.rewards.base_height_l2.weight = -10.0
+         self.rewards.track_lin_vel_xy_exp.weight = 5.0
+         self.rewards.track_lin_vel_xy_exp.params["std"] = math.sqrt(0.25)
+-        self.rewards.track_ang_vel_z_exp.weight = 4.0
++        self.rewards.track_ang_vel_z_exp.weight = 5.0
+         self.rewards.lin_vel_z_l2.weight = -2.0
+         self.rewards.ang_vel_xy_l2.weight = -0.1
+         self.rewards.flat_orientation_l2.weight = -5.0
+@@ -322,6 +322,8 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
+         self.rewards.lazy_penalty.weight = 0.0
+         self.rewards.feet_distance_y_exp.weight = 3.0
+         self.rewards.feet_distance_penalize.weight = 0.0
++        self.rewards.feet_lateral_distance_penalty.weight = -50.0
++        self.rewards.feet_lateral_distance_penalty.params["min_width"] = 0.35
+         self.rewards.ankle_torque.weight = -0.00 # -0.0005
+         self.rewards.ankle_torque_limit.weight = -0.0
+         self.rewards.ankle_action.weight = -0.00  # -0.001
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py
+index cee9a132065702f784546c26991def4253efec87..ff118ed7d4cd7affc7ed34ded070eac91122dd2d 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py
+@@ -214,7 +214,7 @@ class LWLegCommandsCfg(CommandsCfg):
+ 
+     base_velocity = mdp.UniformVelocityCommandCfg(
+         asset_name="robot",
+-        resampling_time_range=(10.0, 10.0), # (3.0, 15.0)
++        resampling_time_range=(3.0, 15.0), # (3.0, 15.0)
+         rel_standing_envs=0.02,
+         rel_heading_envs=1.0,
+         heading_command=False,
+@@ -278,6 +278,15 @@ class LWLegRewardsCfg(RewardsCfg):
+         params={"min_feet_distance": 0.115,"feet_links_name": [".*_foot_link"]}
+     )
+ 
++    feet_lateral_distance_penalty = RewTerm(
++        func=mdp.feet_lateral_distance_penalty,
++        weight=0.0,
++        params={
++            "min_width": 0.0,
++            "asset_cfg": SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True),
++        },
++    )
++
+     stop_motion = RewTerm(func=mdp.stop_motion, weight=0.0)
+ 
+     action_smoothness = RewTerm(func=mdp.ActionSmoothnessPenalty, weight=0.0)
+@@ -2125,6 +2134,7 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
+             params={"gait_freq": 1.25, "vel_command_name": "base_velocity", "vel_threshold": 0.1},
+         )
+ 
++        # 特权观测
+         base_lin_vel_heading = ObsTerm(func=mdp.base_link_velocity_heading, params={"linear_only": True})
+ 
+         height_scan = ObsTerm(
+@@ -2285,7 +2295,9 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
+         
+ 
+         # Rewards
+-        self.rewards.upward.weight = 1.0
++        self.rewards.upward.weight = 0.0
++        self.rewards.is_terminated.weight = -200.0
++        self.rewards.keep_alive.weight = 0.15
+ 
+         # Root penalties
+         self.rewards.lin_vel_z_l2.weight = -1.0
+@@ -2296,12 +2308,12 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
+         self.rewards.base_height_l2.params["asset_cfg"].body_names = [self.base_link_name]
+ 
+         # Joint penalties
+-        self.rewards.joint_torques_l2.weight = -8e-5
++        self.rewards.joint_torques_l2.weight = -1.25e-5
+         self.rewards.joint_torques_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
+         self.rewards.joint_torques_wheel_l2.weight = -1.6e-4
+         self.rewards.joint_torques_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
+ 
+-        self.rewards.joint_acc_l2.weight = -1e-6
++        self.rewards.joint_acc_l2.weight = -2.5e-7
+         self.rewards.joint_acc_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
+         self.rewards.joint_acc_wheel_l2.weight = -1.5e-7
+         self.rewards.joint_acc_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
+@@ -2320,6 +2332,9 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
+         self.rewards.stand_still.weight = -3.0
+         self.rewards.stand_still.params["asset_cfg"].joint_names = self.joint_names_without_wheels
+ 
++        self.rewards.joint_deviation_hip.weight = -0.3
++        self.rewards.joint_deviation_hip.params["asset_cfg"].joint_names = ["right_hip_joint", "left_hip_joint"]
++
+         self.rewards.joint_pos_penalty.weight = -0.5
+         self.rewards.joint_pos_penalty.params["asset_cfg"].joint_names = self.joint_names_without_wheels
+         self.rewards.joint_pos_penalty.params["stand_still_scale"] = 1.0
+@@ -2357,7 +2372,7 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
+         self.rewards.feet_height_body.params["asset_cfg"].body_names = [self.foot_link_name]
+         self.rewards.feet_height_body.params["target_height"] = -0.5
+         self.rewards.feet_distance_y_exp.weight = 0.0
+-        self.rewards.feet_distance_y_exp.params["stance_width"] = 0.40
++        self.rewards.feet_distance_y_exp.params["stance_width"] = 0.42
+         self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
+         self.rewards.feet_distance_penalize.weight = 0.0
+         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.2
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py
+index bc477ab88f2a84b857b71df937e35f887dc15bbf..7dad7c36948956f39366e2e3cab0363df378cdbd 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py
+@@ -528,6 +528,21 @@ def feet_distance_y_exp(
+     return reward
+ 
+ 
++def feet_lateral_distance_penalty(
++    env: ManagerBasedRLEnv, min_width: float, asset_cfg: SceneEntityCfg
++) -> torch.Tensor:
++    """Squared shortfall below the minimum signed lateral foot spacing (metres) in the heading frame.
++
++    The body selector must provide the left foot first and the right foot second.
++    """
++    asset: Articulation = env.scene[asset_cfg.name]
++    left_xy, right_xy = asset.data.body_link_pos_w[:, asset_cfg.body_ids, :2].unbind(dim=1)
++    delta_xy = left_xy - right_xy
++    heading = asset.data.heading_w
++    width = heading.cos() * delta_xy[:, 1] - heading.sin() * delta_xy[:, 0]
++    return (min_width - width).clamp_min(0.0).square()
++
++
+ def feet_distance_xy_exp(
+     env: ManagerBasedRLEnv,
+     stance_width: float,
