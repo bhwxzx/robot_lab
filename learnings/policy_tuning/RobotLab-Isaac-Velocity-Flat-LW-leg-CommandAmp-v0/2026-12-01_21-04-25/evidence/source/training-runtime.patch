@@ -1,0 +1,139 @@
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py
+index 14b57992..4401238f 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py
+@@ -290,7 +290,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
+         self.rewards.base_height_l2.weight = -10.0
+         self.rewards.track_lin_vel_xy_exp.weight = 5.0
+         self.rewards.track_lin_vel_xy_exp.params["std"] = math.sqrt(0.25)
+-        self.rewards.track_ang_vel_z_exp.weight = 5.0
++        self.rewards.track_ang_vel_z_exp.weight = 4.0
+         self.rewards.lin_vel_z_l2.weight = -2.0
+         self.rewards.ang_vel_xy_l2.weight = -0.1
+         self.rewards.flat_orientation_l2.weight = -5.0
+@@ -298,6 +298,8 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
+         self.rewards.stand_still.weight = -3.0
+         self.rewards.joint_pos_penalty.weight = -0.0
+         self.rewards.joint_pos_penalty.params["stand_still_scale"] = 1.0
++        self.rewards.hip_adduction_penalty.weight = -20.0
++        self.rewards.hip_adduction_penalty.params["threshold_rad"] = math.radians(8.0)
+         self.rewards.stop_motion.weight = -3.0
+         self.rewards.action_rate_l2.weight = -0.2
+         self.rewards.action_smoothness.weight = -0.075
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py
+index ff118ed7..17bee7e3 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py
+@@ -2092,7 +2092,7 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
+ 
+     @configclass
+     class CriticCfg(ObsGroup):
+-        """Set base_lin_vel_heading to None for checkpoints with the original 41-D flat critic."""
++        """For older Flat critics, disable feet_pos_in_body (44-D) and additionally base_lin_vel_heading for 41-D."""
+ 
+         # observation terms (order preserved)
+         base_ang_vel = ObsTerm(
+@@ -2136,6 +2136,12 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
+ 
+         # 特权观测
+         base_lin_vel_heading = ObsTerm(func=mdp.base_link_velocity_heading, params={"linear_only": True})
++        feet_pos_in_body = ObsTerm(
++            func=mdp.feet_pos_in_body,
++            params={
++                "asset_cfg": SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True)
++            },
++        )
+ 
+         height_scan = ObsTerm(
+             func=mdp.height_scan,
+@@ -2191,13 +2197,27 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
+     amp_command: CommandCfg = CommandCfg(enable_corruption=False)
+ 
+ 
++@configclass
++class LWLegCommandAmpRewardsCfg(LWLegRewardsCfg):
++    hip_adduction_penalty = RewTerm(
++        func=mdp.hip_adduction_penalty,
++        weight=0.0,
++        params={
++            "threshold_rad": 0.0,
++            "asset_cfg": SceneEntityCfg(
++                "robot", joint_names=["left_hip_joint", "right_hip_joint"], preserve_order=True
++            ),
++        },
++    )
++
++
+ @configclass
+ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
+ 
+     observations: LWLegCommandAmpObservationsCfg = LWLegCommandAmpObservationsCfg()
+     commands: LWLegCommandsCfg = LWLegCommandsCfg()
+     actions: LWLegActionsCfg = LWLegActionsCfg()
+-    rewards: LWLegRewardsCfg = LWLegRewardsCfg()
++    rewards: LWLegCommandAmpRewardsCfg = LWLegCommandAmpRewardsCfg()
+ 
+     base_link_name = "base_link"
+     foot_link_name = ".*_foot_link"
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py
+index 7dad7c36..3e4709ef 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py
+@@ -18,6 +18,7 @@ from isaaclab.sensors import ContactSensor, RayCaster
+ from isaaclab.utils.math import quat_apply_inverse, yaw_quat, euler_xyz_from_quat, quat_apply, wrap_to_pi
+ 
+ from .foot_rewards import GroundContactSlip, SwingSoleClearance, feet_clearance_reward, feet_slide, terrain_height_below
++from .observations import joint_pos_rel_nominal
+ 
+ if TYPE_CHECKING:
+     from isaaclab.envs import ManagerBasedRLEnv
+@@ -114,6 +115,14 @@ def joint_torque_limit_penalty(
+     return reward
+ 
+ 
++def hip_adduction_penalty(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg, threshold_rad: float) -> torch.Tensor:
++    """Sum squared hip adduction beyond the threshold in radians. Select the LW left hip, then the right."""
++    left, right = joint_pos_rel_nominal(env, asset_cfg).unbind(dim=-1)
++    left_excess = (left - threshold_rad).clamp_min(0.0)
++    right_excess = (-right - threshold_rad).clamp_min(0.0)
++    return left_excess.square() + right_excess.square()
++
++
+ def stand_still(
+     env: ManagerBasedRLEnv,
+     command_name: str,
+diff --git a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/symmetry/lw_leg.py b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/symmetry/lw_leg.py
+index 61e9e4f0..e245a380 100644
+--- a/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/symmetry/lw_leg.py
++++ b/source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/symmetry/lw_leg.py
+@@ -123,8 +123,13 @@ _FLAT_AMP_OBS_MIRROR = (
+     ((0, 1), (-1, -1)),         # half-stride shift of the sine/cosine clock
+ )
+ _FLAT_AMP_FRAME_WIDTH = sum(len(order) for order, _ in _FLAT_AMP_OBS_MIRROR)
+-_FLAT_AMP_CRITIC_MIRROR = (*_FLAT_AMP_OBS_MIRROR, ((0, 1, 2), (1, -1, 1)))  # heading-frame linear velocity
+-_FLAT_AMP_CRITIC_WIDTH = _FLAT_AMP_FRAME_WIDTH + 3
++_LINEAR_VELOCITY_MIRROR = ((0, 1, 2), (1, -1, 1))
++_FEET_POSITION_MIRROR = ((3, 4, 5, 0, 1, 2), (1, -1, 1, 1, -1, 1))
++_FLAT_AMP_CRITIC_MIRRORS = {
++    _FLAT_AMP_FRAME_WIDTH + 3: (*_FLAT_AMP_OBS_MIRROR, _LINEAR_VELOCITY_MIRROR),
++    _FLAT_AMP_FRAME_WIDTH + 6: (*_FLAT_AMP_OBS_MIRROR, _FEET_POSITION_MIRROR),
++    _FLAT_AMP_FRAME_WIDTH + 9: (*_FLAT_AMP_OBS_MIRROR, _LINEAR_VELOCITY_MIRROR, _FEET_POSITION_MIRROR),
++}
+ 
+ 
+ @lru_cache(maxsize=32)
+@@ -155,10 +160,11 @@ def compute_flat_amp_symmetric_states(env, obs: TensorDict | None = None, action
+             values = obs[key]
+             terms, frame_width = _FLAT_AMP_OBS_MIRROR, _FLAT_AMP_FRAME_WIDTH
+             if key == "critic":
+-                # Flat term-packed histories use the policy's history length to identify the extra velocity term.
++                # Legacy flat histories pack all frames of each privileged term together.
+                 packed_frames = policy_history if values.ndim == 2 else 1
+-                if values.shape[-1] == packed_frames * _FLAT_AMP_CRITIC_WIDTH:
+-                    terms, frame_width = _FLAT_AMP_CRITIC_MIRROR, _FLAT_AMP_CRITIC_WIDTH
++                critic_width, remainder = divmod(values.shape[-1], packed_frames)
++                if remainder == 0 and critic_width in _FLAT_AMP_CRITIC_MIRRORS:
++                    terms, frame_width = _FLAT_AMP_CRITIC_MIRRORS[critic_width], critic_width
+             if values.ndim == 3 and values.shape[1] > 0 and values.shape[2] == frame_width:
+                 frames_per_term = 1
+             elif values.ndim == 2 and values.shape[1] > 0 and values.shape[1] % frame_width == 0:
