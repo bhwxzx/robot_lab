@@ -114,18 +114,21 @@ class HistoryEnv(SyntheticEnv):
         return obs if self.time_first else self.term_first(obs)
 
 
-def make_runner(steps=6, *, plain=False, history_window=True, env=None, normalize=False, heading_velocity=False):
+def make_runner(steps=6, *, plain=False, history_window=True, env=None, normalize=False, heading_velocity=False,
+                velocity_estimator=None, actor_name="ActorCritic"):
     env = SyntheticEnv() if env is None else env
     cfg = {
         "num_steps_per_env": steps, "save_interval": 1000, "amp_history_length": 3,
         "obs_groups": {k: [k] for k in ("policy", "critic", "amp")},
-        "policy": {"class_name": "ActorCritic", "actor_hidden_dims": [8], "critic_hidden_dims": [8],
+        "policy": {"class_name": actor_name, "actor_hidden_dims": [8], "critic_hidden_dims": [8],
                    "actor_obs_normalization": normalize, "critic_obs_normalization": normalize},
         "algorithm": {"class_name": "CommandConditionedAMPPPO", "num_learning_epochs": 1, "num_mini_batches": 1},
         "amp_motion_files": [], "amp_discriminator_history_window": history_window, "amp_discr_hidden_dims": [8],
         "amp_reward_coef": 1., "amp_task_reward_lerp": .7, "amp_replay_buffer_size": 32,
-        "min_normalized_std": [0.] * 2, "amp_dataset_version": "test-grid",
+        "min_normalized_std": [0.] * env.num_actions, "amp_dataset_version": "test-grid",
     }
+    if velocity_estimator is not None:
+        cfg["use_velocity_estimation"] = velocity_estimator
     with redirect_stdout(io.StringIO()):
         if plain:
             dataset = Path(__file__).resolve().parents[2] / "source/robot_lab/robot_lab/datasets/LW/motion_amp_expert"

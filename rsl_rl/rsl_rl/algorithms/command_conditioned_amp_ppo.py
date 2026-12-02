@@ -8,6 +8,35 @@ from .amp_ppo import AMPPPO
 
 class CommandConditionedAMPPPO(AMPPPO):
     amp_command_dim = 2
+    velocity_target_slice: slice | None = None
+
+    def configure_velocity_supervision(self, obs, history_layout):
+        """Resolve the raw velocity label by name before the critic history is flattened."""
+        groups = self.policy.obs_groups
+        if groups["policy"] != ["policy"] or groups["critic"] != ["critic"]:
+            raise ValueError("Velocity estimation requires separate policy and critic observation groups.")
+        policy, critic = obs["policy"], obs["critic"]
+        if policy.ndim != 3 or critic.ndim != 3 or policy.shape[:2] != critic.shape[:2]:
+            raise ValueError("Velocity estimation requires aligned time-first policy and critic histories.")
+        offset = 0
+        for _, name, shape in history_layout["critic"].get("terms", ()):
+            if name == "base_lin_vel_heading":
+                if shape != (critic.shape[1], 3):
+                    raise ValueError("base_lin_vel_heading must contain three components per frame.")
+                self.velocity_target_slice = slice(offset, offset + 3)
+                return
+            offset += shape[-1]
+        raise ValueError("Velocity estimation requires the named critic observation base_lin_vel_heading.")
+
+    def _add_auxiliary_policy_loss(self, loss, obs_batch):
+        if self.velocity_target_slice is None:
+            return loss
+        # Both histories are from before env.step(), including on a terminal transition.
+        target = obs_batch["critic"][:, -1, self.velocity_target_slice].detach()
+        squared_error = (self.policy.estimate_velocity(obs_batch) - target).square()
+        self._velocity_error_totals[:3] += squared_error.detach().sum(dim=0)
+        self._velocity_error_totals[3] += target.shape[0]
+        return loss + squared_error.mean()
 
     def init_storage(self, training_type, num_envs, num_transitions_per_env, obs, actions_shape):
         history = self.amp_data.history_length
@@ -56,7 +85,18 @@ class CommandConditionedAMPPPO(AMPPPO):
 
     def update(self):
         transitions = self.storage.step * self.storage.num_envs
+        if self.velocity_target_slice is not None:
+            # Three sums of squared errors and the number of (possibly mirrored) samples.
+            self._velocity_error_totals = torch.zeros(4, device=self.device)
         stats = super().update()
+        if self.velocity_target_slice is not None:
+            totals = self._velocity_error_totals
+            if self.is_multi_gpu:
+                torch.distributed.all_reduce(totals)
+            mse_per_axis = totals[:3] / totals[3]
+            stats["velocity/mse"] = mse_per_axis.mean().item()
+            for axis, rmse in zip(("vx", "vy", "vz"), mse_per_axis.sqrt().tolist()):
+                stats[f"velocity/rmse_{axis}"] = rmse
         stats["amp/valid_window_fraction"] = self._valid_transitions / transitions
         stats["amp/replay_samples"] = self.amp_storage.num_samples
         self._valid_transitions = 0

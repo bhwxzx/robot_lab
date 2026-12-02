@@ -193,6 +193,7 @@ class EvaluationBatchTests(unittest.TestCase):
         paths = {'play_result': '/tmp/result.json', 'telemetry': '/tmp/telemetry.json.gz'}
         B.validate_contract(contract)
         argv = B.evaluation_argv(contract, self.context, case, paths, self.source)
+        self.assertNotIn('--agent', argv)
         self.assertIn('--require_idle_gpu', argv)
         self.assertNotIn('--allow_training_overlap', argv)
         contract['resource_mode'] = 'training_overlap'
@@ -200,6 +201,36 @@ class EvaluationBatchTests(unittest.TestCase):
         argv = B.evaluation_argv(contract, self.context, case, paths, self.source)
         self.assertIn('--allow_training_overlap', argv)
         self.assertNotIn('--require_idle_gpu', argv)
+
+    def test_batch_uses_the_recorded_agent_entry_point(self):
+        contract = self.contract(count=1)
+        entry = "rsl_rl_velocity_cfg_entry_point"
+        paths = {"play_result": "/tmp/result.json", "telemetry": "/tmp/telemetry.json.gz"}
+        for option in (["--agent", entry], [f"--agent={entry}"]):
+            with self.subTest(option=option):
+                identity = copy.deepcopy(self.context)
+                identity["training"]["command"] += option
+                argv = B.evaluation_argv(contract, identity, contract["cases"][0], paths, self.source)
+                self.assertEqual(argv[argv.index("--agent") + 1], entry)
+
+    def test_command_amp_replays_the_saved_velocity_setting(self):
+        contract = self.contract(count=1)
+        paths = {"play_result": "/tmp/result.json", "telemetry": "/tmp/telemetry.json.gz"}
+        identity = copy.deepcopy(self.context)
+        identity["task"] = "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0"
+        identity["training"]["command"] += ["--agent=rsl_rl_velocity_cfg_entry_point"]
+        for setting, actor, expected in (
+            ("true", "ActorCritic", "true"), ("false", "CommandAmpVelocityActorCritic", "false"),
+            (None, "ActorCritic", "false"), (None, "CommandAmpVelocityActorCritic", "true"),
+        ):
+            with self.subTest(setting=setting, actor=actor):
+                saved_yaml = f"policy:\n  class_name: {actor}\n"
+                if setting is not None:
+                    saved_yaml += f"use_velocity_estimation: {setting}\n"
+                saved = {"source_files": {"agent": {"content_utf8": saved_yaml}}}
+                contract["effective_config"] = P.store_object(self.root, "config", saved)
+                argv = B.evaluation_argv(contract, identity, contract["cases"][0], paths, self.source)
+                self.assertIn(f"agent.use_velocity_estimation={expected}", argv)
 
     def test_overlap_limits_and_unknown_mode_rejected(self):
         contract = self.contract(count=1)

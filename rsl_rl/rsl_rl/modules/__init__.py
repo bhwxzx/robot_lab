@@ -6,6 +6,7 @@
 """Definitions for neural-network components for RL-agents."""
 
 from .actor_critic import ActorCritic
+from .actor_critic_command_amp import CommandAmpVelocityActorCritic
 from .actor_critic_recurrent import ActorCriticRecurrent
 from .actor_critic_dwaq import ActorCriticDwaq
 from .rnd import *
@@ -17,6 +18,7 @@ from .actor_critic_roa import ActorCriticROA
 
 __all__ = [
     "ActorCritic",
+    "CommandAmpVelocityActorCritic",
     "ActorCriticRecurrent",
     "ActorCriticDwaq",
     "StudentTeacher",

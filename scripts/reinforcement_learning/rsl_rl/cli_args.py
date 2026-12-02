@@ -70,6 +70,9 @@ def update_rsl_rl_cfg(agent_cfg: RslRlBaseRunnerCfg, args_cli: argparse.Namespac
     Returns:
         The updated configuration for RSL-RL agent based on inputs.
     """
+    # Hydra writes overrides after the config object's __post_init__ has run.
+    if hasattr(agent_cfg, "resolve_command_amp_policy"):
+        agent_cfg.resolve_command_amp_policy()
     # override the default configuration with CLI arguments
     if hasattr(args_cli, "seed") and args_cli.seed is not None:
         # randomly sample a seed if seed = -1

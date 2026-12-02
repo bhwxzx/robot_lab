@@ -42,7 +42,7 @@ class ActorCritic(nn.Module):
         num_critic_obs = self.get_critic_obs(obs).shape[-1]
 
         # actor
-        self.actor = MLP(num_actor_obs, num_actions, actor_hidden_dims, activation)
+        self.actor = self._build_actor(num_actor_obs, num_actions, actor_hidden_dims, activation)
         # actor observation normalization
         self.actor_obs_normalization = actor_obs_normalization
         if actor_obs_normalization:
@@ -74,6 +74,10 @@ class ActorCritic(nn.Module):
         self.distribution = None
         # disable args validation for speedup
         Normal.set_default_validate_args(False)
+
+    @staticmethod
+    def _build_actor(input_dim, num_actions, hidden_dims, activation):
+        return MLP(input_dim, num_actions, hidden_dims, activation)
 
     def reset(self, dones=None):
         pass

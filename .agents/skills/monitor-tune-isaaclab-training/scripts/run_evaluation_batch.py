@@ -15,6 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from capture_effective_training_config import _parse_yaml, _required_scalar, load_and_validate_effective_config
 from capture_run_identity import validate_run_identity
 from evidence_provenance import (capture_evaluator_source, capture_scenario, encode, identifier,
                                  read_reference, require_source_path, run_root, safe_path, validate_provenance, write_bytes)
@@ -38,7 +39,6 @@ def validate_contract(contract: dict) -> dict:
         raise ValueError("new batch requires reusable training context v2")
     require_source_path(Path(contract["run_identity"]["path"]), run_root(identity), "context")
     require_source_path(Path(contract["effective_config"]["path"]), run_root(identity), "config")
-    from capture_effective_training_config import load_and_validate_effective_config
     load_and_validate_effective_config(Path(contract["effective_config"]["path"]), expected_sha256=contract["effective_config"]["sha256"], run_identity=identity)
     checkpoint = contract["checkpoint"]
     if file_ref(Path(checkpoint["path"])) != checkpoint:
@@ -89,6 +89,25 @@ def evaluation_argv(contract: dict, identity: dict, case: dict, paths: dict, sce
                "--duration_steps", str(scenario["duration_steps"]), "--num_envs", str(scenario["num_envs"]),
                "--seed", str(scenario["seed"]), "--result_path", paths["play_result"],
                "--telemetry_path", paths["telemetry"], "--telemetry_stride", "1", "--headless", "--device", "cuda:0"]
+    # The same task can register multiple policy architectures.
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--agent")
+    training_args, _ = parser.parse_known_args(identity["training"]["command"])
+    if training_args.agent is not None:
+        command.extend(["--agent", training_args.agent])
+    if identity["task"] in ("RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+                            "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-Play-v0"):
+        saved = read_reference(contract["effective_config"])
+        agent, canonical = _parse_yaml(saved["source_files"]["agent"]["content_utf8"], label="CommandAMP agent")
+        if "use_velocity_estimation" in canonical["items"]:
+            enabled = _required_scalar(agent, ("use_velocity_estimation",), label="CommandAMP agent")
+            if type(enabled) is not bool:
+                raise ValueError("Saved CommandAMP use_velocity_estimation must be a boolean.")
+        else:
+            # Older checkpoints recorded their architecture in policy.class_name alone.
+            actor_name = _required_scalar(agent, ("policy", "class_name"), label="CommandAMP agent")
+            enabled = actor_name == "CommandAmpVelocityActorCritic"
+        command.append(f"agent.use_velocity_estimation={str(enabled).lower()}")
     command.append("--allow_training_overlap" if contract.get("resource_mode", "idle_gpu") == "training_overlap"
                    else "--require_idle_gpu")
     command += ["--video_path", paths["video"], "--follow_robot_camera"] if case["video"] else ["--no_video"]

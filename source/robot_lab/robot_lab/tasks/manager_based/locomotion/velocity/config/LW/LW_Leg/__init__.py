@@ -176,6 +176,7 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:LWLegFlatCommandAmpEnvCfg",
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_amp_cfg:LWFlatCommandAmpRunnerCfg",
+        "rsl_rl_velocity_cfg_entry_point": f"{agents.__name__}.rsl_rl_amp_cfg:flat_command_amp_velocity_cfg",
     },
 )
 
@@ -186,6 +187,7 @@ gym.register(
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:LWLegFlatCommandAmpEnvCfg_Play",
         "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_amp_cfg:LWFlatCommandAmpRunnerCfg",
+        "rsl_rl_velocity_cfg_entry_point": f"{agents.__name__}.rsl_rl_amp_cfg:flat_command_amp_velocity_cfg",
     },
 )
 

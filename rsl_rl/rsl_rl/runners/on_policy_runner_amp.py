@@ -15,7 +15,11 @@ from collections import deque
 import rsl_rl
 from rsl_rl.algorithms import AMPPPO, AMPROAPPO, CommandConditionedAMPPPO
 from rsl_rl.env import VecEnv
-from rsl_rl.modules import ActorCritic, ActorCriticRecurrent, ActorCriticROA, resolve_rnd_config, resolve_symmetry_config, Discriminator
+from rsl_rl.modules import (
+    ActorCritic, ActorCriticRecurrent, ActorCriticROA, CommandAmpVelocityActorCritic, Discriminator,
+    resolve_rnd_config, resolve_symmetry_config,
+)
+from rsl_rl.modules.actor_critic_command_amp import command_amp_actor_name
 from rsl_rl.utils import resolve_obs_groups, store_code_state, AMPLoader, CommandConditionedAMPLoader, Normalizer
 
 
@@ -444,6 +448,14 @@ class OnPolicyRunnerAmp:
                     "Checkpoint AMP command or observation layout differs from this task "
                     f"(checkpoint frame_dim={saved_dim}, task frame_dim={expected['frame_dim']})."
                 )
+            saved_target = saved_condition.get("velocity_estimation_target")
+            current_target = expected.get("velocity_estimation_target")
+            if saved_target != current_target:
+                required = str(saved_target is not None).lower()
+                raise ValueError(
+                    f"Checkpoint velocity target {saved_target!r} (agent.use_velocity_estimation={required}) "
+                    f"differs from the configured target {current_target!r}."
+                )
             history_permutations = self._legacy_history_permutations(saved_condition)
             if saved_condition.get("dataset_sha256") != expected["dataset_sha256"]:
                 warnings.warn("Command-conditioned AMP expert files differ from those in the checkpoint.")
@@ -609,7 +621,10 @@ class OnPolicyRunnerAmp:
                 self.policy_cfg["critic_obs_normalization"] = self.cfg["empirical_normalization"]
 
         # initialize the actor-critic
-        actor_critic_class = eval(self.policy_cfg.pop("class_name"))
+        actor_name = self.policy_cfg.pop("class_name")
+        if "use_velocity_estimation" in self.cfg:
+            actor_name = command_amp_actor_name(actor_name, self.cfg["use_velocity_estimation"])
+        actor_critic_class = eval(actor_name)
         actor_critic: ActorCritic = actor_critic_class(
             obs, self.cfg["obs_groups"], self.env.num_actions, **self.policy_cfg
         ).to(self.device)
@@ -698,6 +713,12 @@ class OnPolicyRunnerAmp:
             **self.alg_cfg,
             multi_gpu_cfg=self.multi_gpu_cfg,
         )
+
+        if isinstance(actor_critic, CommandAmpVelocityActorCritic):
+            if not isinstance(alg, CommandConditionedAMPPPO):
+                raise ValueError("CommandAmpVelocityActorCritic requires CommandConditionedAMPPPO.")
+            alg.configure_velocity_supervision(obs, self.amp_conditioning["actor_critic_history"])
+            self.amp_conditioning["velocity_estimation_target"] = "critic.base_lin_vel_heading"
 
         # initialize the storage
         alg.init_storage(

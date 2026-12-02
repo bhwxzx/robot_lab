@@ -10,7 +10,7 @@ import torch.nn as nn
 import torch.optim as optim
 from itertools import chain, repeat
 
-from rsl_rl.modules import ActorCritic
+from rsl_rl.modules import ActorCritic, CommandAmpVelocityActorCritic
 from rsl_rl.modules.rnd import RandomNetworkDistillation
 from rsl_rl.storage import RolloutStorage, ReplayBuffer
 from rsl_rl.utils import string_to_callable
@@ -236,6 +236,9 @@ class AMPPPO:
         ) # 如果设置了“在每个小批次（mini-batch）内归一化优势”，那么在这里就不进行全局归一化。
           # 如果没有设置批次内归一化，那么在这里会对整个存储池（Storage）中的优势函数进行全局归一化（减去均值，除以标准差）
 
+    def _add_auxiliary_policy_loss(self, loss, obs_batch):
+        return loss
+
     def update(self):  # noqa: C901
         mean_value_loss = 0  # 初始化统计变量（用于记录日志）
         mean_surrogate_loss = 0
@@ -376,6 +379,7 @@ class AMPPPO:
                 value_loss = (returns_batch - value_batch).pow(2).mean()
 
             loss = surrogate_loss + self.value_loss_coef * value_loss - self.entropy_coef * entropy_batch.mean()
+            loss = self._add_auxiliary_policy_loss(loss, obs_batch)
 
             # Symmetry loss
             if self.symmetry:
@@ -387,7 +391,7 @@ class AMPPPO:
                 if (
                     self.amp_command_dim
                     and self.symmetry["use_data_augmentation"]
-                    and type(self.policy) is ActorCritic
+                    and type(self.policy) in (ActorCritic, CommandAmpVelocityActorCritic)
                 ):
                     # act() already evaluated this feed-forward actor on the full augmented batch.
                     mean_actions_batch = self.policy.action_mean
