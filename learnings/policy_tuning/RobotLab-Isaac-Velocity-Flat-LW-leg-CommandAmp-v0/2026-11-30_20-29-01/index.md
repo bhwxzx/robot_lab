@@ -5,6 +5,7 @@
 ## 评估批次
 
 - [commandamp-50000-flat-20261201-001](<evaluations/commandamp-50000-flat-20261201-001/report.md>)：30 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-50000-flat-20261201-001/manifest.json>)。
+- [commandamp-hardware-com-y-20261201-001](<evaluations/commandamp-hardware-com-y-20261201-001/report.md>)：6 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-hardware-com-y-20261201-001/manifest.json>)。 [承重占比更正](<evaluations/commandamp-hardware-com-y-20261201-001/analysis/contact-share-correction.json>)。
 
 ## 原始记录与生命周期
 

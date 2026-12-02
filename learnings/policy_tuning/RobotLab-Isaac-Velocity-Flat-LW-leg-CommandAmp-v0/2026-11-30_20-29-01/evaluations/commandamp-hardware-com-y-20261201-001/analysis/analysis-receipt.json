@@ -1,0 +1,44 @@
+{
+  "files": [
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evaluations/commandamp-hardware-com-y-20261201-001/analysis/step-events.csv",
+      "sha256": "e758762c5b0e4017dab94394a8375f50b6ab25779bdc38116bba80c373c6bc1d"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evaluations/commandamp-hardware-com-y-20261201-001/analysis/event-per-environment.csv",
+      "sha256": "11fe714962328ba3e720bceb1414f0a95ad3e85de292f0eddea30e2e574b2257"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evaluations/commandamp-hardware-com-y-20261201-001/analysis/metrics.json",
+      "sha256": "e6a694d295d161e15b61e007ed7e320c4a8463bb49b0bfb43b3fd11de9f979a6"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evaluations/commandamp-hardware-com-y-20261201-001/analysis/randomized-environments.csv",
+      "sha256": "96ce4e6fed83da9f5cbcd4c44ebb09756e4d3ca69257ec49890b8b13b602e7f0"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evaluations/commandamp-hardware-com-y-20261201-001/analysis/analysis-method.json",
+      "sha256": "112e29cb42fc4082b3d5aceda114e9e8930c11856c1ecdcca22139afd5ea5128"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evaluations/commandamp-hardware-com-y-20261201-001/analysis/roll-and-load.png",
+      "sha256": "a3fe46b8a3ad9cce79475c29633073c0edcdc3e694b6e0bcf904cabbe613e8fc"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evaluations/commandamp-50000-flat-20261201-001/manifest.json",
+      "sha256": "f948d85a149bbf7c1a3009dab38117453c08b9fe44daab2a60c3aede51cd584d"
+    }
+  ],
+  "notes": [
+    "实机对应 2026 年 12 月 1 日两场无吊绳、无人扶持的双足测试，共 6,189 帧。两场操作者均确认使用 lw-release-20261201-01。归档的部署 ONNX 与本策略逐字节一致，SHA-256 为 0efde9335702b76b1ab5973852bbe3125ddc3ac4e14e0fde7e8b50e4aafb0a78。测试进程加载哈希未随 bag 记录。",
+    "第一场在前进回零后约 0.36 秒左倾至 −15.05°，随后回正。约 7 秒后转向结束出现左小腿反馈冻结，当次现场确认供电线松动，末端数据排除出主比较。第二场前两次回零后最深 −3.79°、−4.73°。第三次回零时已 −11.46°，约 0.36 秒后至 −20.12°，再过约 0.08 秒进入操作者触发的 GetDown。该段末 22 个步行帧的小腿反馈持续更新。",
+    "从动态策略目标开始逐帧重放实机指令，第一场到反馈冻结前一帧，第二场到 GetDown 前一帧。两条序列分别为 626、467 个 20 ms 控制步。无推扰和观测噪声，平面、标称增益及质量。向左或向右移动 base_link 质心 5 cm，零偏移为对照。同姿态下，基座质量 10.80 kg、全机 26.73 kg，对应整机质心约 ±2.02 cm。质心偏移为受控测试取值。训练时 base_link 三轴质心随机化各为 ±7.5 cm。",
+    "六个工况共核对 26,232 个 Actor 输入及十帧指令历史，提前终止 0 次。八个环境是同一初态和种子的数值重复。仿真从标称复位开始，不掌握实机接管时的接触和相位。横滚负值代表左倾。",
+    "第 1 场各前进帧合并计算，实机平均横滚 -1.34°，标称 +0.47°，基座左偏后 +0.24°，相对标称变化 -0.23°。各窗口的极端值和冲量如下。",
+    "第 2 场各前进帧合并计算，实机平均横滚 -0.30°，标称 +0.31°，基座左偏后 +0.16°，相对标称变化 -0.15°。各窗口的极端值和冲量如下。",
+    "原始操作与三组仿真按首个零输入对齐。下表为回零后 0.6 秒内最低横滚，第二场末次截断于 GetDown 前。\n\n| 场次及前进段 | 实机 (°) | 基座右偏 5 cm (°) | 标称 (°) | 基座左偏 5 cm (°) | 标称→左偏的仿真左侧足部冲量占比 |\n|---|---:|---:|---:|---:|---:|\n| 1 / 1 | -15.05 | -0.37 | -0.78 | -0.16 | 48.4% → 55.2% |\n| 2 / 1 | -3.79 | -0.21 | -0.82 | -0.58 | 54.1% → 53.7% |\n| 2 / 2 | -4.73 | -0.11 | +0.07 | -0.06 | 55.2% → 61.8% |\n| 2 / 3 | -20.12 | -1.17 | -1.50 | -1.60 | 50.8% → 51.9% |",
+    "左移质心后，两场平均横滚轻微向左变化，各次行走和收步的左倾幅度随相位和指令段变化。四个前进段的左侧足部竖直接触冲量占比均比标称增加。严重收步时实机的幅度与时序仍有明显差距。[实机与仿真对照图](analysis/roll-and-load.png)",
+    "既有同策略无推扰随机化直行中，按 64 个环境分别对 3 个回合、每回合 12 秒求平均，再比较基座 Y 质心和平均横滚。0.15、0.25、0.35、0.45 m/s 四档的 Spearman 相关依次为 +0.17、-0.02、+0.04、+0.18。四档简单线性斜率按环境重采样的 95% 区间均跨零。这组对照里质量、增益、地形等也同时变化。",
+    "实机没有足底力、支撑相和独立全机称重。第一场疑似左支撑的 0.24 秒内，左髋受外展力矩仍从 +5.80° 内收到 +14.37°；第二场左倾初期左髋却在外展。两场特定松杆后约 0.26 秒左小腿驱动反馈分别达到 +153.89、+112.97 N·m，其角差与位置 PD 出力一致。现有证据支持把横向偏载作为候选因素，实际偏移量和严重失稳的触发链有待独立测量。[两轮实机分析](<../../../../../../../sim2real_test/docs/reports/20261201-biped-walking-pd/assessment.md>) · [左髋时序](<../../../../../../../sim2real_test/docs/reports/20261201-biped-walking-pd/left-hip-support.md>)"
+  ]
+}

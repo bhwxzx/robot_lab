@@ -1,0 +1,154 @@
+{
+  "archive_model": {
+    "path": "/home/server/liufengrong/policy_storage/LW/leg_loco/2026-11-30-20-29-01/policy.onnx",
+    "sha256": "0efde9335702b76b1ab5973852bbe3125ddc3ac4e14e0fde7e8b50e4aafb0a78"
+  },
+  "conditions": {
+    "left": 0.05,
+    "nominal": 0.0,
+    "right": -0.05
+  },
+  "context_reference": {
+    "path": "/home/server/liufengrong/sim2real_test/docs/reports/20261201-biped-walking-pd/context-reference/policy/LW/robot_lab/leg_loco/policy.onnx",
+    "sha256": "0efde9335702b76b1ab5973852bbe3125ddc3ac4e14e0fde7e8b50e4aafb0a78"
+  },
+  "hardware_repository": "/home/server/liufengrong/sim2real_test",
+  "hardware_revision": "045683a0127be8fd5c079982b44359c537e2441c",
+  "method": "50 Hz native policy, source cmd_vel forwarded as logged. Start at first dynamic target and keep every command through last fresh pre-cable sample (t1) or last gait target before GetDown (t2). All three conditions reset on flat plane from nominal state, without pushing, disturbance, actor noise, actuator delay, mass or gain variations. Only base_link local COM Y is varied, weights/tensors untouched. Eight nominal numeric replicas per group, one seed and a single phase origin. Summaries use pre-action quaternions with xyz Euler roll, negative sign for left tilt. No matching of unmeasured entry gait phase/contact, cable fault or GetDown is injected.",
+  "native_recorder": "import yaml,os,json\nfrom pathlib import Path\ninfo=json.loads(os.environ['DEC1_VERIFIED_TRAINING']);modtable={};origin_used=set()\ndef verify_saved_cfg(env_cfg,agent_cfg):\n saved=yaml.load(Path(info['training_env']['path']).read_bytes(),Loader=yaml.BaseLoader)\n live=yaml.load(yaml.dump(env_cfg.to_dict(),sort_keys=False),Loader=yaml.BaseLoader)\n # Saved YAML is written after scene construction. Resolve IsaacLab's namespace, terrain spacing and tile inheritance for a like-for-like check.\n scene=live['scene']\n scene=json.loads(json.dumps(scene).replace('{ENV_REGEX_NS}','/World/envs/env_.*'))\n terrain=scene['terrain'];terrain['num_envs']=scene['num_envs'];terrain['env_spacing']=scene['env_spacing']\n generator=terrain['terrain_generator']\n for sub in generator['sub_terrains'].values():\n  sub['size']=generator['size']\n  if 'slope_threshold' in sub:sub['slope_threshold']=generator['slope_threshold']\n live['scene']=scene\n for key in ['sim','scene','actions','events','commands','observations','rewards','terminations','curriculum','decimation','episode_length_s']:\n  assert live[key]==saved[key],('saved env mismatch',key,[k for k in set(live[key])|set(saved[key]) if live[key].get(k)!=saved[key].get(k)] if isinstance(live[key],dict) else (live[key],saved[key]))\n train_agent=yaml.load(Path(info['training_agent']['path']).read_bytes(),Loader=yaml.BaseLoader)\n live_agent=yaml.load(yaml.dump(agent_cfg.to_dict(),sort_keys=False),Loader=yaml.BaseLoader)\n for key in ['policy','algorithm','amp_task_reward_lerp','amp_reward_coef','amp_history_length','amp_stand_threshold','amp_dataset_version']:\n  assert live_agent[key]==train_agent[key],('agent config mismatch',key)\n assert set(modtable)==origin_used\n return tuple(['sim','scene','actions','events','commands','observations','rewards','terminations','curriculum','decimation','episode_length_s'])\n\n\nimport sys, json, os, hashlib, importlib.util\nfrom pathlib import Path\nsys.argv=json.loads(os.environ['LW_REPLAY_NATIVE_ARGUMENTS'])\nscript=Path(sys.argv[0]).resolve()\nsys.path.insert(0,str(script.parent))\nspec=importlib.util.spec_from_file_location('lw_replay_native_evaluator',script)\nev=importlib.util.module_from_spec(spec)\nsys.modules[spec.name]=ev\nspec.loader.exec_module(ev)\nimport numpy as np\nimport torch\nfrom tensordict import TensorDict\nfrom functools import wraps\nfrom isaaclab.envs.mdp.commands.velocity_command import UniformVelocityCommand\nargs=ev.args_cli\nbase=Path(args.result_path).parent\nsegments=ev.evaluation_plan.scenario_contract['command_schedule']\nT=args.duration_steps;N=args.num_envs\nwave_np=np.concatenate([np.tile(s['command'],(s['end_step']-s['start_step']+1,1)) for s in segments]).astype('float32')\nassert wave_np.shape==(T,3) and np.all(wave_np[0]==0)\nwave=torch.tensor(wave_np,device=args.device)\nrows=[];push_calls=[]; history_ok=0;phase_max=0.0\nupdate_command=UniformVelocityCommand._update_command\ndef replay_at_observation(self):\n    update_command(self)\n    k=min(int(self._env.common_step_counter),T-1)\n    self.vel_command_b.copy_(wave[k].expand_as(self.vel_command_b))\nUniformVelocityCommand._update_command=replay_at_observation\noriginal_get=ev.RslRlVecEnvWrapper.get_observations\ndef get_physical_frame(self):\n    # The native step or reset has already appended one physical frame, with sensor noise if configured.\n    state=getattr(self.unwrapped,'obs_buf',None)\n    out=TensorDict(state,batch_size=[self.num_envs]) if state and 'policy' in state else original_get(self)\n    self._joystick_actor_frame=out['policy']\n    return out\nev.RslRlVecEnvWrapper.get_observations=get_physical_frame\nevaluate=ev._evaluate\n@wraps(evaluate)\ndef note_actual_pushes(env_cfg,agent_cfg,publisher):\n    verify_saved_cfg(env_cfg,agent_cfg)\n    event=env_cfg.events.randomize_push_robot\n    if event is not None and 'training' in args.scenario_id:\n        actual=event.func\n        @wraps(actual)\n        def observe_event(env,env_ids,*args,**kwargs):\n            ids=torch.arange(env.num_envs,device=env.device) if env_ids is None else torch.as_tensor(env_ids,device=env.device)\n            result=actual(env,env_ids,*args,**kwargs)\n            push_calls.append((int(env.common_step_counter),ids.cpu().tolist()))\n            return result\n        event.func=observe_event\n    return evaluate(env_cfg,agent_cfg,publisher)\nev._evaluate=note_actual_pushes\nnative_step=ev.RslRlVecEnvWrapper.step\ndef record_step(self,actions):\n    global history_ok,phase_max\n    k=len(rows);raw=self.unwrapped;robot=raw.scene['robot'];data=robot.data\n    assert k==int(raw.common_step_counter)\n    state=self._joystick_actor_frame.reshape(N,10,41)\n    expected=wave[k]\n    assert torch.equal(state[:,-1,6:9],expected.expand(N,3)),('actor command',k,state[0,-1,6:9],expected)\n    assert torch.equal(raw.command_manager.get_command('base_velocity'),expected.expand(N,3))\n    ep=raw.episode_length_buf\n    hist_idx=(k-torch.minimum(ep[:,None],torch.arange(9,-1,-1,device=ep.device)[None,:])).clamp_min(0)\n    assert torch.equal(state[:,:,6:9],wave[hist_idx]),('actor history',k)\n    angle=2*torch.pi*(ep*raw.step_dt*1.25).remainder(1.0)\n    phase=torch.stack((angle.sin(),angle.cos()),dim=-1)*(torch.linalg.vector_norm(expected)>.1)\n    phase_error=(state[:,-1,39:41]-phase).abs().max().item();phase_max=max(phase_error,phase_max)\n    assert phase_error < 0.00005,(k,phase_error);history_ok+=N\n    if k==0:\n        foot_labels=['left_foot_link','right_foot_link']\n        ids=[robot.find_bodies(x)[0][0] for x in foot_labels];self._joystick_feet=ids\n        b=robot.find_bodies('base_link')[0][0]\n        with (base/'physics-at-reset.npz').open('xb') as f:\n            np.savez_compressed(f,body_names=robot.body_names,joint_names=robot.joint_names,\n                body_com=robot.root_physx_view.get_coms().cpu().numpy(),contact_body_names=raw.scene['contact_forces'].body_names,body_mass=robot.root_physx_view.get_masses().cpu().numpy(),base_com=robot.root_physx_view.get_coms()[:,b,:3].cpu().numpy(),\n                joint_default=data.default_joint_pos.cpu().numpy(),joint_q=data.joint_pos.cpu().numpy(),\n                joint_stiffness=data.joint_stiffness.cpu().numpy(),joint_damping=data.joint_damping.cpu().numpy(),\n                foot_names=foot_labels,terrain_type=raw.cfg.scene.terrain.terrain_type,\n                actor_noise=raw.cfg.observations.policy.enable_corruption,interval_events=list(raw.event_manager.active_terms.get('interval',[])),\n                physics_dt=raw.physics_dt,step_dt=raw.step_dt)\n    ids=self._joystick_feet\n    fields={'quat_w':data.root_link_quat_w,'pos_w':data.root_link_pos_w,\n        'foot_w':data.body_link_pos_w[:,ids].flatten(1),'foot_quat_w':data.body_link_quat_w[:,ids].flatten(1),\n        'actor_cmd':state[:,-1,6:9],'phase':state[:,-1,39:41],'episode_step':ep[:,None],\n        'applied_torque':data.applied_torque,'contact_z':raw.scene['contact_forces'].data.net_forces_w[:,:,2], 'lin_w':data.root_com_lin_vel_w,'ang_w':data.root_ang_vel_w,'actions':actions,'q':data.joint_pos,'dq':data.joint_vel}\n    lens=[(n,v.shape[-1]) for n,v in fields.items()]\n    pre=torch.cat(list(fields.values()),dim=-1).detach().cpu().numpy().copy()\n    out=native_step(self,actions)\n    dones=out[2].reshape(-1)\n    timers=raw.termination_manager.time_outs.reshape(-1)\n    rows.append((pre,dones.detach().cpu().numpy().copy(),timers.detach().cpu().numpy().copy()))\n    if k%500==0:print(f'[replay] {args.scenario_id}: {k}/{T}',flush=True)\n    if len(rows)==T:\n        array=np.stack([entry[0] for entry in rows]);stored={};offset=0\n        for name,length in lens:\n            stored[name]=array[...,offset:offset+length];offset+=length\n        flags=np.zeros((T,N),dtype=np.bool_)\n        for epoch,env_ids in push_calls:\n            if 0<=epoch<T:flags[epoch,env_ids]=True\n        with (base/'replay-all-envs.npz').open('xb') as f:\n            np.savez_compressed(f,**stored,command=wave_np,done_after=np.stack([e[1] for e in rows]),\n                timeout_after=np.stack([e[2] for e in rows]),push_on_frame=flags,verified_actor_frames=history_ok,\n                maximum_gait_phase_comparison_error=phase_max,step_dt=raw.step_dt)\n        print(f'[replay] verified {history_ok} actor frames and histories; max phase error {phase_max}',flush=True)\n    return out\nev.RslRlVecEnvWrapper.step=record_step\ntry:\n    ev.main()\nfinally:\n    ev.close_evaluation_resources(ev.evaluation_publisher,ev.simulation_app)\n",
+  "native_recorder_sha256": "cc365db761af061f5cb6a396336af5a8cbc8ca2ad2026401f8f6bdca5337ff0f",
+  "previous_replay_method": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/evaluations/commandamp-hardware-joystick-20261130-003/native-replay-method.json",
+    "sha256": "1cf32dd06c77e85c88d29f0931f9878e918bd16d779515ad5e9b2ed492c1ddc0"
+  },
+  "source_trial_report": {
+    "path": "/home/server/liufengrong/sim2real_test/docs/reports/20261201-biped-walking-pd/assessment.md",
+    "sha256": "b693db10baefd6ce1cb04cd7996a2e81c24bc750b6897e47cb65615ea5093cbb"
+  },
+  "training_cfg": {
+    "training_agent": {
+      "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-30_20-29-01/params/agent.yaml",
+      "sha256": "4f03d0fd97f5c49c207c236226c8bc2fc20a133dfb77000ef1ee779a14e40aa2"
+    },
+    "training_env": {
+      "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp/2026-11-30_20-29-01/params/env.yaml",
+      "sha256": "4d369abeecf1a1e4afba4c9566a677145edd95f674f107609900c430f3b9186f"
+    }
+  },
+  "training_origin": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evidence/source/training-origin.json",
+    "sha256": "ec912cbd422f4d4180299a43c1c89c2e23bcdbce6a67808464955d1a4ac93045"
+  },
+  "trials": {
+    "1": {
+      "bag": {
+        "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261201-164235-biped-walking-loose-power-cable/raw/lw_real_20261201-164235/lw_real_20261201-164235_0.db3",
+        "sha256": "2b714eaec4c7d09e3468925e1fe540876f8e8d641ecea868b0c77838aa808343"
+      },
+      "episode_frames": 626,
+      "first_and_last_s": [
+        32.139545026,
+        44.639409670000006
+      ],
+      "first_row": 1607,
+      "input_csv": {
+        "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261201-164235-biped-walking-loose-power-cable/exports/joint_states.csv",
+        "sha256": "2a5f958143d39e5bfb3d62ffdb0b63a5224aa133b8c20a50759d6afd3fc13352"
+      },
+      "last_row": 2232,
+      "max_grid_error_s": 0.00019911099999880832,
+      "metric_file": {
+        "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261201-164235-biped-walking-loose-power-cable/analysis/metrics.json",
+        "sha256": "870f334e00da888d4f422641e108c2392e284bccaeab71a205f09cc090beb21c"
+      },
+      "rows": 2781,
+      "sections": [
+        {
+          "end": 1864,
+          "first_zero": 1865,
+          "start": 1687
+        }
+      ]
+    },
+    "2": {
+      "bag": {
+        "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261201-165540-biped-walking-left-fall-getdown/raw/lw_real_20261201-165540/lw_real_20261201-165540_0.db3",
+        "sha256": "9d9547765ad81e58648518acdb5e7f90e53c9e5f9e0d35e47cc8421f317184fe"
+      },
+      "episode_frames": 467,
+      "first_and_last_s": [
+        30.753920806000004,
+        40.079048895
+      ],
+      "first_row": 1537,
+      "input_csv": {
+        "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261201-165540-biped-walking-left-fall-getdown/exports/joint_states.csv",
+        "sha256": "4b2c67ddd48fdef89ce1654849bf7b9a959bd4f94b92476eec8933dea3849ac7"
+      },
+      "last_row": 2003,
+      "max_grid_error_s": 0.005230359999996992,
+      "metric_file": {
+        "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261201-165540-biped-walking-left-fall-getdown/analysis/metrics.json",
+        "sha256": "4fe541d832f3933eafcff004ac853b9c35de70249d0e21060938406fb882d07f"
+      },
+      "rows": 3408,
+      "sections": [
+        {
+          "end": 1674,
+          "first_zero": 1675,
+          "start": 1578
+        },
+        {
+          "end": 1799,
+          "first_zero": 1800,
+          "start": 1719
+        },
+        {
+          "end": 1981,
+          "first_zero": 1982,
+          "start": 1895
+        }
+      ]
+    }
+  },
+  "verified_hardware_hashes": {
+    "docs/reports/20261201-biped-walking-pd/README.md": "086c5a76ef83ef9d4354b99614c46ec51400b47729eb00df00f2a6245c6c1d8d",
+    "docs/reports/20261201-biped-walking-pd/assessment.md": "b693db10baefd6ce1cb04cd7996a2e81c24bc750b6897e47cb65615ea5093cbb",
+    "docs/reports/20261201-biped-walking-pd/comparison.json": "ad4a498589ee94def250f5f330c1534cb782b83269bfa61e863e6e177513ed3b",
+    "docs/reports/20261201-biped-walking-pd/context-reference/policy/LW/robot_lab/leg_loco/config.yaml": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49",
+    "docs/reports/20261201-biped-walking-pd/context-reference/policy/LW/robot_lab/leg_loco/policy.onnx": "0efde9335702b76b1ab5973852bbe3125ddc3ac4e14e0fde7e8b50e4aafb0a78",
+    "docs/reports/20261201-biped-walking-pd/left-hip-support.json": "3597419bf2755c7b243f8b94f1eebcfbf435e5123a554d7ae7dfe867ae3972b0",
+    "docs/reports/20261201-biped-walking-pd/left-hip-support.md": "067caceeffbabe98a0312017fc59add531c49a843aab4eb20cba277c8fe13360",
+    "docs/reports/20261201-biped-walking-pd/left-hip-support.png": "2c6f2933161803e05d4ab443f5da6522f06a9dbc644eb6fbeec060394f473f2b",
+    "docs/reports/20261201-biped-walking-pd/manifest.json": "f2d49e64b770224cc3158184372b96e7e1a66b69246ff6c2b262f93a4445c3d4",
+    "docs/reports/20261201-biped-walking-pd/report-revisions/assessment-original.txt": "8b22ade2b5203522f6db73b6894806c7d88ebbee48a60d7fe5525306e569d418",
+    "docs/reports/20261201-biped-walking-pd/report-revisions/comparison-original.json": "86f3c46c8eed62e9f5d38c4c072e1be9e1d12bb8afaf28058885e4f6f8fdeb42",
+    "docs/reports/20261201-biped-walking-pd/stop-comparison.png": "e5c50e0a18a6d1702b328e73c7c82a76207adfb0da0a0b0114df542bb4b233eb",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/README.md": "ffcc2a0b567655f956aac3fb4bfad209f16ff5c89d3b6cbc2252477813d09374",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/analysis/assessment.md": "23db8315cb8a70683ed6346171574e98bc6603f15c45a238988fd22f96c40ec2",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/analysis/decoded.npz": "a9f7eaaf9c954b1f375399d955f89d556c85bc7f8b4d0930c54c5a3bed622705",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/analysis/metrics.json": "870f334e00da888d4f422641e108c2392e284bccaeab71a205f09cc090beb21c",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/analysis/overview.png": "f6001b07664fc42e2cfde6c690454e8f392badc8e6cf30789fcffd44cf2d8cc7",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/analysis/source.json": "b583966b624dd7cc56ac389fb10052a42bfecc1f0f0c3d349ccdd8b06c7c9cc2",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/context/assessment-original.txt": "7e56eb985e14001ebd94bdce1825836369426f7894c0977d06636335a3b84b9b",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/exports/README.md": "52ff20d0eb0f50c5e927fe366a8d0f198e48d97f6e170b1fdcfa33ddf00a593a",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/exports/joint_states.csv": "2a5f958143d39e5bfb3d62ffdb0b63a5224aa133b8c20a50759d6afd3fc13352",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/exports/validation.json": "792c16594e2d15f6ec1aec0a06784429bc37ee934127478bbe017ffebe679b3e",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/manifest.json": "c63eec26f6fa4149aed50709bd0b20b78d9cd2bc379af89a3243c793464666a4",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/raw/lw_real_20261201-164235/lw_real_20261201-164235_0.db3": "2b714eaec4c7d09e3468925e1fe540876f8e8d641ecea868b0c77838aa808343",
+    "experiments/leg/20261201-164235-biped-walking-loose-power-cable/raw/lw_real_20261201-164235/metadata.yaml": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/README.md": "069bfda08746dc54001b161b1f144f3cfdfc0be2381617cbaf0cc9e721884fb5",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/analysis/assessment.md": "9e647cd558e0dc15dc427acf04c669f019e53f97c73e611a340119b77704fec0",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/analysis/decoded.npz": "61c4a2b109569a5a48f8cd678b793ac574b046b0c8d38b4a3e1054292abf12b9",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/analysis/metrics.json": "4fe541d832f3933eafcff004ac853b9c35de70249d0e21060938406fb882d07f",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/analysis/overview.png": "3aa480073609f6ef31d3439e2592f9be71673cf6073922beaf455151a2432ede",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/analysis/source.json": "198fb987c716a979d1056dce031078f2613c79c2922a5fb0c6bbc540e02ac792",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/context/assessment-original.txt": "ed0676c96bd51482e3df23550b5001f4b7675e2c3a7cca1ac7b254d7746dfb61",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/exports/README.md": "1eea90a446e24bc3d0fda43641a5f13d197ef3eccf8ca200af636a75b163d3ec",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/exports/joint_states.csv": "4b2c67ddd48fdef89ce1654849bf7b9a959bd4f94b92476eec8933dea3849ac7",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/exports/validation.json": "7d7262b1156f1f2858a4c713707289097410907040e815c1ef9a44062da282b9",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/manifest.json": "adf9097e7f7ff37e417b0278a0a7fccf1cf74f11b14ad48feab889d4473bf7c0",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/raw/lw_real_20261201-165540/lw_real_20261201-165540_0.db3": "9d9547765ad81e58648518acdb5e7f90e53c9e5f9e0d35e47cc8421f317184fe",
+    "experiments/leg/20261201-165540-biped-walking-left-fall-getdown/raw/lw_real_20261201-165540/metadata.yaml": "871efadb17fdd49ca7ca11e0b0c7793aa0470aac4e7d779e7ebc306d86b99d95"
+  }
+}
