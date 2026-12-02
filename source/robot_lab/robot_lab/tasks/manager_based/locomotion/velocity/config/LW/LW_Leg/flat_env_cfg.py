@@ -298,7 +298,8 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.stand_still.weight = -3.0
         self.rewards.joint_pos_penalty.weight = -0.0
         self.rewards.joint_pos_penalty.params["stand_still_scale"] = 1.0
-        self.rewards.hip_adduction_penalty.weight = -20.0
+        self.rewards.joint_deviation_hip.weight = -1.0 
+        self.rewards.hip_adduction_penalty.weight = -0.0
         self.rewards.hip_adduction_penalty.params["threshold_rad"] = math.radians(8.0)
         self.rewards.stop_motion.weight = -3.0
         self.rewards.action_rate_l2.weight = -0.2
@@ -306,11 +307,11 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.undesired_contacts.weight = -5.0
         self.rewards.rew_keep_ankle_pitch_zero_in_air.weight = 0.0
         self.rewards.feet_standing_force_without_cmd.weight = 0.0
-        self.rewards.feet_air_time.weight = 1.0
+        self.rewards.feet_air_time.weight = 0.25
         self.rewards.feet_air_time.params["threshold"] = 0.4
         self.rewards.feet_height_body.weight = 0.0
-        self.rewards.bipedal_gait_reward.weight = 2.0
-        self.rewards.feet_clearance.weight = 1.0
+        self.rewards.bipedal_gait_reward.weight = 1.0
+        self.rewards.feet_clearance.weight = 0.0
         self.rewards.feet_clearance.params["target_height"] = 0.10
         self.rewards.feet_clearance.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_landing_vel.weight = -0.25
@@ -323,9 +324,10 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.feet_stumble.weight = 0.0
         self.rewards.lazy_penalty.weight = 0.0
         self.rewards.feet_distance_y_exp.weight = 3.0
+        self.rewards.feet_distance_y_exp.params["std"] = 0.15
         self.rewards.feet_distance_penalize.weight = 0.0
         self.rewards.feet_lateral_distance_penalty.weight = -50.0
-        self.rewards.feet_lateral_distance_penalty.params["min_width"] = 0.35
+        self.rewards.feet_lateral_distance_penalty.params["min_width"] = 0.36
         self.rewards.ankle_torque.weight = -0.00 # -0.0005
         self.rewards.ankle_torque_limit.weight = -0.0
         self.rewards.ankle_action.weight = -0.00  # -0.001
