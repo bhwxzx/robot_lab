@@ -2092,7 +2092,7 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
 
     @configclass
     class CriticCfg(ObsGroup):
-        """Set base_lin_vel_heading to None for checkpoints with the original 41-D flat critic."""
+        """For older Flat critics, disable feet_pos_in_body (44-D) and additionally base_lin_vel_heading for 41-D."""
 
         # observation terms (order preserved)
         base_ang_vel = ObsTerm(
@@ -2136,6 +2136,12 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
 
         # 特权观测
         base_lin_vel_heading = ObsTerm(func=mdp.base_link_velocity_heading, params={"linear_only": True})
+        feet_pos_in_body = ObsTerm(
+            func=mdp.feet_pos_in_body,
+            params={
+                "asset_cfg": SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True)
+            },
+        )
 
         height_scan = ObsTerm(
             func=mdp.height_scan,
@@ -2192,12 +2198,26 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
 
 
 @configclass
+class LWLegCommandAmpRewardsCfg(LWLegRewardsCfg):
+    hip_adduction_penalty = RewTerm(
+        func=mdp.hip_adduction_penalty,
+        weight=0.0,
+        params={
+            "threshold_rad": 0.0,
+            "asset_cfg": SceneEntityCfg(
+                "robot", joint_names=["left_hip_joint", "right_hip_joint"], preserve_order=True
+            ),
+        },
+    )
+
+
+@configclass
 class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
 
     observations: LWLegCommandAmpObservationsCfg = LWLegCommandAmpObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
     actions: LWLegActionsCfg = LWLegActionsCfg()
-    rewards: LWLegRewardsCfg = LWLegRewardsCfg()
+    rewards: LWLegCommandAmpRewardsCfg = LWLegCommandAmpRewardsCfg()
 
     base_link_name = "base_link"
     foot_link_name = ".*_foot_link"

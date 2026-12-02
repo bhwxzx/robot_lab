@@ -123,8 +123,13 @@ _FLAT_AMP_OBS_MIRROR = (
     ((0, 1), (-1, -1)),         # half-stride shift of the sine/cosine clock
 )
 _FLAT_AMP_FRAME_WIDTH = sum(len(order) for order, _ in _FLAT_AMP_OBS_MIRROR)
-_FLAT_AMP_CRITIC_MIRROR = (*_FLAT_AMP_OBS_MIRROR, ((0, 1, 2), (1, -1, 1)))  # heading-frame linear velocity
-_FLAT_AMP_CRITIC_WIDTH = _FLAT_AMP_FRAME_WIDTH + 3
+_LINEAR_VELOCITY_MIRROR = ((0, 1, 2), (1, -1, 1))
+_FEET_POSITION_MIRROR = ((3, 4, 5, 0, 1, 2), (1, -1, 1, 1, -1, 1))
+_FLAT_AMP_CRITIC_MIRRORS = {
+    _FLAT_AMP_FRAME_WIDTH + 3: (*_FLAT_AMP_OBS_MIRROR, _LINEAR_VELOCITY_MIRROR),
+    _FLAT_AMP_FRAME_WIDTH + 6: (*_FLAT_AMP_OBS_MIRROR, _FEET_POSITION_MIRROR),
+    _FLAT_AMP_FRAME_WIDTH + 9: (*_FLAT_AMP_OBS_MIRROR, _LINEAR_VELOCITY_MIRROR, _FEET_POSITION_MIRROR),
+}
 
 
 @lru_cache(maxsize=32)
@@ -155,10 +160,11 @@ def compute_flat_amp_symmetric_states(env, obs: TensorDict | None = None, action
             values = obs[key]
             terms, frame_width = _FLAT_AMP_OBS_MIRROR, _FLAT_AMP_FRAME_WIDTH
             if key == "critic":
-                # Flat term-packed histories use the policy's history length to identify the extra velocity term.
+                # Legacy flat histories pack all frames of each privileged term together.
                 packed_frames = policy_history if values.ndim == 2 else 1
-                if values.shape[-1] == packed_frames * _FLAT_AMP_CRITIC_WIDTH:
-                    terms, frame_width = _FLAT_AMP_CRITIC_MIRROR, _FLAT_AMP_CRITIC_WIDTH
+                critic_width, remainder = divmod(values.shape[-1], packed_frames)
+                if remainder == 0 and critic_width in _FLAT_AMP_CRITIC_MIRRORS:
+                    terms, frame_width = _FLAT_AMP_CRITIC_MIRRORS[critic_width], critic_width
             if values.ndim == 3 and values.shape[1] > 0 and values.shape[2] == frame_width:
                 frames_per_term = 1
             elif values.ndim == 2 and values.shape[1] > 0 and values.shape[1] % frame_width == 0:

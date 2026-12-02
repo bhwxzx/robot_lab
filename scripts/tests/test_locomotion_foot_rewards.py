@@ -25,8 +25,9 @@ def load_tensor_math():
     sys.modules[module.__name__] = module  # Warp needs the original filename for kernel compilation.
     for path, functions in (
         (SOURCE, ("_contact_motion", "swing_clearance_score", "feet_clearance_reward", "terrain_height_below")),
+        (SOURCE.with_name("observations.py"), ("joint_pos_rel_nominal",)),
         (SOURCE.with_name("rewards.py"), ("base_height_l2", "foot_landing_vel", "foot_impact_reduction",
-                                          "feet_lateral_distance_penalty")),
+                                          "feet_lateral_distance_penalty", "hip_adduction_penalty")),
     ):
         nodes = [node for node in ast.parse(path.read_text()).body
                  if (isinstance(node, ast.FunctionDef) and node.name in functions)
@@ -39,6 +40,22 @@ MATH = load_tensor_math()
 
 
 class FootRewardTests(unittest.TestCase):
+    def test_hip_adduction_uses_nominal_pose_and_independent_inward_limits(self):
+        hips = types.SimpleNamespace(name="robot", joint_ids=[2, 0])  # left, right in the selected order
+        nominal = torch.tensor([0.25, 0.5, -0.125])
+        # Below threshold, on the boundary, left only, right only, both inward, both outward.
+        offsets = torch.tensor([[.0625, -.0625], [.125, -.125], [.25, 0.], [0., -.25],
+                                [.1875, -.25], [-.5, .5]])
+        positions = nominal.repeat(len(offsets), 1)
+        positions[:, hips.joint_ids] += offsets
+        data = types.SimpleNamespace(joint_pos=positions, default_joint_pos_nominal=nominal,
+                                     default_joint_pos=nominal.expand_as(positions) + .375)
+        env = types.SimpleNamespace(scene={"robot": types.SimpleNamespace(data=data)})
+
+        cost = MATH.hip_adduction_penalty(env, hips, threshold_rad=.125)
+        torch.testing.assert_close(cost, torch.tensor([0., 0., .125**2, .125**2, .0625**2 + .125**2, 0.]))
+        torch.testing.assert_close(MATH.hip_adduction_penalty(env, hips, threshold_rad=.25), torch.zeros_like(cost))
+
     def test_signed_lateral_width_during_walking_and_standing(self):
         heading = torch.tensor([0., 0., 0., math.pi / 2, -math.pi / 2])
         # Heading-frame widths: .42, .35, .20, .20 and -.10 m. Vary forward stride and foot height independently.

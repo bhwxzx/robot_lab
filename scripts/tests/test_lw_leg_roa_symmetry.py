@@ -43,13 +43,14 @@ class FlatLegSymmetryTests(unittest.TestCase):
 
     def test_command_amp_mirrors_each_frame_in_time_first_and_legacy_layouts(self):
         widths = (3, 3, 3, 10, 10, 10, 2)
+        privileged_widths = {41: (), 44: (3,), 47: (6,), 50: (3, 6)}
 
         def flatten_terms(history):
-            term_widths = (*widths, 3) if history.shape[-1] == 44 else widths
+            term_widths = widths + privileged_widths[history.shape[-1]]
             return torch.cat([term.flatten(1) for term in history.split(term_widths, dim=-1)], dim=1)
 
         policy = torch.randn(4, 10, 41)
-        critic = torch.randn(4, 10, 44)
+        critic = torch.randn(4, 10, 50)
         phase = torch.arange(10) * (2 * torch.pi / 40)
         clock = torch.stack((phase.sin(), phase.cos()), dim=-1)
         for frames in (policy, critic):
@@ -58,7 +59,7 @@ class FlatLegSymmetryTests(unittest.TestCase):
             frames[1, :3, 39:41] = 0  # A command change can occur within the history.
         actions = torch.randn(4, 10)
         expected_actions = torch.cat((actions, _module._transform_actions_left_right(actions)))
-        for critic_width in (41, 44):
+        for critic_width, extras in privileged_widths.items():
             histories = {"policy": policy, "critic": critic[..., :critic_width]}
             for layout in (lambda frames: frames, flatten_terms):
                 obs = TensorDict({k: layout(v) for k, v in histories.items()}, batch_size=[4])
@@ -69,8 +70,11 @@ class FlatLegSymmetryTests(unittest.TestCase):
                 for key, frames in histories.items():
                     expected = _module._transform_policy_obs_left_right(self.env.unwrapped, frames)
                     expected[..., 39:41] = -frames[..., 39:41]
-                    if key == "critic" and critic_width == 44:
+                    if key == "critic" and 3 in extras:
                         expected[..., 41:44] = frames[..., 41:44] * torch.tensor([1, -1, 1])
+                    if key == "critic" and 6 in extras:
+                        left, right = frames[..., -6:].split(3, dim=-1)
+                        expected[..., -6:] = torch.cat((right, left), dim=-1) * torch.tensor([1, -1, 1, 1, -1, 1])
                     torch.testing.assert_close(reflected[key][:4], obs[key])
                     torch.testing.assert_close(reflected[key][4:], layout(expected))
                 twice, _ = _module.compute_flat_amp_symmetric_states(self.env, reflected[4:])

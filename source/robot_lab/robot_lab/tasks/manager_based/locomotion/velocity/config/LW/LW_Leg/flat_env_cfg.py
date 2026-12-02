@@ -290,7 +290,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.base_height_l2.weight = -10.0
         self.rewards.track_lin_vel_xy_exp.weight = 5.0
         self.rewards.track_lin_vel_xy_exp.params["std"] = math.sqrt(0.25)
-        self.rewards.track_ang_vel_z_exp.weight = 5.0
+        self.rewards.track_ang_vel_z_exp.weight = 4.0
         self.rewards.lin_vel_z_l2.weight = -2.0
         self.rewards.ang_vel_xy_l2.weight = -0.1
         self.rewards.flat_orientation_l2.weight = -5.0
@@ -298,6 +298,8 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.stand_still.weight = -3.0
         self.rewards.joint_pos_penalty.weight = -0.0
         self.rewards.joint_pos_penalty.params["stand_still_scale"] = 1.0
+        self.rewards.hip_adduction_penalty.weight = -20.0
+        self.rewards.hip_adduction_penalty.params["threshold_rad"] = math.radians(8.0)
         self.rewards.stop_motion.weight = -3.0
         self.rewards.action_rate_l2.weight = -0.2
         self.rewards.action_smoothness.weight = -0.075

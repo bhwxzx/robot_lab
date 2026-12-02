@@ -18,6 +18,7 @@ from isaaclab.sensors import ContactSensor, RayCaster
 from isaaclab.utils.math import quat_apply_inverse, yaw_quat, euler_xyz_from_quat, quat_apply, wrap_to_pi
 
 from .foot_rewards import GroundContactSlip, SwingSoleClearance, feet_clearance_reward, feet_slide, terrain_height_below
+from .observations import joint_pos_rel_nominal
 
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
@@ -112,6 +113,14 @@ def joint_torque_limit_penalty(
     # Penalize the square of the excess torque
     reward = torch.sum(torch.square(excess_torque), dim=1)
     return reward
+
+
+def hip_adduction_penalty(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg, threshold_rad: float) -> torch.Tensor:
+    """Sum squared hip adduction beyond the threshold in radians. Select the LW left hip, then the right."""
+    left, right = joint_pos_rel_nominal(env, asset_cfg).unbind(dim=-1)
+    left_excess = (left - threshold_rad).clamp_min(0.0)
+    right_excess = (-right - threshold_rad).clamp_min(0.0)
+    return left_excess.square() + right_excess.square()
 
 
 def stand_still(
