@@ -214,7 +214,7 @@ class LWLegCommandsCfg(CommandsCfg):
 
     base_velocity = mdp.UniformVelocityCommandCfg(
         asset_name="robot",
-        resampling_time_range=(3.0, 15.0), # (3.0, 15.0)
+        resampling_time_range=(10.0, 10.0), # (3.0, 15.0)
         rel_standing_envs=0.02,
         rel_heading_envs=1.0,
         heading_command=False,

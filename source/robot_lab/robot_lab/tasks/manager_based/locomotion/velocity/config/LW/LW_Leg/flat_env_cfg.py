@@ -293,7 +293,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.track_ang_vel_z_exp.weight = 4.0
         self.rewards.lin_vel_z_l2.weight = -2.0
         self.rewards.ang_vel_xy_l2.weight = -0.1
-        self.rewards.flat_orientation_l2.weight = -5.0
+        self.rewards.flat_orientation_l2.weight = -8.0
         self.rewards.body_orientation_l2.weight = 0.0
         self.rewards.stand_still.weight = -3.0
         self.rewards.joint_pos_penalty.weight = -0.0
