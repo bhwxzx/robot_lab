@@ -292,7 +292,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.track_lin_vel_xy_exp.params["std"] = math.sqrt(0.25)
         self.rewards.track_ang_vel_z_exp.weight = 4.0
         self.rewards.lin_vel_z_l2.weight = -2.0
-        self.rewards.ang_vel_xy_l2.weight = -0.1
+        self.rewards.ang_vel_xy_l2.weight = -0.2
         self.rewards.flat_orientation_l2.weight = -8.0
         self.rewards.body_orientation_l2.weight = 0.0
         self.rewards.stand_still.weight = -3.0
@@ -311,7 +311,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.feet_air_time.params["threshold"] = 0.4
         self.rewards.feet_height_body.weight = 0.0
         self.rewards.bipedal_gait_reward.weight = 2.0
-        self.rewards.feet_clearance.weight = 1.0
+        self.rewards.feet_clearance.weight = 0.0
         self.rewards.feet_clearance.params["target_height"] = 0.10
         self.rewards.feet_clearance.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_landing_vel.weight = -0.25
@@ -324,7 +324,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.feet_stumble.weight = 0.0
         self.rewards.lazy_penalty.weight = 0.0
         self.rewards.feet_distance_y_exp.weight = 3.0
-        self.rewards.feet_distance_y_exp.params["std"] = 0.15
+        self.rewards.feet_distance_y_exp.params["std"] = 0.35
         self.rewards.feet_distance_penalize.weight = 0.0
         self.rewards.feet_lateral_distance_penalty.weight = -50.0
         self.rewards.feet_lateral_distance_penalty.params["min_width"] = 0.36
