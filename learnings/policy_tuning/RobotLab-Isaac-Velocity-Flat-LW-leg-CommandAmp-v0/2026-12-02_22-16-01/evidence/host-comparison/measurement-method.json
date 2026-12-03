@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "plan": {
+    "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+    "comparison": "20261203",
+    "root": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-02_22-16-01/evidence/host-comparison",
+    "local": {
+      "rid": "2026-12-02_22-16-01",
+      "artifact": "logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-02_22-16-01/exported/policy.pt",
+      "hash": "16158f295e4c55ccb8584f31a2cc5e84a507e9cc49dac2f7157e8ff28b05aa02",
+      "checkpoint": "logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-02_22-16-01/model_50000.pt",
+      "cp_hash": "5caa6645a660cf0b96657083d42d742a00af4e77a2d31984a416085fbd10f5ce"
+    },
+    "server": {
+      "rid": "2026-12-02_20-34-16",
+      "artifact": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-02_20-34-16/evidence/export/commandamp-velocity-50000-20261203-001/policy.pt",
+      "hash": "d8fa9d9b8ea65ddcb1490bdb41e28700c373169c1b10b5ab1cdea22c18fa1c9a",
+      "receipt": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-02_20-34-16/evidence/export/commandamp-velocity-50000-20261203-001/receipt.json",
+      "cp_hash": "81bc67d22b738b3e7a449cc55fc430edccce0132ac8fab2d19ef2748a8cf6041"
+    },
+    "groups": [
+      [
+        "stand",
+        0,
+        0
+      ],
+      [
+        "forward-20",
+        0.2,
+        0
+      ],
+      [
+        "reverse-20",
+        -0.2,
+        0
+      ],
+      [
+        "forward-35",
+        0.35,
+        0
+      ],
+      [
+        "forward-40",
+        0.4,
+        0
+      ],
+      [
+        "reverse-40",
+        -0.4,
+        0
+      ],
+      [
+        "forward-80",
+        0.8,
+        0
+      ],
+      [
+        "reverse-80",
+        -0.8,
+        0
+      ],
+      [
+        "pure-left-15",
+        0,
+        0.15
+      ],
+      [
+        "pure-right-15",
+        0,
+        -0.15
+      ],
+      [
+        "pure-left-25",
+        0,
+        0.25
+      ],
+      [
+        "pure-right-25",
+        0,
+        -0.25
+      ],
+      [
+        "pure-left-35",
+        0,
+        0.35
+      ],
+      [
+        "pure-right-35",
+        0,
+        -0.35
+      ],
+      [
+        "forward-left-35",
+        0.4,
+        0.35
+      ],
+      [
+        "forward-right-35",
+        0.4,
+        -0.35
+      ],
+      [
+        "reverse-left-35",
+        -0.4,
+        0.35
+      ],
+      [
+        "reverse-right-35",
+        -0.4,
+        -0.35
+      ]
+    ],
+    "matrix": {
+      "fixed": {
+        "seeds": [
+          42,
+          137
+        ],
+        "replicas": 32,
+        "steps": 900,
+        "ranges_steps_half_open": [
+          [
+            0,
+            100,
+            "zero"
+          ],
+          [
+            100,
+            800,
+            "group"
+          ],
+          [
+            800,
+            900,
+            "zero"
+          ]
+        ]
+      },
+      "natural": {
+        "seeds": [
+          42,
+          137
+        ],
+        "replicas": 64,
+        "steps_for_seed": {
+          "42": 2000,
+          "137": 1500
+        }
+      }
+    },
+    "common_runtime": "Local saved training configuration under identical physical parameters; both actors use their SHA-256-bound TorchScript in the local IsaacLab Native physics backend. Fixed command and observation reset timing matches the server measurement program; actual command seen by last actor history frame is saved."
+  },
+  "program": "from pathlib import Path\nimport os, json, sys, hashlib, time, subprocess\nimport numpy as np\ndef sha(p):\n    with Path(p).open('rb') as stream:\n        return hashlib.file_digest(stream, 'sha256').hexdigest()\nwp=Path(os.environ['DUAL_METHOD']).resolve()\ndoc=json.loads(wp.read_text()); plan=doc['plan']\nside=os.environ['DUAL_SIDE']; mode=os.environ['DUAL_MODE']; seed=int(os.environ['DUAL_SEED'])\ncfgp=plan[side]; path=Path(cfgp['artifact']).resolve()\nassert sha(path)==cfgp['hash']\nout=Path(plan['root']).resolve(); prefix=f'{mode}-{side}-seed{seed}'\ncase=out/'raw'/prefix;case.mkdir(parents=True,exist_ok=True)\nfrom isaaclab.app import AppLauncher\napp=AppLauncher(headless=True).app\nimport torch, gymnasium as gym\nfrom isaaclab_tasks.utils import load_cfg_from_registry\nfrom isaaclab_rl.rsl_rl import RslRlVecEnvWrapper\nfrom robot_lab.tasks.manager_based.locomotion.velocity.mdp.observations import base_link_velocity_heading\nimport robot_lab.tasks\n\ndef arr(v):return v.detach().cpu().numpy().copy()\ntask=plan['task'];groups=plan['groups']; line=plan['matrix'][mode]\nrep=line['replicas']; N=rep*len(groups) if mode=='fixed' else rep\nsteps=line['steps'] if mode=='fixed' else line['steps_for_seed'][str(seed)]\ncfg=load_cfg_from_registry(task,'env_cfg_entry_point')\nagent=load_cfg_from_registry(task,'rsl_rl_cfg_entry_point')\ncfg.seed=seed;cfg.scene.num_envs=N;cfg.sim.device='cuda:0'\nif mode=='fixed':\n    cfg.observations.policy.enable_corruption=False\n    for term in ['randomize_push_robot','push_robot_hard','randomize_apply_external_force_torque']:\n        setattr(cfg.events,term,None)\n    cc=cfg.commands.base_velocity;cc.resampling_time_range=(1e9,1e9);cc.heading_command=False;cc.rel_standing_envs=0.0\nassert cfg.rewards.feet_clearance.weight==1.0 and cfg.rewards.bipedal_gait_reward.weight==2.0\nnet=torch.jit.load(str(path),map_location='cuda:0').eval()\nif side=='local':\n    assert sha(cfgp['checkpoint'])==cfgp['cp_hash']\n    nw=torch.load(cfgp['checkpoint'],map_location='cpu',weights_only=False)\n    assert nw['iter']==50000\n    sd=nw['model_state_dict']; jj=net.state_dict()\n    assert set(jj)=={k for k in sd if k.startswith('actor.')}\n    assert all(torch.equal(v.cpu(),sd[k]) for k,v in jj.items())\n    del nw,sd,jj\nelse:\n    receipt=json.loads(Path(cfgp['receipt']).read_bytes())\n    assert receipt['inputs']['checkpoint']['sha256']==cfgp['cp_hash']\n    assert receipt['outputs']['jit']['sha256']==cfgp['hash']\n    assert receipt['parity']['jit']['max_abs_action_error']<=1e-5\nenv=RslRlVecEnvWrapper(gym.make(task,cfg=cfg),clip_actions=agent.clip_actions)\nraw=env.unwrapped;robot=raw.scene['robot'];d=robot.data\nfoot_ids,_=robot.find_bodies(['left_foot_link','right_foot_link'],preserve_order=True)\nhip_ids,_=robot.find_joints(['left_hip_joint','right_hip_joint'],preserve_order=True)\nshank_ids,_=robot.find_joints(['left_shank_joint','right_shank_joint'],preserve_order=True)\nclear=raw.reward_manager.get_term_cfg('feet_clearance').func\norder=[list(clear.contacts.body_ids).index(j) for j in foot_ids]\ngait=raw.reward_manager.get_term_cfg('bipedal_gait_reward');gait_indices,_=robot.find_bodies(gait.params['asset_cfg'].body_names,preserve_order=gait.params['asset_cfg'].preserve_order)\ngait_order=[gait_indices.index(i) for i in foot_ids]\nest=getattr(net.actor,'0').estimator\nraw.seed(seed);obs,_=env.reset(); dt=float(raw.step_dt);assert abs(dt-.02)<1e-8\nassert len(foot_ids)==len(hip_ids)==len(shank_ids)==2\nterm=raw.command_manager.get_term('base_velocity')\nif mode=='fixed':\n    hard=torch.tensor([[x,0.,w] for _,x,w in groups],device=raw.device,dtype=torch.float32).repeat_interleave(rep,dim=0)\n    zero=torch.zeros_like(hard)\nini={'initial_q':arr(d.joint_pos),'initial_root_pose':arr(d.root_link_pose_w),'initial_root_vel':arr(torch.cat([d.root_lin_vel_b,d.root_ang_vel_b],dim=-1)),'initial_mass':arr(robot.root_physx_view.get_masses()),'initial_com':arr(robot.root_physx_view.get_coms()),'initial_stiffness':arr(d.joint_stiffness),'initial_damping':arr(d.joint_damping),'initial_material':arr(robot.root_physx_view.get_material_properties())}\nfor name,a in robot.actuators.items():\n    if hasattr(a,'positions_delay_buffer'):ini['initial_delay_'+name]=arr(a.positions_delay_buffer.time_lags)\ndef limits(prop):\n    l=torch.full_like(d.joint_pos,float('nan'))\n    for a in robot.actuators.values():l[:,a.joint_indices]=getattr(a,prop)\n    assert torch.isfinite(l).all() and (l>0).all()\n    return arr(l[0])\nlimits_v=limits('velocity_limit');limits_e=limits('effort_limit')\nfields={}\ndef save(k,v):\n    if k not in fields:\n        fields[k]=torch.empty((steps,*v.shape),dtype=v.dtype,device=v.device)\n    fields[k][step].copy_(v)\nparity=0.;samples=0\nfreq,off,duty=clear.gait_params\nprint('MEASURE',side,mode,seed,N,steps,flush=True)\nwith torch.inference_mode():\n    for step in range(steps):\n        if mode=='fixed':\n            term.vel_command_b[:]=hard if 100<=step<800 else zero\n            obs=env.get_observations()\n        hist=obs['policy'].reshape(N,10,41); flat=hist.reshape(N,410)\n        cmd=term.vel_command_b\n        act=net(flat); velocity=est(flat)\n        if step in [0,1,9,10,99,100,101,798,800,801,steps-1]:\n            fast=net.actor[1](torch.cat([flat,velocity],dim=1)) if hasattr(net.actor,'__getitem__') and not isinstance(net.actor,torch.jit.RecursiveScriptModule) else getattr(net.actor,'1')(torch.cat([flat,velocity],dim=1))\n            parity=max(parity,(act-fast).abs().max().item());samples+=N\n        save('cmd',cmd);save('actor_cmd',hist[:,-1,6:9]);save('age',raw.episode_length_buf.to(torch.int32))\n        save('estimate',velocity);save('truth',base_link_velocity_heading(raw,linear_only=True))\n        save('body_xy',d.root_lin_vel_b[:,:2]);save('wz_pre',d.root_ang_vel_b[:,2])\n        obs,rew,done,_=env.step(act)\n        save('root_pos',d.root_link_pos_w);save('quat',d.root_link_quat_w)\n        save('linear',base_link_velocity_heading(raw,linear_only=True));save('ang',d.root_ang_vel_b)\n        save('foot_delta',d.body_link_pos_w[:,foot_ids[0]]-d.body_link_pos_w[:,foot_ids[1]])\n        save('hips',d.joint_pos[:,hip_ids]);save('shank',d.joint_pos[:,shank_ids]);save('shank_target',d.joint_pos_target[:,shank_ids])\n        save('joint_vel',d.joint_vel);save('effort',d.applied_torque)\n        save('gap',clear.gap[:,order]);save('foot_load',clear.contacts.load[:,order])\n        phase=(raw.episode_length_buf*dt*freq).remainder(1.)\n        phases=torch.stack([phase,(phase+off).remainder(1.)],dim=1)[:,gait_order]\n        save('swing',phases>=duty);save('swing_target',.10*torch.sin(torch.pi*((phases-duty)/(1.-duty)).clamp(0,1)))\n        save('done',done.bool()); save('timeout',raw.termination_manager.time_outs);save('illegal',raw.termination_manager.get_term('illegal_contact'));save('boundary',raw.termination_manager.get_term('terrain_out_of_bounds'))\n        if step==0 or (step+1)%300==0:print('MEASURE step',step+1,flush=True)\nassert parity<2e-4\ndata={k:arr(v) for k,v in fields.items()}\nfor k,v in data.items():\n    if k!='gap':assert np.isfinite(v).all(),k\ndest=case/'telemetry.npz'\nwith dest.open('xb') as f:np.savez_compressed(f,**ini,**data)\nmd={'task':task,'host':'youngHit','side':side,'train':cfgp['rid'],'mode':mode,'seed':seed,'N':N,'replicas':rep,'steps':steps,'dt':dt,'source_sha256':sha(wp),'policy_sha256':cfgp['hash'],'source_checkpoint_sha256':cfgp['cp_hash'],'file':str(dest),'file_sha256':sha(dest),'initial_field_hashes':{k:hashlib.sha256(a.tobytes()).hexdigest() for k,a in ini.items()},'all_joint_names':list(robot.joint_names),'shank_ids_left_right':shank_ids,'foot_order':['left','right'],'limits_v':limits_v.tolist(),'limits_e':limits_e.tolist(),'actor_internal_parity_maxabs':parity,'parity_frames':samples,'done':int(data['done'].sum()),'illegal':int(data['illegal'].sum()),'timeout':int(data['timeout'].sum()),'boundary':int(data['boundary'].sum()),'gap_finite_fraction':float(np.isfinite(data['gap']).mean())}\nwith (case/'result.json').open('x') as f:json.dump(md,f,indent=2,allow_nan=False)\nprint('MEASURE complete',prefix,'illegal',md['illegal'],'bytes',dest.stat().st_size,flush=True)\nenv.close();app.close()\n"
+}

@@ -310,8 +310,8 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.feet_air_time.weight = 0.25
         self.rewards.feet_air_time.params["threshold"] = 0.4
         self.rewards.feet_height_body.weight = 0.0
-        self.rewards.bipedal_gait_reward.weight = 1.0
-        self.rewards.feet_clearance.weight = 0.0
+        self.rewards.bipedal_gait_reward.weight = 2.0
+        self.rewards.feet_clearance.weight = 1.0
         self.rewards.feet_clearance.params["target_height"] = 0.10
         self.rewards.feet_clearance.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_landing_vel.weight = -0.25
