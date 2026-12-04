@@ -1,0 +1,88 @@
+{
+  "training_command_operator_confirmed": [
+    "bash",
+    "scripts/start_command_amp.sh"
+  ],
+  "extra_args": [],
+  "resolved_argv": [
+    "python",
+    "scripts/reinforcement_learning/rsl_rl/train.py",
+    "--task=RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+    "--log_project_name=LW_leg_locomotion_command_amp",
+    "--logger=wandb",
+    "--num_envs=4096",
+    "--headless"
+  ],
+  "hydra": {
+    "path": "outputs/2026-12-03/21-09-56/.hydra/overrides.yaml",
+    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "ordered_overrides": []
+  },
+  "training_head": "989f0adc6583aafa861d0697f7763f3e32fd0947",
+  "training_patch": {
+    "path": "logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-03_21-09-56/git/robot_lab.diff",
+    "sha256": "7aee16a05b90c64bdc7e200a84c384032ebc9a2b18f28d5238db66ae47c66df8",
+    "only_modified_path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py"
+  },
+  "evaluation_head": "27a83363dfe6a3e3fce04fdb95db484b997af5bd",
+  "training_patch_exactly_equals_diff_to_evaluation_head": true,
+  "context": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/provenance/context-da197d36c8054b85a1be95cf7890ebb7bfab6f6a628d03bdf56aa6564b389708.json",
+    "sha256": "da197d36c8054b85a1be95cf7890ebb7bfab6f6a628d03bdf56aa6564b389708"
+  },
+  "effective_config": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/provenance/config-c60a91288155db51fdcc69380d584a1321c68fdd7c514ef63a82144dc955ef07.json",
+    "sha256": "c60a91288155db51fdcc69380d584a1321c68fdd7c514ef63a82144dc955ef07"
+  },
+  "checkpoint": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-03_21-09-56/model_50000.pt",
+    "sha256": "1fafc911c7136691dd7d281cd087fe68192f0727cfa5f47486c5120ac797d18d",
+    "final_iteration": 50000
+  },
+  "wandb_metadata": {
+    "path": "wandb/run-20261203_211021-00ga0n4g/files/wandb-metadata.json",
+    "sha256": "589c13688df935e1f3ee5b5d7d1c75f61f1447909c1bbc8936fe7b74528f672e",
+    "host": "server-System-Product-Name"
+  },
+  "baseline_saved_config_diff": {
+    "env": {
+      "log_dir": [
+        "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-02_20-34-16",
+        "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-03_21-09-56"
+      ],
+      "rewards.ang_vel_xy_l2.weight": [
+        "-0.1",
+        "-0.2"
+      ],
+      "rewards.bipedal_gait_reward.weight": [
+        "1.0",
+        "2.0"
+      ],
+      "rewards.feet_distance_y_exp.params.std": [
+        "0.15",
+        "0.35"
+      ]
+    },
+    "agent": {}
+  },
+  "verified_baseline_files": {
+    "2026-12-02_20-34-16": {
+      "evidence/measurement-methods.json": "367d6a52ba9fcc69d4a32e56db09a00ac7b1f846eb0626d87af0fd7c5530403b",
+      "evidence/paired-controls/summary.csv": "77b55fe5cbc172daf618d9944730cb09857cccdea07ef14915cf8cb49c562e77",
+      "evidence/natural-controls/2026-12-02_20-34-16.npz": "73858e3314ea32937de332c6f77cb6dd1c851f6e876486a12f286b4ac321a0f1",
+      "evidence/paired-controls/2026-12-02_20-34-16.npz": "e87abe118a74612823fbfa1210f5afed26a7fb0b58546071fc2d116b8717e1a1",
+      "evidence/paired-controls/seed137/2026-12-02_20-34-16.npz": "262477184e8db0d8dbb462f6d6170c3494f200b2b33db0bf6805a73d4c15bf3f"
+    },
+    "2026-12-02_22-16-01": {
+      "evidence/host-comparison/identity-and-config.json": "063f140743e7c2912b86aafce1842370a303f0c4ef37da6a52bd98620b00a926",
+      "evidence/host-comparison/fixed-summary.csv": "aeeee249e529b94ea5af21487c2d766b1874597ce9e5663714967657abbefa63",
+      "evidence/host-comparison/fixed-trials.csv": "29fa3dd52671b760f49f94bb2458dfbb8525a60eb7647a54f18884609a4278dd",
+      "evidence/host-comparison/physical-steps.csv": "d98fab8b09d67616614fb6f187e8b893dd25168b1cb5a8b9bab7f777cfc5f25f",
+      "evidence/host-comparison/random-stops.json": "714318660c7d9c5fa3dbe43d76e5ae9217dad5c4ae8de1590b72479cd13ad71a",
+      "evidence/training/reward-curves-500iter.csv": "20859abb75e1738db13c96021c6c23a712988332f9db6c9ceb9b4b3fe0156f8c",
+      "evidence/training/reward-windows.json": "bd2d23e087aabfde07d0af150bbbe56b8304937c0da88c6050fcd067900d178c",
+      "evaluations/commandamp-random-control-dec03-001/raw/natural-42-local-a01/result.json": "466780fc054306f901c0023bb8d05979c8e20ac92e51a6c97e9bc7b9a652390c"
+    }
+  },
+  "previous_local_native_batch": "archive-native-20261203-001"
+}
