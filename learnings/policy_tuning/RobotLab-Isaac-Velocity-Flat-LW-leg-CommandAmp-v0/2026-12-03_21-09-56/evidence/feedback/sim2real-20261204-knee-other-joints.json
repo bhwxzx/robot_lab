@@ -1,0 +1,3478 @@
+{
+  "analysis": "December 4 unsupported biped walking, bilateral joint differences associated with high left knee drive torque",
+  "sources": {
+    "sim2real_test_commit": "3d5a2a9586ca91894ce7195fcb94210f767ab055",
+    "robot_lab_commit": "e8b94fab65acd96448778fa55408536e08457f2b",
+    "previous_derived_evidence": {
+      "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-walking-shank-torque.json",
+      "sha256": "82bc35270af7121cf15a51dece33c409301059bbcada1d3c77990f5ed50fcdf7"
+    },
+    "sealed_folder": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-left-lean",
+    "sealed_source_sha256": {
+      "analysis-methods.json": "50d18010cc06040b17cae63879100283a2e58883eb7dbb4cbcaefc25caa5ad5b",
+      "center-137.json": "2b8191f383f519cbfd253763b0b08a181977138725183cd4f0f7a6c15cb2c3de",
+      "center-137.npz": "15091d198dd32ed19c12fbe695be19eeaa4ea14e213d8d712bc6218a577797d5",
+      "center-42.json": "d100932ef58f5afe286ffea0697ce262af2154bd4681704bdd5eb8fd5b1e1d98",
+      "center-42.npz": "9b730a8aab53434fff43390e4eecad1fa2580d642058be2fa14597fbd8122dca",
+      "hardware-forward-waves.npz": "0e14665d098f8e743346ce7d409ad7bd192ae8da99680b5a756c42f72045b9d1",
+      "hardware-metrics.json": "7bc0484830942f230dee085e257a20dcbf6c5c4ffbae1b8f99a64b1627b472e8",
+      "simulation-replicas.csv": "9540a141fb5bb0b84969d0e4f68cdc24abfae48d4d9640717d72f5462d2f7b6c",
+      "spread-137.json": "140a1fb824d21280bd666911c17ff562eb42ebb8071c9d3b0dc39d97bedb8e89",
+      "spread-137.npz": "abf69b9fa677a0f3113c95d3f7663f17af98ef7f373ba78fb684b0af87fd5826",
+      "spread-42.json": "6b7d1f1d7c2725635f672ca0daf71101e8416bcf8e2420c41fd959e4795ba633",
+      "spread-42.npz": "e74fcffd734968e0b585ed0a673823367e9d3e0c665fbaa6d7f6836bc1c3e2d3"
+    },
+    "geometry_sha256": {
+      "source/robot_lab/data/Robots/LW/LW_description/LW.urdf": "e416fdf3568b6a25b42c5e73e67d15b03762bf20e870d0a205e389af9dc6861e",
+      "source/robot_lab/data/Robots/LW/LW_description/meshes/left_foot.stl": "eab6dd1896081d5dda4f9579f1fe73f94a1a61b5db29fb575393a25847f41cc3",
+      "source/robot_lab/data/Robots/LW/LW_description/meshes/right_foot.stl": "e55ff91db2f3fc29810853e726e495a558f413282ae4e939f61f6174abe90012"
+    }
+  },
+  "joint_order": [
+    "hip_roll",
+    "hip_pitch",
+    "knee",
+    "ankle"
+  ],
+  "method": {
+    "channels": "First pure forward bout per bag (no lateral or turn command). fx is final 3 s before walking takeover; early is walking with zero command until first forward; fw is first pure forward bout. Mirrors real *_now and target encoder coordinates into a common convention as +left, -right; hip_roll positive toward adduction, knee positive toward extension. Absolute drive torque uses the actual reported effort, except target angles come from *_target. Wheels use the separate velocity-command channel.",
+    "phase": "Use previous validated reconstruction of lowest sole points with robot URDF, encoder positions and IMU orientation. h is left minus right sole height in mm. Center of a triple is used if all three frames have the same sign and |h|>20 mm and first-to-third span is <55 ms. Left/right own-lower samples are from their respective role, not simultaneous. Test 10 and 30 mm as sensitivities. Does not determine ground force or contact.",
+    "associations": "Per recording, Spearman correlation between instantaneous bilateral gaps (|left|-|right| for each joint), and separate same-side |knee| vs joint features restricted to own-lower frames. Low/high quartiles for each side and each recording are defined inside that same mask. Adjacent samples are time-correlated; no per-frame independent significance is claimed. Leave each contiguous qualifying lower-foot window out to test robustness; listed ranges are sensitivity, not confidence intervals.",
+    "matching": "Secondary side comparisons bin absolute sole height difference in 10 mm bins and sign of its time derivative. Average each common bin with weight equal to the smaller side count, retaining bins with at least two frames of each side. Residual correlation works on ranks within a bout, demeaned within bins of SIGNED foot height (10 mm), rise/fall direction and forward input (0.1 m/s bins) with at least three frames. These two different checks reduce phase/window composition effects and do not prove causation.",
+    "lag": "Lag scan from -6 to +6 frames uses the identical central set of knee frames at every lag. Positive lag means the other joint leads the knee. A frame takes about 20 ms. Ties/near-ties, phase selection and drive telemetry timing preclude identifying a physical actuator delay.",
+    "geometry": "Measured joint centers from URDF forward kinematics, computed in heading-level gravity frame and body-fixed pelvis frame. For each side report [knee_x-hip_pitch_x mm, ankle_x-knee_x mm, ankle_x-hip_pitch_x mm, signed outward (ankle_y-hip_pitch_y) mm, mirrored knee-axis moment arm for a unit +z force AT THE ANKLE CENTER mm, mechanical foot-link local x axis pitch deg]. Only joint-center positions are used in the interpretation; no pressure center or force is estimated.",
+    "simulation": "Reuse hash-bound center/spread replays with recorded inputs, 64 replicas per trial and per seed (42,137). Recheck joint order, no prior resets, and match all stored per-replica left-minus-right knee mean torque values. Correlations calculated per simulated trajectory, then medians across its 128 replicas. Simulation uses its own applied torque; the hardware supplies drive-estimated effort."
+  },
+  "trials": {
+    "163043": {
+      "recording_paths_relative_to_sim2real_test": {
+        "raw": "experiments/leg/20261204-163043-biped-walking-left-lean-heading/raw/lw_real_20261204-163043/lw_real_20261204-163043_0.db3",
+        "decoded": "experiments/leg/20261204-163043-biped-walking-left-lean-heading/analysis/decoded.npz"
+      },
+      "source_hashes": {
+        "bag": "e20cac5483f0a5794424848e0790cf18cb9f8e1574eb85bfd74d03019bd5eac0",
+        "decoded": "f99283c6cb6a447b3593b69fec319e86abb30545100f2f71110412a5656fcd8f",
+        "raw_metadata": "9c13a2dc5f3b57f52f0585cacb8f1af7552f08345a507f0c06050e1799da9c5c",
+        "phase_metrics": "9d89d885de85b06792c98d31d70b608fea59881bd208db0aecd5254e3b2d1d35"
+      },
+      "operator_release": "lw-release-20261204-02",
+      "time_windows_frames_half_open": {
+        "fx": [
+          1475,
+          1625
+        ],
+        "early": [
+          1625,
+          1686
+        ],
+        "fw": [
+          1686,
+          1970
+        ]
+      },
+      "stage_means": {
+        "fx": {
+          "frames_left_right": [
+            150,
+            150
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              3.956691,
+              9.624747,
+              19.549041,
+              5.85445
+            ],
+            "right": [
+              2.686203,
+              9.034764,
+              17.239237,
+              4.694155
+            ],
+            "left_minus_right": [
+              1.270488,
+              0.589982,
+              2.309804,
+              1.160295
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -3.956691,
+              9.624747,
+              19.549041,
+              -5.85445
+            ],
+            "right": [
+              -2.686203,
+              9.034764,
+              17.239237,
+              -4.694155
+            ],
+            "left_minus_right": [
+              -1.270488,
+              0.589982,
+              2.309804,
+              -1.160295
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              1.365455,
+              21.491054,
+              120.923818,
+              33.648736
+            ],
+            "right": [
+              1.03542,
+              21.826334,
+              121.885218,
+              32.453471
+            ],
+            "left_minus_right": [
+              0.330035,
+              -0.33528,
+              -0.961399,
+              1.195265
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              0.0,
+              24.998149,
+              127.99877,
+              26.997771
+            ],
+            "right": [
+              0.0,
+              24.998149,
+              127.99877,
+              26.997771
+            ],
+            "left_minus_right": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              1.365455,
+              3.507096,
+              7.074951,
+              6.650965
+            ],
+            "right": [
+              1.03542,
+              3.171815,
+              6.113552,
+              5.4557
+            ],
+            "left_minus_right": [
+              0.330035,
+              0.33528,
+              0.961399,
+              1.195265
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -1.365455,
+              3.507096,
+              7.074951,
+              -6.650965
+            ],
+            "right": [
+              -1.03542,
+              3.171815,
+              6.113552,
+              -5.4557
+            ],
+            "left_minus_right": [
+              -0.330035,
+              0.33528,
+              0.961399,
+              -1.195265
+            ]
+          }
+        },
+        "early": {
+          "frames_left_right": [
+            61,
+            61
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              10.401329,
+              10.932965,
+              18.507176,
+              8.849096
+            ],
+            "right": [
+              10.494206,
+              9.626294,
+              16.521548,
+              8.928457
+            ],
+            "left_minus_right": [
+              -0.092876,
+              1.306671,
+              1.985628,
+              -0.079361
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -10.386918,
+              10.28123,
+              18.507176,
+              -8.335043
+            ],
+            "right": [
+              -10.494206,
+              9.051422,
+              16.521548,
+              -8.542189
+            ],
+            "left_minus_right": [
+              0.107288,
+              1.229808,
+              1.985628,
+              0.207146
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              0.440541,
+              24.069331,
+              122.379339,
+              30.753609
+            ],
+            "right": [
+              0.291836,
+              24.200471,
+              123.641658,
+              28.945217
+            ],
+            "left_minus_right": [
+              0.148706,
+              -0.13114,
+              -1.262319,
+              1.808392
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              -5.999084,
+              31.144762,
+              134.371026,
+              13.789213
+            ],
+            "right": [
+              -6.462876,
+              29.918665,
+              133.838277,
+              10.711026
+            ],
+            "left_minus_right": [
+              0.463792,
+              1.226097,
+              0.532749,
+              3.078187
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              6.439625,
+              7.414983,
+              12.11289,
+              19.900516
+            ],
+            "right": [
+              6.839258,
+              6.119804,
+              10.433204,
+              20.346807
+            ],
+            "left_minus_right": [
+              -0.399633,
+              1.295179,
+              1.679686,
+              -0.446291
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -6.439625,
+              7.075431,
+              11.991687,
+              -16.964396
+            ],
+            "right": [
+              -6.754712,
+              5.718194,
+              10.196619,
+              -18.234191
+            ],
+            "left_minus_right": [
+              0.315086,
+              1.357237,
+              1.795068,
+              1.269795
+            ]
+          }
+        },
+        "fw": {
+          "frames_left_right": [
+            284,
+            284
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              12.541575,
+              14.079004,
+              29.389672,
+              6.078584
+            ],
+            "right": [
+              9.21598,
+              10.983508,
+              19.302138,
+              4.846708
+            ],
+            "left_minus_right": [
+              3.325595,
+              3.095496,
+              10.087534,
+              1.231877
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -11.379388,
+              11.899431,
+              26.91809,
+              -3.552907
+            ],
+            "right": [
+              -8.537034,
+              7.255155,
+              15.122186,
+              -1.27035
+            ],
+            "left_minus_right": [
+              -2.842354,
+              4.644276,
+              11.795904,
+              -2.282557
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              1.83683,
+              28.278568,
+              116.021787,
+              34.578909
+            ],
+            "right": [
+              0.737288,
+              28.598341,
+              120.236484,
+              31.455213
+            ],
+            "left_minus_right": [
+              1.099542,
+              -0.319773,
+              -4.214698,
+              3.123697
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              -5.204735,
+              36.008713,
+              133.263996,
+              27.643763
+            ],
+            "right": [
+              -4.762519,
+              32.952892,
+              129.841978,
+              29.185282
+            ],
+            "left_minus_right": [
+              -0.442216,
+              3.055821,
+              3.422018,
+              -1.541519
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              8.452673,
+              9.26842,
+              19.793188,
+              15.43622
+            ],
+            "right": [
+              6.588181,
+              7.189487,
+              13.849688,
+              13.862482
+            ],
+            "left_minus_right": [
+              1.864492,
+              2.078933,
+              5.9435,
+              1.573737
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -7.041565,
+              7.730145,
+              17.242209,
+              -6.935146
+            ],
+            "right": [
+              -5.499807,
+              4.354551,
+              9.605494,
+              -2.269931
+            ],
+            "left_minus_right": [
+              -1.541758,
+              3.375594,
+              7.636716,
+              -4.665216
+            ]
+          }
+        }
+      },
+      "own_lower_20mm": {
+        "frames_left_right": [
+          45,
+          36
+        ],
+        "mean_abs_torque_Nm": {
+          "left": [
+            25.26116,
+            12.37824,
+            48.847646,
+            5.142944
+          ],
+          "right": [
+            19.115453,
+            14.803961,
+            37.541718,
+            6.724406
+          ],
+          "left_minus_right": [
+            6.145707,
+            -2.425721,
+            11.305928,
+            -1.581462
+          ]
+        },
+        "mean_signed_torque_Nm": {
+          "left": [
+            -25.26116,
+            11.423145,
+            48.847646,
+            0.647749
+          ],
+          "right": [
+            -19.115453,
+            14.803961,
+            37.541718,
+            4.506743
+          ],
+          "left_minus_right": [
+            -6.145707,
+            -3.380816,
+            11.305928,
+            -3.858993
+          ]
+        },
+        "mean_measured_angle_deg": {
+          "left": [
+            5.604364,
+            34.152439,
+            112.636815,
+            35.905366
+          ],
+          "right": [
+            2.609477,
+            27.951991,
+            123.846274,
+            31.337993
+          ],
+          "left_minus_right": [
+            2.994887,
+            6.200449,
+            -11.209459,
+            4.567373
+          ]
+        },
+        "mean_target_angle_deg": {
+          "left": [
+            -9.951525,
+            42.731423,
+            145.009266,
+            35.455298
+          ],
+          "right": [
+            -8.881228,
+            37.225959,
+            146.977408,
+            39.18252
+          ],
+          "left_minus_right": [
+            -1.070297,
+            5.505464,
+            -1.968142,
+            -3.727222
+          ]
+        },
+        "mean_abs_angle_gap_deg": {
+          "left": [
+            15.555889,
+            8.980666,
+            32.372451,
+            10.849931
+          ],
+          "right": [
+            11.490705,
+            9.292003,
+            23.131134,
+            13.56888
+          ],
+          "left_minus_right": [
+            4.065184,
+            -0.311336,
+            9.241317,
+            -2.718949
+          ]
+        },
+        "mean_signed_angle_gap_deg": {
+          "left": [
+            -15.555889,
+            8.578983,
+            32.372451,
+            -0.450067
+          ],
+          "right": [
+            -11.490705,
+            9.273968,
+            23.131134,
+            7.844527
+          ],
+          "left_minus_right": [
+            -4.065184,
+            -0.694985,
+            9.241317,
+            -8.294594
+          ]
+        }
+      },
+      "wheel": {
+        "absolute_feedback_mean_left_right_Nm": [
+          0.241728,
+          0.25835
+        ],
+        "absolute_fixed_feedback_mean_left_right_Nm": [
+          0.085451,
+          0.086681
+        ],
+        "absolute_feedback_q95_left_right_Nm": [
+          0.593407,
+          0.615825
+        ],
+        "peak_abs_feedback_left_right_Nm": [
+          0.936264,
+          0.936264
+        ],
+        "own_lower_mean_abs_feedback_left_right_Nm": [
+          0.322638,
+          0.3663
+        ],
+        "mean_abs_speed_left_right_rad_per_s": [
+          0.1653,
+          0.195249
+        ],
+        "max_abs_speed_left_right_rad_per_s": [
+          1.285713,
+          1.087914
+        ],
+        "max_abs_speed_target_left_right_rad_per_s": [
+          2.091623,
+          1.641105
+        ],
+        "spearman_diff_vs_knee_diff": 0.177897
+      },
+      "associations": {
+        "signed_gap_rank_correlation_full_forward": [
+          0.791359,
+          0.615524,
+          1.0,
+          0.520093
+        ],
+        "rank_residuals_after_height_direction_and_command_strata": {
+          "correlation": [
+            0.562439,
+            0.675077,
+            1.0,
+            0.428291
+          ],
+          "retained_frames": 254
+        },
+        "left_lower_bout_lengths_frames": [
+          3,
+          8,
+          15,
+          19
+        ],
+        "left_lower_comparisons": {
+          "knee_quartile_thresholds_Nm_low_high": [
+            38.339432,
+            53.186813
+          ],
+          "low_and_high_quartile_n": [
+            12,
+            12
+          ],
+          "rho_to_knee_abs_torque": {
+            "absolute_feedback_Nm": [
+              0.255164,
+              0.635941,
+              1.0,
+              0.129459
+            ],
+            "signed_feedback_Nm": [
+              -0.255164,
+              0.66525,
+              1.0,
+              0.547683
+            ],
+            "target_angle_deg": [
+              -0.007181,
+              0.851044,
+              0.765004,
+              0.607879
+            ],
+            "measured_angle_deg": [
+              0.101212,
+              0.638205,
+              -0.410654,
+              -0.030832
+            ],
+            "signed_angle_gap_deg": [
+              0.0251,
+              0.723631,
+              0.941169,
+              0.669807
+            ],
+            "absolute_angle_gap_deg": [
+              -0.0251,
+              0.709665,
+              0.941169,
+              -0.256473
+            ]
+          },
+          "upper_minus_lower_quartile_means": {
+            "absolute_feedback_Nm": [
+              1.221006,
+              14.065936,
+              38.021978,
+              0.725926
+            ],
+            "signed_feedback_Nm": [
+              -1.221006,
+              17.3138,
+              38.021978,
+              8.074074
+            ],
+            "target_angle_deg": [
+              2.433321,
+              19.418539,
+              24.693373,
+              20.271978
+            ],
+            "measured_angle_deg": [
+              0.610154,
+              7.039758,
+              -5.482443,
+              0.224021
+            ],
+            "signed_angle_gap_deg": [
+              1.823166,
+              12.378781,
+              30.175816,
+              20.047957
+            ],
+            "absolute_angle_gap_deg": [
+              -1.823166,
+              10.87247,
+              30.175816,
+              -2.371041
+            ]
+          },
+          "upper_lower_quartile_mean_abs_torque_Nm": {
+            "upper": [
+              25.860809,
+              20.740742,
+              69.99593,
+              5.091738
+            ],
+            "lower": [
+              24.639804,
+              6.674806,
+              31.973952,
+              4.365812
+            ]
+          },
+          "opposite_side_abs_feedback_rho_to_own_knee_abs_feedback": [
+            -0.115658,
+            -0.273284,
+            -0.414009,
+            -0.383858
+          ]
+        },
+        "right_lower_comparisons": {
+          "knee_quartile_thresholds_Nm_low_high": [
+            28.742367,
+            45.76313
+          ],
+          "low_and_high_quartile_n": [
+            9,
+            9
+          ],
+          "rho_to_knee_abs_torque": {
+            "absolute_feedback_Nm": [
+              -0.065014,
+              -0.217917,
+              1.0,
+              0.624791
+            ],
+            "signed_feedback_Nm": [
+              0.065014,
+              -0.217917,
+              1.0,
+              0.541382
+            ],
+            "target_angle_deg": [
+              0.181362,
+              0.453469,
+              0.781696,
+              0.187154
+            ],
+            "measured_angle_deg": [
+              0.097837,
+              0.830834,
+              -0.6108,
+              -0.117984
+            ],
+            "signed_angle_gap_deg": [
+              -0.019565,
+              -0.260394,
+              0.882353,
+              0.29489
+            ],
+            "absolute_angle_gap_deg": [
+              0.019565,
+              -0.260394,
+              0.882353,
+              0.251512
+            ]
+          },
+          "upper_minus_lower_quartile_means": {
+            "absolute_feedback_Nm": [
+              -0.987652,
+              -6.78334,
+              26.98142,
+              4.705793
+            ],
+            "signed_feedback_Nm": [
+              0.987652,
+              -6.78334,
+              26.98142,
+              6.553466
+            ],
+            "target_angle_deg": [
+              0.091578,
+              4.208596,
+              10.881367,
+              8.434839
+            ],
+            "measured_angle_deg": [
+              0.575563,
+              8.261918,
+              -7.579513,
+              -0.699417
+            ],
+            "signed_angle_gap_deg": [
+              -0.483985,
+              -4.053322,
+              18.46088,
+              9.134256
+            ],
+            "absolute_angle_gap_deg": [
+              0.483985,
+              -4.053322,
+              18.46088,
+              5.966971
+            ]
+          },
+          "upper_lower_quartile_mean_abs_torque_Nm": {
+            "upper": [
+              16.990911,
+              14.310133,
+              51.320041,
+              8.353276
+            ],
+            "lower": [
+              17.978563,
+              21.093474,
+              24.338621,
+              3.647483
+            ]
+          },
+          "opposite_side_abs_feedback_rho_to_own_knee_abs_feedback": [
+            -0.401661,
+            0.077195,
+            -0.145027,
+            -0.133883
+          ]
+        },
+        "leave_one_left_lower_window_out_rho_minmax": {
+          "hip_roll": [
+            0.136197,
+            0.447674
+          ],
+          "hip_pitch": [
+            0.495468,
+            0.757063
+          ],
+          "ankle": [
+            -0.177105,
+            0.620725
+          ]
+        },
+        "lag_sensitivity_gap_vs_gap": {
+          "hip_roll": {
+            "whole": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.821745,
+              "same_frames_zero_lag_rho": 0.813418
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.8452,
+              "same_frames_zero_lag_rho": 0.8452
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.756255,
+              "same_frames_zero_lag_rho": 0.602497
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": 1,
+              "max_rho": 0.873048,
+              "same_frames_zero_lag_rho": 0.866575
+            }
+          },
+          "hip_pitch": {
+            "whole": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.58893,
+              "same_frames_zero_lag_rho": 0.58893
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.565643,
+              "same_frames_zero_lag_rho": 0.565643
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.74479,
+              "same_frames_zero_lag_rho": 0.74479
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.458418,
+              "same_frames_zero_lag_rho": 0.458418
+            }
+          },
+          "ankle": {
+            "whole": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.661147,
+              "same_frames_zero_lag_rho": 0.554248
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.689893,
+              "same_frames_zero_lag_rho": 0.647236
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.779413,
+              "same_frames_zero_lag_rho": 0.474333
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.692403,
+              "same_frames_zero_lag_rho": 0.692403
+            }
+          }
+        }
+      },
+      "lower_phase_sensitivity": {
+        "10": {
+          "frames_left_right": [
+            53,
+            76
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            8.79298,
+            -0.299418,
+            17.993241,
+            -2.550706
+          ],
+          "measured_angle_left_minus_right_deg": [
+            3.354438,
+            6.034761,
+            -11.176347,
+            6.778798
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.199673,
+            0.550612,
+            1.0,
+            0.149904
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            5.380947,
+            3.058938,
+            14.805755,
+            -2.351844
+          ],
+          "matched_effective_frames_each_role": 29,
+          "matched_bins": 8
+        },
+        "20": {
+          "frames_left_right": [
+            45,
+            36
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            6.145707,
+            -2.425721,
+            11.305928,
+            -1.581462
+          ],
+          "measured_angle_left_minus_right_deg": [
+            2.994887,
+            6.200449,
+            -11.209459,
+            4.567373
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.255164,
+            0.635941,
+            1.0,
+            0.129459
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            4.582825,
+            0.498352,
+            10.037081,
+            -2.358974
+          ],
+          "matched_effective_frames_each_role": 18,
+          "matched_bins": 6
+        },
+        "30": {
+          "frames_left_right": [
+            36,
+            21
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            4.788263,
+            2.010971,
+            8.453591,
+            -1.880179
+          ],
+          "measured_angle_left_minus_right_deg": [
+            2.76534,
+            6.224891,
+            -10.133995,
+            4.534969
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.350219,
+            0.70486,
+            1.0,
+            0.070284
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            3.620823,
+            5.004628,
+            9.977428,
+            -2.61756
+          ],
+          "matched_effective_frames_each_role": 11,
+          "matched_bins": 4
+        }
+      },
+      "encoder_joint_center_geometry": {
+        "heading_horizontal": {
+          "own_sole_lower_mean_left": [
+            -154.849846,
+            156.452235,
+            1.602389,
+            -14.842884,
+            -153.864197,
+            -5.189859
+          ],
+          "own_sole_lower_mean_right": [
+            -135.259624,
+            128.136848,
+            -7.122776,
+            42.088572,
+            -128.024751,
+            -6.625518
+          ],
+          "left_minus_right": [
+            -19.590222,
+            28.315387,
+            8.725165,
+            -56.931456,
+            -25.839446,
+            1.435659
+          ],
+          "height_direction_balanced_left_minus_right": [
+            -7.605388,
+            29.595828,
+            21.99044,
+            -31.671627,
+            -28.472899,
+            1.089957
+          ]
+        },
+        "pelvis_axes": {
+          "own_sole_lower_mean_left": [
+            -145.395848,
+            167.956967,
+            22.561119,
+            11.743352,
+            -167.07331,
+            -2.681638
+          ],
+          "own_sole_lower_mean_right": [
+            -121.62346,
+            144.986436,
+            23.362977,
+            35.212747,
+            -144.795032,
+            -3.133788
+          ],
+          "left_minus_right": [
+            -23.772388,
+            22.970531,
+            -0.801857,
+            -23.469395,
+            -22.278277,
+            0.45215
+          ],
+          "height_direction_balanced_left_minus_right": [
+            -8.603638,
+            27.432014,
+            18.828376,
+            -16.301596,
+            -26.982088,
+            0.863958
+          ]
+        }
+      }
+    },
+    "164111": {
+      "recording_paths_relative_to_sim2real_test": {
+        "raw": "experiments/leg/20261204-164111-biped-walking-left-lean-heading/raw/lw_real_20261204-164111/lw_real_20261204-164111_0.db3",
+        "decoded": "experiments/leg/20261204-164111-biped-walking-left-lean-heading/analysis/decoded.npz"
+      },
+      "source_hashes": {
+        "bag": "96bf063c2eea277a3b4896f3a81d345366c907c34a67e4aae60eb23e3b66487a",
+        "decoded": "80b955d33dc75629248a49bf6c676d783d8714baed0b28ef5c4bee036afe1192",
+        "raw_metadata": "62f943dfe72f28f2881187a3bb4c40cdf1e7a2fd4f05bc07fddcb923f52e7e98",
+        "phase_metrics": "0155f9ae361c75b929e5e5cb84fec13c219161e444f0443edd8fd5c07a774168"
+      },
+      "operator_release": "lw-release-20261204-01",
+      "time_windows_frames_half_open": {
+        "fx": [
+          1577,
+          1727
+        ],
+        "early": [
+          1727,
+          1780
+        ],
+        "fw": [
+          1780,
+          2079
+        ]
+      },
+      "stage_means": {
+        "fx": {
+          "frames_left_right": [
+            150,
+            150
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              3.575092,
+              9.622793,
+              19.877248,
+              4.391567
+            ],
+            "right": [
+              3.369965,
+              10.597646,
+              18.076677,
+              4.299213
+            ],
+            "left_minus_right": [
+              0.205127,
+              -0.974853,
+              1.800571,
+              0.092354
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -3.575092,
+              9.622793,
+              19.877248,
+              -4.391567
+            ],
+            "right": [
+              -3.369965,
+              10.597646,
+              18.076677,
+              -4.299213
+            ],
+            "left_minus_right": [
+              -0.205127,
+              -0.974853,
+              1.800571,
+              -0.092354
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              1.229361,
+              21.495862,
+              120.814244,
+              31.965777
+            ],
+            "right": [
+              1.276134,
+              21.277733,
+              121.579371,
+              31.987634
+            ],
+            "left_minus_right": [
+              -0.046773,
+              0.218129,
+              -0.765127,
+              -0.021857
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              0.0,
+              24.998149,
+              127.99877,
+              26.997771
+            ],
+            "right": [
+              0.0,
+              24.998149,
+              127.99877,
+              26.997771
+            ],
+            "left_minus_right": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              1.229361,
+              3.502287,
+              7.184526,
+              4.968006
+            ],
+            "right": [
+              1.276134,
+              3.720416,
+              6.419399,
+              4.989863
+            ],
+            "left_minus_right": [
+              -0.046773,
+              -0.218129,
+              0.765127,
+              -0.021857
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -1.229361,
+              3.502287,
+              7.184526,
+              -4.968006
+            ],
+            "right": [
+              -1.276134,
+              3.720416,
+              6.419399,
+              -4.989863
+            ],
+            "left_minus_right": [
+              0.046773,
+              -0.218129,
+              0.765127,
+              0.021857
+            ]
+          }
+        },
+        "early": {
+          "frames_left_right": [
+            53,
+            53
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              7.201603,
+              9.48695,
+              18.777616,
+              7.055507
+            ],
+            "right": [
+              7.881678,
+              9.457462,
+              17.268182,
+              7.119239
+            ],
+            "left_minus_right": [
+              -0.680074,
+              0.029488,
+              1.509434,
+              -0.063732
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -7.201603,
+              9.48695,
+              18.777616,
+              -7.055507
+            ],
+            "right": [
+              -7.881678,
+              9.457462,
+              17.268182,
+              -7.119239
+            ],
+            "left_minus_right": [
+              0.680074,
+              0.029488,
+              1.509434,
+              0.063732
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              0.895915,
+              21.003495,
+              125.646271,
+              30.746332
+            ],
+            "right": [
+              0.721062,
+              20.784929,
+              126.248371,
+              30.738077
+            ],
+            "left_minus_right": [
+              0.174853,
+              0.218566,
+              -0.6021,
+              0.008255
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              -3.689884,
+              27.075974,
+              137.888639,
+              15.617821
+            ],
+            "right": [
+              -4.423477,
+              26.720515,
+              137.265158,
+              15.776692
+            ],
+            "left_minus_right": [
+              0.733593,
+              0.355459,
+              0.623481,
+              -0.158871
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              4.585799,
+              6.072479,
+              12.242368,
+              15.128511
+            ],
+            "right": [
+              5.144538,
+              5.935586,
+              11.016787,
+              14.961385
+            ],
+            "left_minus_right": [
+              -0.55874,
+              0.136893,
+              1.225581,
+              0.167126
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -4.585799,
+              6.072479,
+              12.242368,
+              -15.128511
+            ],
+            "right": [
+              -5.144538,
+              5.935586,
+              11.016787,
+              -14.961385
+            ],
+            "left_minus_right": [
+              0.55874,
+              0.136893,
+              1.225581,
+              -0.167126
+            ]
+          }
+        },
+        "fw": {
+          "frames_left_right": [
+            299,
+            299
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              13.035393,
+              12.1762,
+              24.613261,
+              5.479301
+            ],
+            "right": [
+              10.473496,
+              10.407504,
+              19.187279,
+              4.276706
+            ],
+            "left_minus_right": [
+              2.561897,
+              1.768695,
+              5.425982,
+              1.202596
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -12.120336,
+              10.702832,
+              23.114411,
+              -3.923849
+            ],
+            "right": [
+              -9.988689,
+              7.965828,
+              15.369914,
+              -2.284332
+            ],
+            "left_minus_right": [
+              -2.131647,
+              2.737003,
+              7.744496,
+              -1.639516
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              2.354006,
+              25.385739,
+              120.989887,
+              32.264826
+            ],
+            "right": [
+              0.492438,
+              25.633111,
+              122.004886,
+              31.442156
+            ],
+            "left_minus_right": [
+              1.861568,
+              -0.247372,
+              -1.014999,
+              0.82267
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              -5.230794,
+              32.381963,
+              135.643819,
+              24.678677
+            ],
+            "right": [
+              -6.00342,
+              30.558737,
+              131.726654,
+              27.000637
+            ],
+            "left_minus_right": [
+              0.772626,
+              1.823226,
+              3.917164,
+              -2.321961
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              8.658918,
+              7.990212,
+              16.504773,
+              13.498363
+            ],
+            "right": [
+              7.26982,
+              6.617841,
+              13.971875,
+              13.134636
+            ],
+            "left_minus_right": [
+              1.389099,
+              1.372371,
+              2.532898,
+              0.363727
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -7.5848,
+              6.996224,
+              14.653931,
+              -7.586149
+            ],
+            "right": [
+              -6.495859,
+              4.925626,
+              9.721768,
+              -4.441519
+            ],
+            "left_minus_right": [
+              -1.088942,
+              2.070598,
+              4.932163,
+              -3.144631
+            ]
+          }
+        }
+      },
+      "own_lower_20mm": {
+        "frames_left_right": [
+          46,
+          23
+        ],
+        "mean_abs_torque_Nm": {
+          "left": [
+            27.237884,
+            8.315549,
+            40.004248,
+            6.948495
+          ],
+          "right": [
+            20.255882,
+            13.397038,
+            30.975208,
+            3.318023
+          ],
+          "left_minus_right": [
+            6.982002,
+            -5.081489,
+            9.02904,
+            3.630472
+          ]
+        },
+        "mean_signed_torque_Nm": {
+          "left": [
+            -27.237884,
+            7.997028,
+            40.004248,
+            -5.766481
+          ],
+          "right": [
+            -20.255882,
+            13.397038,
+            30.975208,
+            1.608027
+          ],
+          "left_minus_right": [
+            -6.982002,
+            -5.40001,
+            9.02904,
+            -7.374508
+          ]
+        },
+        "mean_measured_angle_deg": {
+          "left": [
+            5.060352,
+            27.343508,
+            119.862502,
+            33.264833
+          ],
+          "right": [
+            2.600504,
+            25.163517,
+            127.336155,
+            31.160867
+          ],
+          "left_minus_right": [
+            2.459848,
+            2.179991,
+            -7.473654,
+            2.103966
+          ]
+        },
+        "mean_target_angle_deg": {
+          "left": [
+            -12.196886,
+            32.57096,
+            146.337641,
+            19.8496
+          ],
+          "right": [
+            -9.260521,
+            31.613165,
+            145.725514,
+            32.995668
+          ],
+          "left_minus_right": [
+            -2.936366,
+            0.957794,
+            0.612127,
+            -13.146069
+          ]
+        },
+        "mean_abs_angle_gap_deg": {
+          "left": [
+            17.257238,
+            5.480561,
+            26.475139,
+            15.974286
+          ],
+          "right": [
+            11.861024,
+            6.818626,
+            18.389358,
+            9.303974
+          ],
+          "left_minus_right": [
+            5.396214,
+            -1.338065,
+            8.085781,
+            6.670312
+          ]
+        },
+        "mean_signed_angle_gap_deg": {
+          "left": [
+            -17.257238,
+            5.227452,
+            26.475139,
+            -13.415233
+          ],
+          "right": [
+            -11.861024,
+            6.449648,
+            18.389358,
+            1.834801
+          ],
+          "left_minus_right": [
+            -5.396214,
+            -1.222197,
+            8.085781,
+            -15.250034
+          ]
+        }
+      },
+      "wheel": {
+        "absolute_feedback_mean_left_right_Nm": [
+          0.326848,
+          0.259547
+        ],
+        "absolute_fixed_feedback_mean_left_right_Nm": [
+          0.080879,
+          0.083516
+        ],
+        "absolute_feedback_q95_left_right_Nm": [
+          0.698902,
+          0.672527
+        ],
+        "peak_abs_feedback_left_right_Nm": [
+          0.962639,
+          1.64835
+        ],
+        "own_lower_mean_abs_feedback_left_right_Nm": [
+          0.138749,
+          0.241376
+        ],
+        "mean_abs_speed_left_right_rad_per_s": [
+          0.225624,
+          0.086185
+        ],
+        "max_abs_speed_left_right_rad_per_s": [
+          2.274727,
+          1.175823
+        ],
+        "max_abs_speed_target_left_right_rad_per_s": [
+          2.425471,
+          1.916266
+        ],
+        "spearman_diff_vs_knee_diff": -0.170154
+      },
+      "associations": {
+        "signed_gap_rank_correlation_full_forward": [
+          0.845016,
+          0.585985,
+          1.0,
+          0.356806
+        ],
+        "rank_residuals_after_height_direction_and_command_strata": {
+          "correlation": [
+            0.682065,
+            0.662054,
+            1.0,
+            -0.073122
+          ],
+          "retained_frames": 263
+        },
+        "left_lower_bout_lengths_frames": [
+          9,
+          8,
+          8,
+          6,
+          15
+        ],
+        "left_lower_comparisons": {
+          "knee_quartile_thresholds_Nm_low_high": [
+            32.625149,
+            44.34676
+          ],
+          "low_and_high_quartile_n": [
+            12,
+            12
+          ],
+          "rho_to_knee_abs_torque": {
+            "absolute_feedback_Nm": [
+              0.44038,
+              0.539527,
+              1.0,
+              0.021833
+            ],
+            "signed_feedback_Nm": [
+              -0.44038,
+              0.564061,
+              1.0,
+              0.055138
+            ],
+            "target_angle_deg": [
+              -0.249036,
+              0.496223,
+              0.729532,
+              0.232138
+            ],
+            "measured_angle_deg": [
+              0.407094,
+              0.208265,
+              -0.453354,
+              -0.247365
+            ],
+            "signed_angle_gap_deg": [
+              -0.307379,
+              0.659595,
+              0.890993,
+              0.257856
+            ],
+            "absolute_angle_gap_deg": [
+              0.307379,
+              0.640476,
+              0.890993,
+              -0.177064
+            ]
+          },
+          "upper_minus_lower_quartile_means": {
+            "absolute_feedback_Nm": [
+              3.467645,
+              8.994709,
+              21.017501,
+              0.82735
+            ],
+            "signed_feedback_Nm": [
+              -3.467645,
+              10.044768,
+              21.017501,
+              1.022222
+            ],
+            "target_angle_deg": [
+              -1.243373,
+              11.139689,
+              12.900545,
+              9.101103
+            ],
+            "measured_angle_deg": [
+              0.901612,
+              2.797696,
+              -4.53714,
+              -0.774106
+            ],
+            "signed_angle_gap_deg": [
+              -2.144985,
+              8.341993,
+              17.437685,
+              9.875209
+            ],
+            "absolute_angle_gap_deg": [
+              2.144985,
+              7.834245,
+              17.437685,
+              -3.131795
+            ]
+          },
+          "upper_lower_quartile_mean_abs_torque_Nm": {
+            "upper": [
+              28.921452,
+              14.831094,
+              52.128613,
+              5.863248
+            ],
+            "lower": [
+              25.453807,
+              5.836385,
+              31.111112,
+              5.035897
+            ]
+          },
+          "opposite_side_abs_feedback_rho_to_own_knee_abs_feedback": [
+            -0.027085,
+            -0.088142,
+            0.118982,
+            -0.414457
+          ]
+        },
+        "right_lower_comparisons": {
+          "knee_quartile_thresholds_Nm_low_high": [
+            23.101349,
+            40.87912
+          ],
+          "low_and_high_quartile_n": [
+            6,
+            6
+          ],
+          "rho_to_knee_abs_torque": {
+            "absolute_feedback_Nm": [
+              0.572453,
+              0.238931,
+              1.0,
+              0.14487
+            ],
+            "signed_feedback_Nm": [
+              -0.572453,
+              0.238931,
+              1.0,
+              0.192831
+            ],
+            "target_angle_deg": [
+              -0.317429,
+              0.709518,
+              0.681335,
+              0.254141
+            ],
+            "measured_angle_deg": [
+              0.628925,
+              0.483177,
+              -0.708035,
+              0.417656
+            ],
+            "signed_angle_gap_deg": [
+              -0.421755,
+              0.255624,
+              0.880099,
+              0.173548
+            ],
+            "absolute_angle_gap_deg": [
+              0.421755,
+              0.246724,
+              0.880099,
+              -0.212114
+            ]
+          },
+          "upper_minus_lower_quartile_means": {
+            "absolute_feedback_Nm": [
+              10.728533,
+              4.428167,
+              25.510783,
+              -0.14131
+            ],
+            "signed_feedback_Nm": [
+              -10.728533,
+              4.428167,
+              25.510783,
+              0.695157
+            ],
+            "target_angle_deg": [
+              -2.725936,
+              7.855955,
+              8.835476,
+              4.121021
+            ],
+            "measured_angle_deg": [
+              2.236677,
+              5.056243,
+              -7.536995,
+              1.835982
+            ],
+            "signed_angle_gap_deg": [
+              -4.962614,
+              2.799712,
+              16.372471,
+              2.285039
+            ],
+            "absolute_angle_gap_deg": [
+              4.962614,
+              1.385299,
+              16.372471,
+              -0.781565
+            ]
+          },
+          "upper_lower_quartile_mean_abs_torque_Nm": {
+            "upper": [
+              26.292231,
+              14.717135,
+              44.493284,
+              3.792593
+            ],
+            "lower": [
+              15.563698,
+              10.288968,
+              18.982501,
+              3.933903
+            ]
+          },
+          "opposite_side_abs_feedback_rho_to_own_knee_abs_feedback": [
+            -0.00668,
+            -0.058358,
+            -0.1182,
+            -0.366873
+          ]
+        },
+        "leave_one_left_lower_window_out_rho_minmax": {
+          "hip_roll": [
+            0.418037,
+            0.489604
+          ],
+          "hip_pitch": [
+            0.234214,
+            0.615907
+          ],
+          "ankle": [
+            -0.147937,
+            0.364553
+          ]
+        },
+        "lag_sensitivity_gap_vs_gap": {
+          "hip_roll": {
+            "whole": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.848379,
+              "same_frames_zero_lag_rho": 0.842595
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.858626,
+              "same_frames_zero_lag_rho": 0.858626
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.833801,
+              "same_frames_zero_lag_rho": 0.802488
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.879729,
+              "same_frames_zero_lag_rho": 0.879729
+            }
+          },
+          "hip_pitch": {
+            "whole": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.581631,
+              "same_frames_zero_lag_rho": 0.581631
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.565282,
+              "same_frames_zero_lag_rho": 0.565282
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": 1,
+              "max_rho": 0.673568,
+              "same_frames_zero_lag_rho": 0.668282
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.499019,
+              "same_frames_zero_lag_rho": 0.499019
+            }
+          },
+          "ankle": {
+            "whole": {
+              "lag_joint_leading_knee_frames": -3,
+              "max_rho": 0.62995,
+              "same_frames_zero_lag_rho": 0.357291
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.63218,
+              "same_frames_zero_lag_rho": 0.4344
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": -3,
+              "max_rho": 0.62779,
+              "same_frames_zero_lag_rho": 0.201356
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.679112,
+              "same_frames_zero_lag_rho": 0.55275
+            }
+          }
+        }
+      },
+      "lower_phase_sensitivity": {
+        "10": {
+          "frames_left_right": [
+            61,
+            87
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            9.349754,
+            -2.276516,
+            11.972631,
+            2.27704
+          ],
+          "measured_angle_left_minus_right_deg": [
+            2.594866,
+            2.006603,
+            -6.079694,
+            3.037877
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.481667,
+            0.560374,
+            1.0,
+            -0.163123
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            2.800932,
+            0.872687,
+            10.085754,
+            2.189817
+          ],
+          "matched_effective_frames_each_role": 19,
+          "matched_bins": 5
+        },
+        "20": {
+          "frames_left_right": [
+            46,
+            23
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            6.982002,
+            -5.081489,
+            9.02904,
+            3.630472
+          ],
+          "measured_angle_left_minus_right_deg": [
+            2.459848,
+            2.179991,
+            -7.473654,
+            2.103966
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.44038,
+            0.539527,
+            1.0,
+            0.021833
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            6.778997,
+            0.416768,
+            9.276353,
+            2.259601
+          ],
+          "matched_effective_frames_each_role": 6,
+          "matched_bins": 2
+        },
+        "30": {
+          "frames_left_right": [
+            38,
+            7
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            2.689138,
+            -5.406558,
+            2.501128,
+            2.414292
+          ],
+          "measured_angle_left_minus_right_deg": [
+            1.626199,
+            2.589305,
+            -7.689879,
+            2.311981
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.472777,
+            0.448421,
+            1.0,
+            0.047385
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            6.642245,
+            -3.451368,
+            5.453812,
+            0.562963
+          ],
+          "matched_effective_frames_each_role": 2,
+          "matched_bins": 1
+        }
+      },
+      "encoder_joint_center_geometry": {
+        "heading_horizontal": {
+          "own_sole_lower_mean_left": [
+            -121.675029,
+            162.955773,
+            41.280744,
+            12.561332,
+            -161.941892,
+            -1.180988
+          ],
+          "own_sole_lower_mean_right": [
+            -116.618706,
+            134.448524,
+            17.829818,
+            45.457845,
+            -134.32573,
+            -5.17491
+          ],
+          "left_minus_right": [
+            -5.056323,
+            28.507249,
+            23.450926,
+            -32.896512,
+            -27.616162,
+            3.993922
+          ],
+          "height_direction_balanced_left_minus_right": [
+            6.941573,
+            31.038534,
+            37.980107,
+            -14.792351,
+            -30.927164,
+            3.600711
+          ]
+        },
+        "pelvis_axes": {
+          "own_sole_lower_mean_left": [
+            -118.974929,
+            166.231711,
+            47.256781,
+            14.770389,
+            -165.57474,
+            -0.468832
+          ],
+          "own_sole_lower_mean_right": [
+            -110.385729,
+            141.716195,
+            31.330467,
+            35.028033,
+            -141.50808,
+            -3.656191
+          ],
+          "left_minus_right": [
+            -8.589201,
+            24.515516,
+            15.926315,
+            -20.257644,
+            -24.06666,
+            3.187359
+          ],
+          "height_direction_balanced_left_minus_right": [
+            3.143912,
+            26.480312,
+            29.624224,
+            -10.932296,
+            -26.179158,
+            2.673224
+          ]
+        }
+      }
+    },
+    "164414": {
+      "recording_paths_relative_to_sim2real_test": {
+        "raw": "experiments/leg/20261204-164414-biped-walking-left-lean-heading/raw/lw_real_20261204-164414/lw_real_20261204-164414_0.db3",
+        "decoded": "experiments/leg/20261204-164414-biped-walking-left-lean-heading/analysis/decoded.npz"
+      },
+      "source_hashes": {
+        "bag": "cee08bd2245a195c61333db809153cc60547f3e1a5799030f7bdc550015c0966",
+        "decoded": "a3217b567429bdf78099a0ee0ab0b0fe1b0da1dbb7dd9526c3e54af3ab9bd856",
+        "raw_metadata": "a98a515b066de255c6ece1e4f018b2c2fec1168bf9b87df6bc87fda9c8211852",
+        "phase_metrics": "b807b3170cb6a620b2069a33831c76f555776874edf9ec1d91b29d70f8405caa"
+      },
+      "operator_release": "lw-release-20261204-02",
+      "time_windows_frames_half_open": {
+        "fx": [
+          1036,
+          1186
+        ],
+        "early": [
+          1186,
+          1246
+        ],
+        "fw": [
+          1246,
+          1578
+        ]
+      },
+      "stage_means": {
+        "fx": {
+          "frames_left_right": [
+            150,
+            150
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              3.625889,
+              8.799671,
+              19.463738,
+              5.357311
+            ],
+            "right": [
+              3.07692,
+              10.988362,
+              19.324382,
+              5.608113
+            ],
+            "left_minus_right": [
+              0.548969,
+              -2.188691,
+              0.139356,
+              -0.250802
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -3.625889,
+              8.799671,
+              19.463738,
+              -5.357311
+            ],
+            "right": [
+              -3.07692,
+              10.988362,
+              19.324382,
+              -5.608113
+            ],
+            "left_minus_right": [
+              -0.548969,
+              -2.188691,
+              0.139356,
+              0.250802
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              1.234898,
+              21.783932,
+              120.96724,
+              33.058607
+            ],
+            "right": [
+              1.169037,
+              21.13552,
+              121.140636,
+              33.495739
+            ],
+            "left_minus_right": [
+              0.065861,
+              0.648413,
+              -0.173396,
+              -0.437132
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              0.0,
+              24.998149,
+              127.99877,
+              26.997771
+            ],
+            "right": [
+              0.0,
+              24.998149,
+              127.99877,
+              26.997771
+            ],
+            "left_minus_right": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              1.234898,
+              3.214217,
+              7.031529,
+              6.060837
+            ],
+            "right": [
+              1.169037,
+              3.86263,
+              6.858134,
+              6.497969
+            ],
+            "left_minus_right": [
+              0.065861,
+              -0.648413,
+              0.173396,
+              -0.437132
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -1.234898,
+              3.214217,
+              7.031529,
+              -6.060837
+            ],
+            "right": [
+              -1.169037,
+              3.86263,
+              6.858134,
+              -6.497969
+            ],
+            "left_minus_right": [
+              -0.065861,
+              -0.648413,
+              0.173396,
+              0.437132
+            ]
+          }
+        },
+        "early": {
+          "frames_left_right": [
+            60,
+            60
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              7.101343,
+              9.170533,
+              17.344729,
+              9.071909
+            ],
+            "right": [
+              7.733008,
+              9.859177,
+              17.351242,
+              9.314872
+            ],
+            "left_minus_right": [
+              -0.631665,
+              -0.688644,
+              -0.006513,
+              -0.242963
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -7.054131,
+              8.726088,
+              17.344729,
+              -8.77698
+            ],
+            "right": [
+              -7.646724,
+              9.722425,
+              17.351242,
+              -8.932649
+            ],
+            "left_minus_right": [
+              0.592593,
+              -0.996337,
+              -0.006513,
+              0.155669
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              0.903047,
+              22.178237,
+              124.822796,
+              29.55823
+            ],
+            "right": [
+              0.579567,
+              21.833271,
+              125.042096,
+              29.722517
+            ],
+            "left_minus_right": [
+              0.32348,
+              0.344966,
+              -0.2193,
+              -0.164287
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              -3.413159,
+              28.16365,
+              135.934744,
+              11.913673
+            ],
+            "right": [
+              -4.544179,
+              27.946715,
+              136.005842,
+              11.032587
+            ],
+            "left_minus_right": [
+              1.131019,
+              0.216936,
+              -0.071097,
+              0.881086
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              4.529438,
+              6.232277,
+              11.296128,
+              19.664386
+            ],
+            "right": [
+              5.473414,
+              6.328796,
+              11.275023,
+              21.235339
+            ],
+            "left_minus_right": [
+              -0.943976,
+              -0.096519,
+              0.021105,
+              -1.570953
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -4.316206,
+              5.985413,
+              11.111948,
+              -17.644557
+            ],
+            "right": [
+              -5.123746,
+              6.113444,
+              10.963745,
+              -18.68993
+            ],
+            "left_minus_right": [
+              0.80754,
+              -0.128031,
+              0.148203,
+              1.045373
+            ]
+          }
+        },
+        "fw": {
+          "frames_left_right": [
+            332,
+            332
+          ],
+          "mean_abs_torque_Nm": {
+            "left": [
+              12.899657,
+              12.892596,
+              27.351604,
+              5.125487
+            ],
+            "right": [
+              9.813614,
+              10.729511,
+              19.740795,
+              4.25225
+            ],
+            "left_minus_right": [
+              3.086043,
+              2.163085,
+              7.610809,
+              0.873236
+            ]
+          },
+          "mean_signed_torque_Nm": {
+            "left": [
+              -12.020831,
+              10.545331,
+              24.890772,
+              -2.37994
+            ],
+            "right": [
+              -9.152213,
+              8.345176,
+              15.508481,
+              -0.960478
+            ],
+            "left_minus_right": [
+              -2.868617,
+              2.200155,
+              9.382291,
+              -1.419463
+            ]
+          },
+          "mean_measured_angle_deg": {
+            "left": [
+              2.211961,
+              27.334932,
+              118.436233,
+              33.46791
+            ],
+            "right": [
+              -0.00033,
+              26.196726,
+              120.899025,
+              32.410022
+            ],
+            "left_minus_right": [
+              2.212291,
+              1.138206,
+              -2.462792,
+              1.057889
+            ]
+          },
+          "mean_target_angle_deg": {
+            "left": [
+              -5.37303,
+              34.131968,
+              134.295935,
+              28.913216
+            ],
+            "right": [
+              -5.948158,
+              31.415359,
+              130.648734,
+              30.712157
+            ],
+            "left_minus_right": [
+              0.575129,
+              2.716609,
+              3.647201,
+              -1.798941
+            ]
+          },
+          "mean_abs_angle_gap_deg": {
+            "left": [
+              8.645566,
+              8.289459,
+              18.532319,
+              12.968645
+            ],
+            "right": [
+              6.913192,
+              7.021633,
+              13.746111,
+              12.185091
+            ],
+            "left_minus_right": [
+              1.732374,
+              1.267826,
+              4.786208,
+              0.783554
+            ]
+          },
+          "mean_signed_angle_gap_deg": {
+            "left": [
+              -7.584991,
+              6.797036,
+              15.859702,
+              -4.554694
+            ],
+            "right": [
+              -5.947828,
+              5.218633,
+              9.74971,
+              -1.697865
+            ],
+            "left_minus_right": [
+              -1.637163,
+              1.578403,
+              6.109993,
+              -2.856829
+            ]
+          }
+        }
+      },
+      "own_lower_20mm": {
+        "frames_left_right": [
+          58,
+          43
+        ],
+        "mean_abs_torque_Nm": {
+          "left": [
+            26.548778,
+            11.317418,
+            46.042693,
+            6.929089
+          ],
+          "right": [
+            22.151802,
+            12.874464,
+            36.024648,
+            6.127291
+          ],
+          "left_minus_right": [
+            4.396976,
+            -1.557046,
+            10.018045,
+            0.801798
+          ]
+        },
+        "mean_signed_torque_Nm": {
+          "left": [
+            -26.548778,
+            9.97179,
+            46.042693,
+            -0.420159
+          ],
+          "right": [
+            -21.388534,
+            12.874464,
+            36.024648,
+            5.814351
+          ],
+          "left_minus_right": [
+            -5.160244,
+            -2.902673,
+            10.018045,
+            -6.23451
+          ]
+        },
+        "mean_measured_angle_deg": {
+          "left": [
+            5.925871,
+            32.043778,
+            116.290222,
+            33.877128
+          ],
+          "right": [
+            2.233727,
+            26.757213,
+            124.476538,
+            31.541338
+          ],
+          "left_minus_right": [
+            3.692144,
+            5.286565,
+            -8.186316,
+            2.335789
+          ]
+        },
+        "mean_target_angle_deg": {
+          "left": [
+            -10.842698,
+            38.741188,
+            146.019034,
+            32.405815
+          ],
+          "right": [
+            -11.064485,
+            34.894894,
+            146.599056,
+            42.229106
+          ],
+          "left_minus_right": [
+            0.221788,
+            3.846294,
+            -0.580022,
+            -9.823292
+          ]
+        },
+        "mean_abs_angle_gap_deg": {
+          "left": [
+            16.768569,
+            7.698454,
+            29.728811,
+            14.848117
+          ],
+          "right": [
+            14.159782,
+            8.1399,
+            22.122518,
+            11.84967
+          ],
+          "left_minus_right": [
+            2.608787,
+            -0.441446,
+            7.606293,
+            2.998448
+          ]
+        },
+        "mean_signed_angle_gap_deg": {
+          "left": [
+            -16.768569,
+            6.69741,
+            29.728811,
+            -1.471313
+          ],
+          "right": [
+            -13.298213,
+            8.137681,
+            22.122518,
+            10.687768
+          ],
+          "left_minus_right": [
+            -3.470356,
+            -1.440271,
+            7.606293,
+            -12.159081
+          ]
+        }
+      },
+      "wheel": {
+        "absolute_feedback_mean_left_right_Nm": [
+          0.29154,
+          0.252536
+        ],
+        "absolute_fixed_feedback_mean_left_right_Nm": [
+          0.089671,
+          0.089671
+        ],
+        "absolute_feedback_q95_left_right_Nm": [
+          0.672527,
+          0.684396
+        ],
+        "peak_abs_feedback_left_right_Nm": [
+          1.094505,
+          1.991207
+        ],
+        "own_lower_mean_abs_feedback_left_right_Nm": [
+          0.265101,
+          0.395298
+        ],
+        "mean_abs_speed_left_right_rad_per_s": [
+          0.275388,
+          0.196611
+        ],
+        "max_abs_speed_left_right_rad_per_s": [
+          1.615383,
+          1.747253
+        ],
+        "max_abs_speed_target_left_right_rad_per_s": [
+          2.116008,
+          1.760494
+        ],
+        "spearman_diff_vs_knee_diff": 0.05354
+      },
+      "associations": {
+        "signed_gap_rank_correlation_full_forward": [
+          0.761791,
+          0.629222,
+          1.0,
+          0.321814
+        ],
+        "rank_residuals_after_height_direction_and_command_strata": {
+          "correlation": [
+            0.428715,
+            0.740491,
+            1.0,
+            -0.015929
+          ],
+          "retained_frames": 265
+        },
+        "left_lower_bout_lengths_frames": [
+          11,
+          11,
+          6,
+          13,
+          17
+        ],
+        "left_lower_comparisons": {
+          "knee_quartile_thresholds_Nm_low_high": [
+            36.60561,
+            52.576309
+          ],
+          "low_and_high_quartile_n": [
+            15,
+            15
+          ],
+          "rho_to_knee_abs_torque": {
+            "absolute_feedback_Nm": [
+              0.338564,
+              0.600062,
+              1.0,
+              0.01752
+            ],
+            "signed_feedback_Nm": [
+              -0.338564,
+              0.687519,
+              1.0,
+              0.550406
+            ],
+            "target_angle_deg": [
+              -0.147786,
+              0.851553,
+              0.695892,
+              0.575454
+            ],
+            "measured_angle_deg": [
+              0.246169,
+              0.612995,
+              -0.483664,
+              -0.094489
+            ],
+            "signed_angle_gap_deg": [
+              -0.267731,
+              0.707858,
+              0.976543,
+              0.6144
+            ],
+            "absolute_angle_gap_deg": [
+              0.267731,
+              0.583852,
+              0.976543,
+              -0.026856
+            ]
+          },
+          "upper_minus_lower_quartile_means": {
+            "absolute_feedback_Nm": [
+              2.995522,
+              11.643466,
+              37.912903,
+              0.353732
+            ],
+            "signed_feedback_Nm": [
+              -2.995522,
+              16.579566,
+              37.912903,
+              14.056296
+            ],
+            "target_angle_deg": [
+              -0.752319,
+              24.907104,
+              16.00469,
+              32.295178
+            ],
+            "measured_angle_deg": [
+              1.114698,
+              13.000498,
+              -11.814399,
+              0.058288
+            ],
+            "signed_angle_gap_deg": [
+              -1.867017,
+              11.906606,
+              27.819088,
+              32.23689
+            ],
+            "absolute_angle_gap_deg": [
+              1.867017,
+              8.222345,
+              27.819088,
+              -0.445855
+            ]
+          },
+          "upper_lower_quartile_mean_abs_torque_Nm": {
+            "upper": [
+              28.584452,
+              19.780219,
+              65.618233,
+              7.703248
+            ],
+            "lower": [
+              25.58893,
+              8.136752,
+              27.70533,
+              7.349515
+            ]
+          },
+          "opposite_side_abs_feedback_rho_to_own_knee_abs_feedback": [
+            -0.185031,
+            -0.311194,
+            -0.289059,
+            -0.696246
+          ]
+        },
+        "right_lower_comparisons": {
+          "knee_quartile_thresholds_Nm_low_high": [
+            29.84127,
+            42.197807
+          ],
+          "low_and_high_quartile_n": [
+            11,
+            11
+          ],
+          "rho_to_knee_abs_torque": {
+            "absolute_feedback_Nm": [
+              0.522977,
+              -0.343427,
+              1.0,
+              0.136223
+            ],
+            "signed_feedback_Nm": [
+              -0.523581,
+              -0.343427,
+              1.0,
+              0.118478
+            ],
+            "target_angle_deg": [
+              -0.383976,
+              0.116514,
+              0.703088,
+              -0.009439
+            ],
+            "measured_angle_deg": [
+              0.535245,
+              0.791338,
+              -0.921314,
+              -0.358027
+            ],
+            "signed_angle_gap_deg": [
+              -0.390319,
+              -0.291701,
+              0.98233,
+              0.125878
+            ],
+            "absolute_angle_gap_deg": [
+              0.388658,
+              -0.291701,
+              0.98233,
+              0.149513
+            ]
+          },
+          "upper_minus_lower_quartile_means": {
+            "absolute_feedback_Nm": [
+              8.959929,
+              -6.198245,
+              25.370189,
+              1.650971
+            ],
+            "signed_feedback_Nm": [
+              -11.943613,
+              -6.198245,
+              25.370189,
+              1.694483
+            ],
+            "target_angle_deg": [
+              -6.742902,
+              3.545269,
+              9.220767,
+              1.98845
+            ],
+            "measured_angle_deg": [
+              1.873732,
+              6.910756,
+              -9.668711,
+              -2.354592
+            ],
+            "signed_angle_gap_deg": [
+              -8.616634,
+              -3.365486,
+              18.889478,
+              4.343042
+            ],
+            "absolute_angle_gap_deg": [
+              5.248681,
+              -3.374161,
+              18.889478,
+              3.491362
+            ]
+          },
+          "upper_lower_quartile_mean_abs_torque_Nm": {
+            "upper": [
+              24.513265,
+              8.484848,
+              48.613611,
+              8.449417
+            ],
+            "lower": [
+              15.553336,
+              14.683093,
+              23.243422,
+              6.798446
+            ]
+          },
+          "opposite_side_abs_feedback_rho_to_own_knee_abs_feedback": [
+            -0.04203,
+            0.292454,
+            0.193256,
+            -0.230772
+          ]
+        },
+        "leave_one_left_lower_window_out_rho_minmax": {
+          "hip_roll": [
+            0.270945,
+            0.462071
+          ],
+          "hip_pitch": [
+            0.48887,
+            0.699696
+          ],
+          "ankle": [
+            -0.236975,
+            0.230293
+          ]
+        },
+        "lag_sensitivity_gap_vs_gap": {
+          "hip_roll": {
+            "whole": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.812437,
+              "same_frames_zero_lag_rho": 0.769004
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.812001,
+              "same_frames_zero_lag_rho": 0.783844
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.744841,
+              "same_frames_zero_lag_rho": 0.665813
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.852071,
+              "same_frames_zero_lag_rho": 0.831179
+            }
+          },
+          "hip_pitch": {
+            "whole": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.624501,
+              "same_frames_zero_lag_rho": 0.624501
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.607064,
+              "same_frames_zero_lag_rho": 0.607064
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.673188,
+              "same_frames_zero_lag_rho": 0.673188
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": 0,
+              "max_rho": 0.594815,
+              "same_frames_zero_lag_rho": 0.594815
+            }
+          },
+          "ankle": {
+            "whole": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.616221,
+              "same_frames_zero_lag_rho": 0.338079
+            },
+            "exclude_first_second": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.610303,
+              "same_frames_zero_lag_rho": 0.391545
+            },
+            "first_half": {
+              "lag_joint_leading_knee_frames": -2,
+              "max_rho": 0.684309,
+              "same_frames_zero_lag_rho": 0.171235
+            },
+            "second_half": {
+              "lag_joint_leading_knee_frames": -1,
+              "max_rho": 0.675146,
+              "same_frames_zero_lag_rho": 0.598901
+            }
+          }
+        }
+      },
+      "lower_phase_sensitivity": {
+        "10": {
+          "frames_left_right": [
+            67,
+            112
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            12.590879,
+            -0.162531,
+            18.45365,
+            0.336588
+          ],
+          "measured_angle_left_minus_right_deg": [
+            4.388488,
+            6.569707,
+            -8.351554,
+            3.897276
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.346169,
+            0.555967,
+            1.0,
+            0.049011
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            6.301101,
+            3.46106,
+            13.282933,
+            -0.857736
+          ],
+          "matched_effective_frames_each_role": 36,
+          "matched_bins": 11
+        },
+        "20": {
+          "frames_left_right": [
+            58,
+            43
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            4.396976,
+            -1.557046,
+            10.018045,
+            0.801798
+          ],
+          "measured_angle_left_minus_right_deg": [
+            3.692144,
+            5.286565,
+            -8.186316,
+            2.335789
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.338564,
+            0.600062,
+            1.0,
+            0.01752
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            3.755394,
+            3.140048,
+            10.688488,
+            -0.590354
+          ],
+          "matched_effective_frames_each_role": 24,
+          "matched_bins": 8
+        },
+        "30": {
+          "frames_left_right": [
+            49,
+            30
+          ],
+          "mean_abs_feedback_left_minus_right_Nm": [
+            4.575681,
+            -0.443083,
+            7.118021,
+            0.011684
+          ],
+          "measured_angle_left_minus_right_deg": [
+            3.389124,
+            4.689517,
+            -7.926037,
+            3.354792
+          ],
+          "within_left_lower_abs_torque_rho_to_left_knee": [
+            0.364643,
+            0.576134,
+            1.0,
+            -0.005664
+          ],
+          "height_and_direction_balanced_gap_Nm": [
+            3.765387,
+            2.520095,
+            7.384511,
+            -1.35229
+          ],
+          "matched_effective_frames_each_role": 18,
+          "matched_bins": 7
+        }
+      },
+      "encoder_joint_center_geometry": {
+        "heading_horizontal": {
+          "own_sole_lower_mean_left": [
+            -143.81077,
+            151.820552,
+            8.009781,
+            -4.116023,
+            -150.325964,
+            -4.13837
+          ],
+          "own_sole_lower_mean_right": [
+            -132.641116,
+            128.226046,
+            -4.415071,
+            53.91215,
+            -128.070896,
+            -6.825325
+          ],
+          "left_minus_right": [
+            -11.169654,
+            23.594506,
+            12.424852,
+            -58.028173,
+            -22.255068,
+            2.686956
+          ],
+          "height_direction_balanced_left_minus_right": [
+            -9.551477,
+            23.205278,
+            13.653801,
+            -54.020829,
+            -22.111968,
+            1.8741
+          ]
+        },
+        "pelvis_axes": {
+          "own_sole_lower_mean_left": [
+            -137.040916,
+            160.943243,
+            23.902327,
+            8.139414,
+            -160.070878,
+            -2.196191
+          ],
+          "own_sole_lower_mean_right": [
+            -116.832601,
+            147.648612,
+            30.816011,
+            38.468609,
+            -147.481239,
+            -2.772357
+          ],
+          "left_minus_right": [
+            -20.208315,
+            13.294631,
+            -6.913684,
+            -30.329195,
+            -12.589639,
+            0.576167
+          ],
+          "height_direction_balanced_left_minus_right": [
+            -17.095,
+            14.325569,
+            -2.769431,
+            -28.58632,
+            -13.659175,
+            0.105424
+          ]
+        }
+      }
+    }
+  },
+  "simulation_replay": {
+    "center": {
+      "163043": {
+        "replicas": 128,
+        "trial_mean_gap_Nm": [
+          -0.262873,
+          -0.008729,
+          -0.974489,
+          -0.187397
+        ],
+        "median_within_replica_rho_to_knee_gap": [
+          0.789246,
+          0.760471,
+          1.0,
+          0.503846
+        ],
+        "q05_q95_mean_gap_Nm": [
+          [
+            -1.566568,
+            -1.131598,
+            -3.210398,
+            -0.912814
+          ],
+          [
+            0.713235,
+            0.981239,
+            1.031724,
+            0.466766
+          ]
+        ],
+        "q05_q95_rho": [
+          [
+            0.7561,
+            0.729396,
+            1.0,
+            0.135444
+          ],
+          [
+            0.82859,
+            0.789997,
+            1.0,
+            0.681106
+          ]
+        ]
+      },
+      "164111": {
+        "replicas": 128,
+        "trial_mean_gap_Nm": [
+          -0.031606,
+          0.129306,
+          -0.210369,
+          0.058093
+        ],
+        "median_within_replica_rho_to_knee_gap": [
+          0.860395,
+          0.774545,
+          1.0,
+          0.484247
+        ],
+        "q05_q95_mean_gap_Nm": [
+          [
+            -1.100947,
+            -1.022657,
+            -3.062793,
+            -0.455906
+          ],
+          [
+            1.157254,
+            1.237996,
+            2.159826,
+            0.55463
+          ]
+        ],
+        "q05_q95_rho": [
+          [
+            0.838723,
+            0.726079,
+            1.0,
+            0.007467
+          ],
+          [
+            0.884739,
+            0.793328,
+            1.0,
+            0.618207
+          ]
+        ]
+      },
+      "164414": {
+        "replicas": 128,
+        "trial_mean_gap_Nm": [
+          -0.20093,
+          0.503434,
+          -0.377446,
+          -0.172075
+        ],
+        "median_within_replica_rho_to_knee_gap": [
+          0.84766,
+          0.655113,
+          1.0,
+          0.421966
+        ],
+        "q05_q95_mean_gap_Nm": [
+          [
+            -0.652985,
+            -2.298144,
+            -2.048209,
+            -1.263545
+          ],
+          [
+            0.229927,
+            2.73986,
+            0.799711,
+            0.874378
+          ]
+        ],
+        "q05_q95_rho": [
+          [
+            0.648766,
+            0.629119,
+            1.0,
+            0.070064
+          ],
+          [
+            0.902379,
+            0.702588,
+            1.0,
+            0.614563
+          ]
+        ]
+      }
+    },
+    "spread": {
+      "163043": {
+        "replicas": 128,
+        "trial_mean_gap_Nm": [
+          -0.410403,
+          0.089541,
+          -0.56895,
+          -0.167156
+        ],
+        "median_within_replica_rho_to_knee_gap": [
+          0.79426,
+          0.746302,
+          1.0,
+          0.579553
+        ],
+        "q05_q95_mean_gap_Nm": [
+          [
+            -4.256011,
+            -2.298936,
+            -7.366048,
+            -1.432034
+          ],
+          [
+            3.098788,
+            2.442312,
+            6.829132,
+            1.212467
+          ]
+        ],
+        "q05_q95_rho": [
+          [
+            0.699217,
+            0.437707,
+            1.0,
+            0.224111
+          ],
+          [
+            0.85779,
+            0.884844,
+            1.0,
+            0.803183
+          ]
+        ]
+      },
+      "164111": {
+        "replicas": 128,
+        "trial_mean_gap_Nm": [
+          0.235149,
+          0.046238,
+          -0.506131,
+          -0.015166
+        ],
+        "median_within_replica_rho_to_knee_gap": [
+          0.848026,
+          0.790486,
+          1.0,
+          0.599262
+        ],
+        "q05_q95_mean_gap_Nm": [
+          [
+            -4.277437,
+            -2.911525,
+            -7.192617,
+            -1.45389
+          ],
+          [
+            4.522052,
+            3.517792,
+            8.023854,
+            1.529125
+          ]
+        ],
+        "q05_q95_rho": [
+          [
+            0.779862,
+            0.39989,
+            1.0,
+            0.282888
+          ],
+          [
+            0.89273,
+            0.903454,
+            1.0,
+            0.797609
+          ]
+        ]
+      },
+      "164414": {
+        "replicas": 128,
+        "trial_mean_gap_Nm": [
+          -0.386903,
+          0.669648,
+          0.076681,
+          -0.120642
+        ],
+        "median_within_replica_rho_to_knee_gap": [
+          0.860158,
+          0.647968,
+          1.0,
+          0.555451
+        ],
+        "q05_q95_mean_gap_Nm": [
+          [
+            -4.170144,
+            -2.768316,
+            -6.245456,
+            -1.780007
+          ],
+          [
+            4.356316,
+            4.282778,
+            5.534621,
+            1.316609
+          ]
+        ],
+        "q05_q95_rho": [
+          [
+            0.661564,
+            0.417838,
+            1.0,
+            0.258349
+          ],
+          [
+            0.930155,
+            0.866649,
+            1.0,
+            0.792905
+          ]
+        ]
+      }
+    }
+  },
+  "direct_parameter_change_supported": false,
+  "figure": {
+    "filename": "sim2real-20261204-knee-other-joints.png",
+    "sha256": "2f89719b6fe69d6fbb02a2d314a423e6e6b3ac0d4b6cfc00dd1140f85961dc84"
+  }
+}

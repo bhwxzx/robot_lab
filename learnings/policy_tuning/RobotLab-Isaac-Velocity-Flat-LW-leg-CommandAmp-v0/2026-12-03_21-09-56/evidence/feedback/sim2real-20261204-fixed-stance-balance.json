@@ -1,0 +1,449 @@
+{
+  "source_commits": {
+    "sim2real_test": "3d5a2a9586ca91894ce7195fcb94210f767ab055",
+    "robot_lab": "e8b94fab65acd96448778fa55408536e08457f2b"
+  },
+  "urdf": {
+    "path": "source/robot_lab/data/Robots/LW/LW_description/LW.urdf",
+    "sha256": "e416fdf3568b6a25b42c5e73e67d15b03762bf20e870d0a205e389af9dc6861e",
+    "total_kg": 26.7312,
+    "base_kg": 10.8023,
+    "all_other_links_kg": 15.9289
+  },
+  "basis": {
+    "measured": "Per side, arithmetic time mean of absolute motor-estimated effort for each *_now joint in the 3 s fixed-target window immediately before walking takes control. All three command components are exactly zero. Left minus right compares corresponding magnitudes because axes are mirrored. The wheel drives do not support this biped posture in the model.",
+    "policy_zero_comparison": "Longest continuous exact zero-command walking-mode segment also satisfying max |qdot| across the eight non-wheel joints <= 0.10 rad/s and gyro vector norm <= 0.05 rad/s. The signal rate is 50 Hz; 50 adjacent frames approximates 1 s.",
+    "frame": "The vertical axis is positive upward, y is positive to robot left, and x follows the horizontal heading. The IMU quaternion is used to retain measured roll and pitch. The default whole-body offset compares to the nominal-mass URDF at the identical measured configuration, relative to the same hip-joint midpoint.",
+    "assumptions": "Two rigid soles on the ground; no other load path; nominal URDF limb masses, geometry and gravity 9.81 m/s^2; each foot has zero lateral horizontal force in the primary estimates. Encoder and motor torque feedback are used in model coordinates. Static passive joint torques, compliance and inertial accelerations are omitted. The per-foot contact moment is free; its point of application is not fixed at the ankle.",
+    "sagittal_force_equations": "For joint j with axis a_j and origin r_j, b_j = -tau_j - a_j dot sum_d((c_d-r_j) cross (m_d*g_vec)), d in its distal subtree. The shank carries both the ankle-foot and wheel branches; the foot joint carries the foot only. Because thigh, shank and ankle pitch axes are parallel in each leg, adjacent differences obey b_j-b_k = (a_j cross (r_k-r_j)) dot F_foot. Solve the two equations for forward and vertical foot force per leg and M=sum(Fz)/g. The free solution provides the net horizontal force residual. The constrained solution applies the minimum squared adjustment to the six sagittal feedback torques that makes the sum of fore-aft forces zero, giving all six torques the same weight.",
+    "lateral_equations": "Let A be the common hip roll axis and O the hip midpoint. Under total gravity/moment equilibrium: yG - yO = sum_i[b_hip_i + A dot ((r_hip_i-O) cross F_i)] / (A_x*sum(Fz)). The base-only residual additionally assumes other links have nominal inertial parameters and attributes all remaining mass to the base and the lateral moment to base local y, with other base coordinates at nominal values. A single posture family does not distinguish actual hardware payload mass, its location, limb mass changes, or torque calibration.",
+    "bias_sensitivity": "At each trial mean measured pose, add every sign combination of independent constant +/-0.5 Nm offsets to the eight feedback torques (256 combinations). Report the min/max of the equilibrium-constrained fits. This is an illustrative perturbation, not a measured sensor bound or a confidence interval.",
+    "sim_validation": "Reuse the original sealed center/spread telemetry, seeds 42 and 137. Start at frame 105 and stop before frame 150; retain zero command, |body linear velocity|<0.015 m/s, |body angular velocity|<0.06 rad/s and both feet Fz>25 N. Joint and foot order is explicitly checked from the source manifest. Compare medians per simulated environment to the saved link masses and shifted body CoM. For the latter project the true base shift into horizontal y and express it in equivalent local-y mm. The center case has nominal limb masses and 1.5 kg additional base mass. Verification in the simulator does not measure the real motor torque scale or real hardware mass."
+  },
+  "trials": [
+    {
+      "experiment": "20261204-163043-biped-walking-left-lean-heading",
+      "release": "lw-release-20261204-02",
+      "source_paths_relative_to_sim2real_test": {
+        "raw_bag": "experiments/leg/20261204-163043-biped-walking-left-lean-heading/raw/lw_real_20261204-163043/lw_real_20261204-163043_0.db3",
+        "decoded_recording": "experiments/leg/20261204-163043-biped-walking-left-lean-heading/analysis/decoded.npz",
+        "window_metrics": "experiments/leg/20261204-163043-biped-walking-left-lean-heading/analysis/metrics.json"
+      },
+      "verified_sha256": {
+        "bag": "e20cac5483f0a5794424848e0790cf18cb9f8e1574eb85bfd74d03019bd5eac0",
+        "bag_metadata": "9c13a2dc5f3b57f52f0585cacb8f1af7552f08345a507f0c06050e1799da9c5c",
+        "decoded": "f99283c6cb6a447b3593b69fec319e86abb30545100f2f71110412a5656fcd8f",
+        "window_metrics": "9d89d885de85b06792c98d31d70b608fea59881bd208db0aecd5254e3b2d1d35"
+      },
+      "operator_conditions": {
+        "rope_provided_support": false,
+        "human_support": false,
+        "observed_heading": "朝机器人自身左侧转"
+      },
+      "window": {
+        "first": 1475,
+        "last": 1624,
+        "first_beijing": "16:31:29.592",
+        "last_beijing": "16:31:32.575",
+        "frames": 150
+      },
+      "max_abs_qdot_among_eight_joints_rad_per_s": 0.0305,
+      "mean_roll_deg": 0.2363,
+      "longest_stationary_policy_zero_command_run_frames": 0,
+      "motor_feedback_mean_abs_Nm_by_joint": {
+        "hip": {
+          "left": 3.9567,
+          "right": 2.6862,
+          "left_minus_right": 1.2705
+        },
+        "thigh": {
+          "left": 9.6247,
+          "right": 9.0348,
+          "left_minus_right": 0.59
+        },
+        "shank": {
+          "left": 19.549,
+          "right": 17.2392,
+          "left_minus_right": 2.3098
+        },
+        "ankle": {
+          "left": 5.8545,
+          "right": 4.6942,
+          "left_minus_right": 1.1603
+        }
+      },
+      "first_forward_shank_mean_abs_RL_Nm_for_comparison": [
+        19.30214,
+        29.38967
+      ],
+      "force_inference_without_net_fore_aft_constraint": {
+        "mass_kg": 30.3905,
+        "vertical_left_right_N": [
+          157.0804,
+          141.0502
+        ],
+        "left_share_percent": 52.6884,
+        "net_fore_aft_force_N": 9.7266,
+        "whole_com_from_hip_midpoint_y_mm": 0.1127,
+        "whole_com_minus_same_pose_nominal_urdf_y_mm": 0.1872,
+        "whole_com_from_ankle_midpoint_y_mm": -0.5341,
+        "base_mass_if_other_links_exactly_nominal_kg": 14.4616,
+        "base_y_shift_if_other_links_and_base_z_nominal_mm": 0.4852
+      },
+      "force_inference_with_net_fore_aft_constraint": {
+        "mass_kg": 31.4439,
+        "vertical_left_right_N": [
+          162.434,
+          146.0309
+        ],
+        "left_share_percent": 52.6588,
+        "net_fore_aft_force_N": 0.0,
+        "whole_com_from_hip_midpoint_y_mm": 0.2031,
+        "whole_com_minus_same_pose_nominal_urdf_y_mm": 0.2775,
+        "whole_com_from_ankle_midpoint_y_mm": -0.4438,
+        "base_mass_if_other_links_exactly_nominal_kg": 15.515,
+        "base_y_shift_if_other_links_and_base_z_nominal_mm": 0.6728
+      },
+      "rms_sagittal_torque_adjustment_to_enforce_equilibrium_Nm": 0.905,
+      "fixed_torque_bias_sensitivity": {
+        "mass_kg": [
+          30.1664,
+          32.7215
+        ],
+        "whole_com_minus_same_pose_urdf_y_mm": [
+          -6.6787,
+          7.244
+        ],
+        "base_y_shift_if_other_links_nominal_mm": [
+          -13.4147,
+          14.8024
+        ]
+      }
+    },
+    {
+      "experiment": "20261204-164111-biped-walking-left-lean-heading",
+      "release": "lw-release-20261204-01",
+      "source_paths_relative_to_sim2real_test": {
+        "raw_bag": "experiments/leg/20261204-164111-biped-walking-left-lean-heading/raw/lw_real_20261204-164111/lw_real_20261204-164111_0.db3",
+        "decoded_recording": "experiments/leg/20261204-164111-biped-walking-left-lean-heading/analysis/decoded.npz",
+        "window_metrics": "experiments/leg/20261204-164111-biped-walking-left-lean-heading/analysis/metrics.json"
+      },
+      "verified_sha256": {
+        "bag": "96bf063c2eea277a3b4896f3a81d345366c907c34a67e4aae60eb23e3b66487a",
+        "bag_metadata": "62f943dfe72f28f2881187a3bb4c40cdf1e7a2fd4f05bc07fddcb923f52e7e98",
+        "decoded": "80b955d33dc75629248a49bf6c676d783d8714baed0b28ef5c4bee036afe1192",
+        "window_metrics": "0155f9ae361c75b929e5e5cb84fec13c219161e444f0443edd8fd5c07a774168"
+      },
+      "operator_conditions": {
+        "rope_provided_support": false,
+        "human_support": false,
+        "observed_heading": "朝机器人自身左侧转"
+      },
+      "window": {
+        "first": 1577,
+        "last": 1726,
+        "first_beijing": "16:41:57.538",
+        "last_beijing": "16:42:00.518",
+        "frames": 150
+      },
+      "max_abs_qdot_among_eight_joints_rad_per_s": 0.0305,
+      "mean_roll_deg": 0.5889,
+      "longest_stationary_policy_zero_command_run_frames": 3,
+      "motor_feedback_mean_abs_Nm_by_joint": {
+        "hip": {
+          "left": 3.5751,
+          "right": 3.37,
+          "left_minus_right": 0.2051
+        },
+        "thigh": {
+          "left": 9.6228,
+          "right": 10.5976,
+          "left_minus_right": -0.9749
+        },
+        "shank": {
+          "left": 19.8772,
+          "right": 18.0767,
+          "left_minus_right": 1.8006
+        },
+        "ankle": {
+          "left": 4.3916,
+          "right": 4.2992,
+          "left_minus_right": 0.0924
+        }
+      },
+      "first_forward_shank_mean_abs_RL_Nm_for_comparison": [
+        19.18728,
+        24.61326
+      ],
+      "force_inference_without_net_fore_aft_constraint": {
+        "mass_kg": 30.2168,
+        "vertical_left_right_N": [
+          155.9986,
+          140.4284
+        ],
+        "left_share_percent": 52.6263,
+        "net_fore_aft_force_N": 16.2431,
+        "whole_com_from_hip_midpoint_y_mm": 4.1587,
+        "whole_com_minus_same_pose_nominal_urdf_y_mm": 3.6948,
+        "whole_com_from_ankle_midpoint_y_mm": -1.0865,
+        "base_mass_if_other_links_exactly_nominal_kg": 14.2879,
+        "base_y_shift_if_other_links_and_base_z_nominal_mm": 8.1601
+      },
+      "force_inference_with_net_fore_aft_constraint": {
+        "mass_kg": 31.7251,
+        "vertical_left_right_N": [
+          163.4247,
+          147.7981
+        ],
+        "left_share_percent": 52.5105,
+        "net_fore_aft_force_N": -0.0,
+        "whole_com_from_hip_midpoint_y_mm": 3.9733,
+        "whole_com_minus_same_pose_nominal_urdf_y_mm": 3.5094,
+        "whole_com_from_ankle_midpoint_y_mm": -1.2718,
+        "base_mass_if_other_links_exactly_nominal_kg": 15.7962,
+        "base_y_shift_if_other_links_and_base_z_nominal_mm": 7.4966
+      },
+      "rms_sagittal_torque_adjustment_to_enforce_equilibrium_Nm": 1.5516,
+      "fixed_torque_bias_sensitivity": {
+        "mass_kg": [
+          30.3836,
+          33.0666
+        ],
+        "whole_com_minus_same_pose_urdf_y_mm": [
+          -3.391,
+          10.4144
+        ],
+        "base_y_shift_if_other_links_nominal_mm": [
+          -6.36,
+          21.3717
+        ]
+      }
+    },
+    {
+      "experiment": "20261204-164414-biped-walking-left-lean-heading",
+      "release": "lw-release-20261204-02",
+      "source_paths_relative_to_sim2real_test": {
+        "raw_bag": "experiments/leg/20261204-164414-biped-walking-left-lean-heading/raw/lw_real_20261204-164414/lw_real_20261204-164414_0.db3",
+        "decoded_recording": "experiments/leg/20261204-164414-biped-walking-left-lean-heading/analysis/decoded.npz",
+        "window_metrics": "experiments/leg/20261204-164414-biped-walking-left-lean-heading/analysis/metrics.json"
+      },
+      "verified_sha256": {
+        "bag": "cee08bd2245a195c61333db809153cc60547f3e1a5799030f7bdc550015c0966",
+        "bag_metadata": "a98a515b066de255c6ece1e4f018b2c2fec1168bf9b87df6bc87fda9c8211852",
+        "decoded": "a3217b567429bdf78099a0ee0ab0b0fe1b0da1dbb7dd9526c3e54af3ab9bd856",
+        "window_metrics": "b807b3170cb6a620b2069a33831c76f555776874edf9ec1d91b29d70f8405caa"
+      },
+      "operator_conditions": {
+        "rope_provided_support": false,
+        "human_support": false,
+        "observed_heading": "朝机器人自身左侧转"
+      },
+      "window": {
+        "first": 1036,
+        "last": 1185,
+        "first_beijing": "16:44:48.041",
+        "last_beijing": "16:44:51.021",
+        "frames": 150
+      },
+      "max_abs_qdot_among_eight_joints_rad_per_s": 0.0305,
+      "mean_roll_deg": 0.5251,
+      "longest_stationary_policy_zero_command_run_frames": 5,
+      "motor_feedback_mean_abs_Nm_by_joint": {
+        "hip": {
+          "left": 3.6259,
+          "right": 3.0769,
+          "left_minus_right": 0.549
+        },
+        "thigh": {
+          "left": 8.7997,
+          "right": 10.9884,
+          "left_minus_right": -2.1887
+        },
+        "shank": {
+          "left": 19.4637,
+          "right": 19.3244,
+          "left_minus_right": 0.1394
+        },
+        "ankle": {
+          "left": 5.3573,
+          "right": 5.6081,
+          "left_minus_right": -0.2508
+        }
+      },
+      "first_forward_shank_mean_abs_RL_Nm_for_comparison": [
+        19.74079,
+        27.3516
+      ],
+      "force_inference_without_net_fore_aft_constraint": {
+        "mass_kg": 31.3794,
+        "vertical_left_right_N": [
+          158.2482,
+          149.5833
+        ],
+        "left_share_percent": 51.4074,
+        "net_fore_aft_force_N": 10.0644,
+        "whole_com_from_hip_midpoint_y_mm": 0.9711,
+        "whole_com_minus_same_pose_nominal_urdf_y_mm": 0.6369,
+        "whole_com_from_ankle_midpoint_y_mm": -3.2177,
+        "base_mass_if_other_links_exactly_nominal_kg": 15.4505,
+        "base_y_shift_if_other_links_and_base_z_nominal_mm": 1.6527
+      },
+      "force_inference_with_net_fore_aft_constraint": {
+        "mass_kg": 32.4868,
+        "vertical_left_right_N": [
+          163.498,
+          155.197
+        ],
+        "left_share_percent": 51.3023,
+        "net_fore_aft_force_N": -0.0,
+        "whole_com_from_hip_midpoint_y_mm": 0.8481,
+        "whole_com_minus_same_pose_nominal_urdf_y_mm": 0.5139,
+        "whole_com_from_ankle_midpoint_y_mm": -3.3407,
+        "base_mass_if_other_links_exactly_nominal_kg": 16.5578,
+        "base_y_shift_if_other_links_and_base_z_nominal_mm": 1.4233
+      },
+      "rms_sagittal_torque_adjustment_to_enforce_equilibrium_Nm": 0.9297,
+      "fixed_torque_bias_sensitivity": {
+        "mass_kg": [
+          31.2302,
+          33.7435
+        ],
+        "whole_com_minus_same_pose_urdf_y_mm": [
+          -6.2013,
+          7.2265
+        ],
+        "base_y_shift_if_other_links_nominal_mm": [
+          -11.7554,
+          14.5915
+        ]
+      }
+    }
+  ],
+  "three_trial_mean_torque_Nm": {
+    "hip": {
+      "left": 3.7192,
+      "right": 3.0444,
+      "left_minus_right": 0.6749,
+      "left_minus_right_percent_of_right": 22.1677
+    },
+    "thigh": {
+      "left": 9.3491,
+      "right": 10.2069,
+      "left_minus_right": -0.8579,
+      "left_minus_right_percent_of_right": -8.4047
+    },
+    "shank": {
+      "left": 19.63,
+      "right": 18.2134,
+      "left_minus_right": 1.4165,
+      "left_minus_right_percent_of_right": 7.7774
+    },
+    "ankle": {
+      "left": 5.2011,
+      "right": 4.8672,
+      "left_minus_right": 0.334,
+      "left_minus_right_percent_of_right": 6.8616
+    }
+  },
+  "simulation": {
+    "source_directory": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-left-lean",
+    "hashes": {
+      "center-42": {
+        "npz_sha256": "9b730a8aab53434fff43390e4eecad1fa2580d642058be2fa14597fbd8122dca",
+        "metadata_sha256": "d100932ef58f5afe286ffea0697ce262af2154bd4681704bdd5eb8fd5b1e1d98"
+      },
+      "center-137": {
+        "npz_sha256": "15091d198dd32ed19c12fbe695be19eeaa4ea14e213d8d712bc6218a577797d5",
+        "metadata_sha256": "2b8191f383f519cbfd253763b0b08a181977138725183cd4f0f7a6c15cb2c3de"
+      },
+      "spread-42": {
+        "npz_sha256": "e74fcffd734968e0b585ed0a673823367e9d3e0c665fbaa6d7f6836bc1c3e2d3",
+        "metadata_sha256": "6b7d1f1d7c2725635f672ca0daf71101e8416bcf8e2420c41fd959e4795ba633"
+      },
+      "spread-137": {
+        "npz_sha256": "abf69b9fa677a0f3113c95d3f7663f17af98ef7f373ba78fb684b0af87fd5826",
+        "metadata_sha256": "140a1fb824d21280bd666911c17ff562eb42ebb8071c9d3b0dc39d97bedb8e89"
+      }
+    },
+    "results": {
+      "center-42": {
+        "retained_frames": 8280,
+        "retained_environments": 191,
+        "true_mass_median": 28.2312,
+        "estimated_mass_median": 28.1265,
+        "nominal_limbs_mass_mae": 0.1352,
+        "per_env_measured_limbs_mass_mae": 0.1352,
+        "base_y_error_mm_mae_with_actual_limbs": 0.3225,
+        "base_y_error_mm_mae_assuming_nominal_limbs": 0.3225,
+        "foot_RL_MAE_N": [
+          2.499,
+          2.425
+        ],
+        "true_lateral_trunk_offset_span_mm": [
+          -0.0,
+          0.0
+        ]
+      },
+      "center-137": {
+        "retained_frames": 8062,
+        "retained_environments": 188,
+        "true_mass_median": 28.2312,
+        "estimated_mass_median": 28.1451,
+        "nominal_limbs_mass_mae": 0.1376,
+        "per_env_measured_limbs_mass_mae": 0.1376,
+        "base_y_error_mm_mae_with_actual_limbs": 0.4639,
+        "base_y_error_mm_mae_assuming_nominal_limbs": 0.4639,
+        "foot_RL_MAE_N": [
+          2.41,
+          2.591
+        ],
+        "true_lateral_trunk_offset_span_mm": [
+          -0.0,
+          0.0
+        ]
+      },
+      "spread-42": {
+        "retained_frames": 7589,
+        "retained_environments": 187,
+        "true_mass_median": 28.1742,
+        "estimated_mass_median": 28.0881,
+        "nominal_limbs_mass_mae": 0.3693,
+        "per_env_measured_limbs_mass_mae": 0.1361,
+        "base_y_error_mm_mae_with_actual_limbs": 0.5537,
+        "base_y_error_mm_mae_assuming_nominal_limbs": 3.8535,
+        "foot_RL_MAE_N": [
+          2.367,
+          2.54
+        ],
+        "true_lateral_trunk_offset_span_mm": [
+          -54.775,
+          65.065
+        ],
+        "trunk_offset_fit_corr_nominal_limbs": 0.9941,
+        "trunk_offset_fit_corr_actual_limbs": 0.9998
+      },
+      "spread-137": {
+        "retained_frames": 7275,
+        "retained_environments": 180,
+        "true_mass_median": 28.2419,
+        "estimated_mass_median": 28.1804,
+        "nominal_limbs_mass_mae": 0.371,
+        "per_env_measured_limbs_mass_mae": 0.1284,
+        "base_y_error_mm_mae_with_actual_limbs": 0.6462,
+        "base_y_error_mm_mae_assuming_nominal_limbs": 3.7886,
+        "foot_RL_MAE_N": [
+          2.508,
+          2.447
+        ],
+        "true_lateral_trunk_offset_span_mm": [
+          -57.406,
+          56.115
+        ],
+        "trunk_offset_fit_corr_nominal_limbs": 0.9945,
+        "trunk_offset_fit_corr_actual_limbs": 0.9995
+      }
+    }
+  },
+  "commercial_scale_or_foot_force_measurement_present": false,
+  "direct_parameter_change_supported": false
+}

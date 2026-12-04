@@ -1,0 +1,4512 @@
+{
+  "study": "Three December 4 biped first forward bouts, left hip and knee versus measured attitude",
+  "sources": {
+    "sim2real_test_commit": "3d5a2a9586ca91894ce7195fcb94210f767ab055",
+    "robot_lab_head": "e8b94fab65acd96448778fa55408536e08457f2b",
+    "prior_joint_file": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-knee-other-joints.json",
+    "prior_joint_file_sha256": "f171496f214b989703ac51d62a6bac457d12bc177e5053fe5d9bc2e527a282bc",
+    "geometry_sha256": {
+      "source/robot_lab/data/Robots/LW/LW_description/LW.urdf": "e416fdf3568b6a25b42c5e73e67d15b03762bf20e870d0a205e389af9dc6861e",
+      "source/robot_lab/data/Robots/LW/LW_description/meshes/left_foot.stl": "eab6dd1896081d5dda4f9579f1fe73f94a1a61b5db29fb575393a25847f41cc3",
+      "source/robot_lab/data/Robots/LW/LW_description/meshes/right_foot.stl": "e55ff91db2f3fc29810853e726e495a558f413282ae4e939f61f6174abe90012"
+    },
+    "sealed_directory": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-left-lean",
+    "source_use": "Original SQLite, metadata, decoded signals and prior derived foot-height waveform are SHA-256 checked. The most left-leaning sample and its joint signals are independently cross-checked against each recording assessment."
+  },
+  "method": {
+    "scope": "First pure forward command after walking takeover per recording, 50 Hz. Static reference is the final 3 s of fixed joint targets. No independent foot loads or position tracking used.",
+    "frame_and_convention": "Use the recorded IMU quaternion (w,x,y,z) to extract xyz Euler angles. Negative roll means left side down, positive heading change means turning left. Unwrap yaw and reference it to first forward frame. Pitch is given with the recorded sign. For both legs mirror encoder coordinates as +left, -right. Greater hip roll angle is more adducted. Hip outward torque is positive outward. Larger knee angle is more extended and positive knee torque is toward extension. Extension deficit is signed target minus measured knee angle. Absolute torque means are recorded separately.",
+    "angle_rates": "Body gyro p,q,r is transformed to Euler rates with phi=roll and theta=pitch: rolldot=p+tan(theta)*(q*sin(phi)+r*cos(phi)), pitchdot=q*cos(phi)-r*sin(phi), yawdot=(q*sin(phi)+r*cos(phi))/cos(theta). No gyro time offset applied. Compare to quaternion centered finite difference, plus a centered 5-point slope over ~80 ms as a separate direction label. Both methods use the same IMU.",
+    "conditions": "Level: |roll|<=1 deg. Deep left: roll<=-3 deg. Continuing farther left and moving toward level inside deep-left require rolldot<-5 deg/s and >5 deg/s respectively. Slow rates are excluded only from directional groups. State averages are over frames per trial and report left then right. These thresholds are descriptive, not pass/fail criteria. The positive right-tilt band contains few frames in some tests.",
+    "geometry": "Recompute bilateral URDF forward kinematics using encoders and recorded IMU orientation. Upper-leg inward angle is the projection of the downward local thigh-link z axis into the vertical/lateral plane normal to heading; positive toward the body midline. For a geometric comparison set roll to zero at unchanged pitch and joint angles. The hip-pitch-center to ankle-center distance is a 3-D length, invariant to whole-body tilt; independently verified against segment lengths and the measured knee angle by the law of cosines. These are joint-center and link geometry, not foot contact or observed forces.",
+    "left_right_matched": "To avoid using IMU roll to define the baseline gait subset in the primary mirror check, set torso orientation to identity and use the lowest real foot collision mesh vertices from measured limb angles. Select three consecutive frames, all with one sole at least 20 mm lower in pelvis coordinates. The middle frame is used if its neighbors span <55 ms. For each lower side define tilt toward that side as -roll for left, +roll for right. Match own-side tilt and pitch in 2- and 4-degree bins respectively, retaining bins with >=2 frames on both sides. Each side gets the smaller count as equal bin weight. Compare also 1-degree tilt bins, rate-direction strata, and corresponding world-frame lower-sole selection. Matching covers only the overlap; frames are not independent strides.",
+    "direction_sensitivity": "For return-versus-farther-left contrasts repeat with 2/3/4 deg roll thresholds, absolute and static-referenced, gyro and quaternion rate; reweight 1-degree magnitude bins equally across directions. Optional pitch and contralateral thigh phase matching uses smaller samples, reported in full. Complete events require >=3 consecutive samples past -3 deg bounded by inside-window crossings on both sides. Within each event, weigh each qualifying sample equally per direction, then each event equally. This handling of truncated bouts may yield a different result from pooling all observed frames.",
+    "association": "Descriptive per-recording Spearman coefficients, without treating adjacent telemetry as independent trials. Observed sequences and geometry do not identify cause or supporting force."
+  },
+  "trials": {
+    "163043": {
+      "release": "lw-release-20261204-02",
+      "source_path": "experiments/leg/20261204-163043-biped-walking-left-lean-heading",
+      "source_hashes": {
+        "bag": "e20cac5483f0a5794424848e0790cf18cb9f8e1574eb85bfd74d03019bd5eac0",
+        "decoded": "f99283c6cb6a447b3593b69fec319e86abb30545100f2f71110412a5656fcd8f",
+        "raw_metadata": "9c13a2dc5f3b57f52f0585cacb8f1af7552f08345a507f0c06050e1799da9c5c",
+        "phase_metrics": "9d89d885de85b06792c98d31d70b608fea59881bd208db0aecd5254e3b2d1d35"
+      },
+      "frame_range_half_open": [
+        1686,
+        1970
+      ],
+      "n": 284,
+      "t_beijing": [
+        "16:31:33.817",
+        "16:31:39.481"
+      ],
+      "fixed_reference_roll_pitch_deg": [
+        0.236284,
+        3.25441
+      ],
+      "sample_interval_ms_median_max": [
+        20.016143,
+        20.165484
+      ],
+      "deepest_left": {
+        "index": 1964,
+        "since_forward_s": 5.564763,
+        "time_beijing": "16:31:39.381",
+        "roll_pitch_yaw_change_deg": [
+          -8.084447,
+          2.575976,
+          5.873799
+        ],
+        "roll_pitch_yaw_rate_deg_s": [
+          -0.872328,
+          27.176933,
+          14.797921
+        ],
+        "joint_left_right": {
+          "hip_adduction_deg": [
+            8.447687,
+            -3.31133
+          ],
+          "hip_adduction_target_deg": [
+            -4.564513,
+            -0.809492
+          ],
+          "excess_hip_adduction_deg": [
+            13.0122,
+            -2.501839
+          ],
+          "hip_outward_Nm": [
+            25.347992,
+            4.54213
+          ],
+          "hip_abs_Nm": [
+            25.347992,
+            4.54213
+          ],
+          "thigh_deg": [
+            39.877978,
+            20.206759
+          ],
+          "thigh_target_deg": [
+            58.158248,
+            17.413077
+          ],
+          "thigh_abs_Nm": [
+            22.124542,
+            1.709396
+          ],
+          "knee_extension_deg": [
+            107.809345,
+            113.470315
+          ],
+          "knee_extension_target_deg": [
+            158.650814,
+            119.826257
+          ],
+          "knee_extension_deficit_deg": [
+            50.841469,
+            6.355942
+          ],
+          "knee_extensor_Nm": [
+            66.959717,
+            -0.341873
+          ],
+          "knee_abs_Nm": [
+            66.959717,
+            0.341873
+          ],
+          "world_thigh_inward_deg": [
+            17.184178,
+            -11.597733
+          ],
+          "thigh_inward_with_roll_set_to_zero_deg": [
+            8.78502,
+            -3.370451
+          ],
+          "leg_length_mm": [
+            462.64348,
+            478.323576
+          ]
+        }
+      },
+      "euler_rate_check": {
+        "roll": {
+          "zero_lag_pearson_r": 0.959409,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 9.578325
+        },
+        "pitch": {
+          "zero_lag_pearson_r": 0.961834,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 8.438241
+        },
+        "yaw": {
+          "zero_lag_pearson_r": 0.9458,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 9.637035
+        }
+      },
+      "roll_groups": {
+        "severe_left": {
+          "frames": 49,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -5.267805,
+            2.682801,
+            5.93398
+          ],
+          "mean_euler_rate_deg_s": [
+            -0.692251,
+            4.212584,
+            3.553697
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              3.551755,
+              1.041326
+            ],
+            "hip_adduction_target_deg": [
+              -4.528764,
+              -3.995458
+            ],
+            "excess_hip_adduction_deg": [
+              8.08052,
+              5.036784
+            ],
+            "hip_outward_Nm": [
+              12.807058,
+              8.142334
+            ],
+            "hip_abs_Nm": [
+              14.886248,
+              9.739104
+            ],
+            "thigh_deg": [
+              31.145911,
+              30.270742
+            ],
+            "thigh_target_deg": [
+              43.368734,
+              32.709573
+            ],
+            "thigh_abs_Nm": [
+              19.208093,
+              7.711744
+            ],
+            "knee_extension_deg": [
+              110.189081,
+              114.531027
+            ],
+            "knee_extension_target_deg": [
+              138.167214,
+              122.441637
+            ],
+            "knee_extension_deficit_deg": [
+              27.978133,
+              7.910609
+            ],
+            "knee_extensor_Nm": [
+              41.321671,
+              13.034313
+            ],
+            "knee_abs_Nm": [
+              41.321671,
+              19.054596
+            ],
+            "world_thigh_inward_deg": [
+              9.080003,
+              -4.30832
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              3.656867,
+              1.127446
+            ],
+            "leg_length_mm": [
+              468.951931,
+              479.434635
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.734694,
+            0.734694,
+            1.0
+          ]
+        },
+        "heading_further_left": {
+          "frames": 23,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -5.210605,
+            2.386756,
+            5.868015
+          ],
+          "mean_euler_rate_deg_s": [
+            -32.34842,
+            2.01597,
+            -6.061656
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              3.493788,
+              0.18293
+            ],
+            "hip_adduction_target_deg": [
+              -5.380129,
+              -5.734334
+            ],
+            "excess_hip_adduction_deg": [
+              8.873917,
+              5.917264
+            ],
+            "hip_outward_Nm": [
+              13.728301,
+              10.606785
+            ],
+            "hip_abs_Nm": [
+              16.276477,
+              10.645008
+            ],
+            "thigh_deg": [
+              30.717074,
+              31.524827
+            ],
+            "thigh_target_deg": [
+              40.023956,
+              35.455094
+            ],
+            "thigh_abs_Nm": [
+              14.730583,
+              7.094548
+            ],
+            "knee_extension_deg": [
+              109.321283,
+              112.524749
+            ],
+            "knee_extension_target_deg": [
+              133.449321,
+              119.478982
+            ],
+            "knee_extension_deficit_deg": [
+              24.128038,
+              6.954234
+            ],
+            "knee_extensor_Nm": [
+              33.277061,
+              16.144822
+            ],
+            "knee_abs_Nm": [
+              33.277061,
+              19.835431
+            ],
+            "world_thigh_inward_deg": [
+              8.857014,
+              -5.087523
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              3.529853,
+              0.264766
+            ],
+            "leg_length_mm": [
+              466.424716,
+              474.164988
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.652174,
+            0.73913,
+            1.0
+          ]
+        },
+        "returning_from_left": {
+          "frames": 20,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -4.99215,
+            3.190392,
+            5.96328
+          ],
+          "mean_euler_rate_deg_s": [
+            35.683487,
+            4.648392,
+            16.44455
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              2.867636,
+              3.100406
+            ],
+            "hip_adduction_target_deg": [
+              -2.253809,
+              -1.092875
+            ],
+            "excess_hip_adduction_deg": [
+              5.121445,
+              4.193281
+            ],
+            "hip_outward_Nm": [
+              8.229549,
+              5.494505
+            ],
+            "hip_abs_Nm": [
+              10.393163,
+              9.362635
+            ],
+            "thigh_deg": [
+              30.328682,
+              29.311246
+            ],
+            "thigh_target_deg": [
+              45.634593,
+              30.313104
+            ],
+            "thigh_abs_Nm": [
+              24.947497,
+              8.034187
+            ],
+            "knee_extension_deg": [
+              111.380775,
+              119.29954
+            ],
+            "knee_extension_target_deg": [
+              142.095912,
+              130.198496
+            ],
+            "knee_extension_deficit_deg": [
+              30.715137,
+              10.898956
+            ],
+            "knee_extensor_Nm": [
+              47.892551,
+              12.678876
+            ],
+            "knee_abs_Nm": [
+              47.892551,
+              20.981685
+            ],
+            "world_thigh_inward_deg": [
+              8.24329,
+              -1.982989
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              3.047347,
+              3.220303
+            ],
+            "leg_length_mm": [
+              472.303644,
+              492.205123
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.75,
+            0.65,
+            1.0
+          ]
+        },
+        "level": {
+          "frames": 95,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -0.084996,
+            1.218239,
+            2.860951
+          ],
+          "mean_euler_rate_deg_s": [
+            -2.154486,
+            -0.719571,
+            1.104318
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              1.493288,
+              0.976778
+            ],
+            "hip_adduction_target_deg": [
+              -4.695403,
+              -5.924443
+            ],
+            "excess_hip_adduction_deg": [
+              6.18869,
+              6.901221
+            ],
+            "hip_outward_Nm": [
+              10.224021,
+              9.544374
+            ],
+            "hip_abs_Nm": [
+              10.510892,
+              10.087269
+            ],
+            "thigh_deg": [
+              27.772459,
+              27.733809
+            ],
+            "thigh_target_deg": [
+              33.931205,
+              33.546697
+            ],
+            "thigh_abs_Nm": [
+              12.877836,
+              13.460832
+            ],
+            "knee_extension_deg": [
+              117.166651,
+              122.879137
+            ],
+            "knee_extension_target_deg": [
+              128.17082,
+              134.660515
+            ],
+            "knee_extension_deficit_deg": [
+              11.00417,
+              11.781378
+            ],
+            "knee_extensor_Nm": [
+              18.990553,
+              18.352034
+            ],
+            "knee_abs_Nm": [
+              24.16657,
+              22.708567
+            ],
+            "world_thigh_inward_deg": [
+              1.62141,
+              0.912169
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              1.537602,
+              0.995325
+            ],
+            "leg_length_mm": [
+              487.498479,
+              501.456948
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.778947,
+            0.947368,
+            0.810526
+          ]
+        },
+        "severe_right": {
+          "frames": 3,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            3.722287,
+            6.400997,
+            7.069836
+          ],
+          "mean_euler_rate_deg_s": [
+            -8.052588,
+            -5.580398,
+            5.647917
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              6.910439,
+              -0.899782
+            ],
+            "hip_adduction_target_deg": [
+              -9.210979,
+              0.43514
+            ],
+            "excess_hip_adduction_deg": [
+              16.121419,
+              -1.334922
+            ],
+            "hip_outward_Nm": [
+              29.320312,
+              2.425725
+            ],
+            "hip_abs_Nm": [
+              29.320312,
+              2.425725
+            ],
+            "thigh_deg": [
+              28.745516,
+              17.110352
+            ],
+            "thigh_target_deg": [
+              52.067541,
+              13.061761
+            ],
+            "thigh_abs_Nm": [
+              34.171753,
+              7.212051
+            ],
+            "knee_extension_deg": [
+              121.84879,
+              121.535494
+            ],
+            "knee_extension_target_deg": [
+              158.226268,
+              120.725315
+            ],
+            "knee_extension_deficit_deg": [
+              36.377478,
+              -0.810179
+            ],
+            "knee_extensor_Nm": [
+              59.470907,
+              -13.268214
+            ],
+            "knee_abs_Nm": [
+              59.470907,
+              13.268214
+            ],
+            "world_thigh_inward_deg": [
+              3.417696,
+              2.940007
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              7.407544,
+              -0.939504
+            ],
+            "leg_length_mm": [
+              499.451278,
+              498.665418
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "forward_associations": {
+        "increasing_left_tilt": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.218357,
+            "hip_adduction_target_deg": 0.070897,
+            "excess_hip_adduction_deg": -0.125193,
+            "hip_outward_Nm": -0.147519,
+            "hip_abs_Nm": -0.095988,
+            "thigh_deg": 0.120742,
+            "thigh_target_deg": 0.168964,
+            "thigh_abs_Nm": 0.092862,
+            "knee_extension_deg": -0.447561,
+            "knee_extension_target_deg": -0.026178,
+            "knee_extension_deficit_deg": 0.184938,
+            "knee_extensor_Nm": 0.139428,
+            "knee_abs_Nm": 0.127789,
+            "world_thigh_inward_deg": 0.296599,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.220683,
+            "leg_length_mm": -0.447639
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.093183,
+            "knee_abs_Nm": 0.075214,
+            "excess_hip_adduction_deg": -0.068899,
+            "knee_extension_deficit_deg": 0.097502
+          }
+        },
+        "moving_left_roll_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.01994,
+            "hip_adduction_target_deg": 0.078471,
+            "excess_hip_adduction_deg": -0.068543,
+            "hip_outward_Nm": -0.103112,
+            "hip_abs_Nm": -0.065783,
+            "thigh_deg": 0.161568,
+            "thigh_target_deg": -0.001669,
+            "thigh_abs_Nm": 0.043199,
+            "knee_extension_deg": -0.112716,
+            "knee_extension_target_deg": -0.121179,
+            "knee_extension_deficit_deg": -0.055649,
+            "knee_extensor_Nm": -0.141646,
+            "knee_abs_Nm": -0.140508,
+            "world_thigh_inward_deg": -0.034019,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.023554,
+            "leg_length_mm": -0.112568
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.165575,
+            "knee_abs_Nm": -0.114217,
+            "excess_hip_adduction_deg": -0.078138,
+            "knee_extension_deficit_deg": -0.028305
+          }
+        },
+        "pitch": {
+          "spearman_with_left": {
+            "hip_adduction_deg": 0.239444,
+            "hip_adduction_target_deg": -0.004767,
+            "excess_hip_adduction_deg": 0.110027,
+            "hip_outward_Nm": 0.13913,
+            "hip_abs_Nm": 0.099729,
+            "thigh_deg": -0.035974,
+            "thigh_target_deg": 0.216266,
+            "thigh_abs_Nm": 0.301522,
+            "knee_extension_deg": -0.146498,
+            "knee_extension_target_deg": 0.157335,
+            "knee_extension_deficit_deg": 0.240771,
+            "knee_extensor_Nm": 0.232514,
+            "knee_abs_Nm": 0.278348,
+            "world_thigh_inward_deg": 0.262213,
+            "thigh_inward_with_roll_set_to_zero_deg": 0.252177,
+            "leg_length_mm": -0.146842
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": 0.022591,
+            "knee_abs_Nm": 0.047689,
+            "excess_hip_adduction_deg": -0.013767,
+            "knee_extension_deficit_deg": 0.105749
+          }
+        },
+        "pitch_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.23042,
+            "hip_adduction_target_deg": -0.058819,
+            "excess_hip_adduction_deg": -0.023541,
+            "hip_outward_Nm": -0.045277,
+            "hip_abs_Nm": -0.041572,
+            "thigh_deg": -0.117365,
+            "thigh_target_deg": -0.022277,
+            "thigh_abs_Nm": 0.051732,
+            "knee_extension_deg": 0.050499,
+            "knee_extension_target_deg": 0.046401,
+            "knee_extension_deficit_deg": 0.04671,
+            "knee_extensor_Nm": -0.026789,
+            "knee_abs_Nm": -0.019669,
+            "world_thigh_inward_deg": -0.178343,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.232157,
+            "leg_length_mm": 0.050628
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.089074,
+            "knee_abs_Nm": -0.065766,
+            "excess_hip_adduction_deg": -0.063173,
+            "knee_extension_deficit_deg": -0.05107
+          }
+        },
+        "heading_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.001652,
+            "hip_adduction_target_deg": 0.063356,
+            "excess_hip_adduction_deg": -0.053886,
+            "hip_outward_Nm": -0.250014,
+            "hip_abs_Nm": -0.270739,
+            "thigh_deg": -0.000591,
+            "thigh_target_deg": 0.336279,
+            "thigh_abs_Nm": 0.194474,
+            "knee_extension_deg": -0.094097,
+            "knee_extension_target_deg": 0.115777,
+            "knee_extension_deficit_deg": 0.135386,
+            "knee_extensor_Nm": -0.024817,
+            "knee_abs_Nm": -0.034297,
+            "world_thigh_inward_deg": 0.037425,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.004786,
+            "leg_length_mm": -0.094097
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.26097,
+            "knee_abs_Nm": -0.011388,
+            "excess_hip_adduction_deg": -0.060445,
+            "knee_extension_deficit_deg": 0.147869
+          }
+        }
+      },
+      "mirrored_posture_and_role": {
+        "encoder_only_pelvis__roll2_pitch0_direction0": {
+          "raw_eligible_left_right": [
+            36,
+            87
+          ],
+          "effective_frames_each_role": 17,
+          "shared_bins": 3,
+          "mean_left": {
+            "hip_adduction_deg": 5.871163,
+            "hip_adduction_target_deg": -11.346991,
+            "hip_outward_Nm": 28.083028,
+            "knee_extension_deg": 118.884386,
+            "knee_extension_deficit_deg": 33.985766,
+            "knee_extensor_Nm": 51.974431,
+            "knee_abs_Nm": 51.974431,
+            "thigh_abs_Nm": 14.741077,
+            "tilt_towards_own_side_deg": -1.402547,
+            "pitch_deg": 3.736649
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.485739,
+            "hip_adduction_target_deg": -6.07883,
+            "hip_outward_Nm": 14.205136,
+            "knee_extension_deg": 124.234599,
+            "knee_extension_deficit_deg": 17.298103,
+            "knee_extensor_Nm": 30.063594,
+            "knee_abs_Nm": 30.665476,
+            "thigh_abs_Nm": 12.979204,
+            "tilt_towards_own_side_deg": -1.43058,
+            "pitch_deg": 1.861227
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.385424,
+            "hip_adduction_target_deg": -5.268161,
+            "hip_outward_Nm": 13.877892,
+            "knee_extension_deg": -5.350213,
+            "knee_extension_deficit_deg": 16.687663,
+            "knee_extensor_Nm": 21.910837,
+            "knee_abs_Nm": 21.308955,
+            "thigh_abs_Nm": 1.761873,
+            "tilt_towards_own_side_deg": 0.028032,
+            "pitch_deg": 1.875422
+          }
+        },
+        "encoder_only_pelvis__roll2_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            36,
+            87
+          ],
+          "effective_frames_each_role": 16,
+          "shared_bins": 5,
+          "mean_left": {
+            "hip_adduction_deg": 5.943726,
+            "hip_adduction_target_deg": -11.141447,
+            "hip_outward_Nm": 27.960928,
+            "knee_extension_deg": 119.439969,
+            "knee_extension_deficit_deg": 33.277107,
+            "knee_extensor_Nm": 51.251527,
+            "knee_abs_Nm": 51.251527,
+            "thigh_abs_Nm": 14.993896,
+            "tilt_towards_own_side_deg": -1.603358,
+            "pitch_deg": 3.72633
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.588635,
+            "hip_adduction_target_deg": -7.598579,
+            "hip_outward_Nm": 16.886355,
+            "knee_extension_deg": 123.229654,
+            "knee_extension_deficit_deg": 22.862904,
+            "knee_extensor_Nm": 39.06642,
+            "knee_abs_Nm": 39.53151,
+            "thigh_abs_Nm": 14.477628,
+            "tilt_towards_own_side_deg": -1.521508,
+            "pitch_deg": 4.101517
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.355091,
+            "hip_adduction_target_deg": -3.542868,
+            "hip_outward_Nm": 11.074572,
+            "knee_extension_deg": -3.789686,
+            "knee_extension_deficit_deg": 10.414203,
+            "knee_extensor_Nm": 12.185107,
+            "knee_abs_Nm": 11.720016,
+            "thigh_abs_Nm": 0.516268,
+            "tilt_towards_own_side_deg": -0.08185,
+            "pitch_deg": -0.375187
+          }
+        },
+        "encoder_only_pelvis__roll2_pitch4_direction1": {
+          "raw_eligible_left_right": [
+            36,
+            87
+          ],
+          "effective_frames_each_role": 11,
+          "shared_bins": 4,
+          "mean_left": {
+            "hip_adduction_deg": 6.156708,
+            "hip_adduction_target_deg": -10.7123,
+            "hip_outward_Nm": 27.949829,
+            "knee_extension_deg": 119.941937,
+            "knee_extension_deficit_deg": 34.048087,
+            "knee_extensor_Nm": 52.360972,
+            "knee_abs_Nm": 52.360972,
+            "thigh_abs_Nm": 15.997337,
+            "tilt_towards_own_side_deg": -1.914538,
+            "pitch_deg": 3.991802
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.108654,
+            "hip_adduction_target_deg": -9.498122,
+            "hip_outward_Nm": 21.357901,
+            "knee_extension_deg": 122.15214,
+            "knee_extension_deficit_deg": 26.191184,
+            "knee_extensor_Nm": 42.738743,
+            "knee_abs_Nm": 42.738743,
+            "thigh_abs_Nm": 11.979871,
+            "tilt_towards_own_side_deg": -1.769913,
+            "pitch_deg": 4.113009
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.048054,
+            "hip_adduction_target_deg": -1.214177,
+            "hip_outward_Nm": 6.591928,
+            "knee_extension_deg": -2.210203,
+            "knee_extension_deficit_deg": 7.856903,
+            "knee_extensor_Nm": 9.622228,
+            "knee_abs_Nm": 9.622228,
+            "thigh_abs_Nm": 4.017465,
+            "tilt_towards_own_side_deg": -0.144625,
+            "pitch_deg": -0.121207
+          }
+        },
+        "encoder_only_pelvis__roll1_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            36,
+            87
+          ],
+          "effective_frames_each_role": 9,
+          "shared_bins": 3,
+          "mean_left": {
+            "hip_adduction_deg": 5.939021,
+            "hip_adduction_target_deg": -10.46461,
+            "hip_outward_Nm": 26.318273,
+            "knee_extension_deg": 121.747273,
+            "knee_extension_deficit_deg": 27.852382,
+            "knee_extensor_Nm": 45.257358,
+            "knee_abs_Nm": 45.257358,
+            "thigh_abs_Nm": 13.993218,
+            "tilt_towards_own_side_deg": -2.059911,
+            "pitch_deg": 3.488332
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.912398,
+            "hip_adduction_target_deg": -7.388358,
+            "hip_outward_Nm": 17.917062,
+            "knee_extension_deg": 122.448967,
+            "knee_extension_deficit_deg": 23.711159,
+            "knee_extensor_Nm": 41.362456,
+            "knee_abs_Nm": 41.362456,
+            "thigh_abs_Nm": 14.918646,
+            "tilt_towards_own_side_deg": -2.151565,
+            "pitch_deg": 3.783941
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.026623,
+            "hip_adduction_target_deg": -3.076252,
+            "hip_outward_Nm": 8.401211,
+            "knee_extension_deg": -0.701694,
+            "knee_extension_deficit_deg": 4.141222,
+            "knee_extensor_Nm": 3.894902,
+            "knee_abs_Nm": 3.894902,
+            "thigh_abs_Nm": -0.925428,
+            "tilt_towards_own_side_deg": 0.091654,
+            "pitch_deg": -0.295609
+          }
+        },
+        "level_world__roll2_pitch0_direction0": {
+          "raw_eligible_left_right": [
+            45,
+            36
+          ],
+          "effective_frames_each_role": 16,
+          "shared_bins": 3,
+          "mean_left": {
+            "hip_adduction_deg": 5.059886,
+            "hip_adduction_target_deg": -11.706656,
+            "hip_outward_Nm": 26.721612,
+            "knee_extension_deg": 117.438693,
+            "knee_extension_deficit_deg": 31.724939,
+            "knee_extensor_Nm": 47.924299,
+            "knee_abs_Nm": 47.924299,
+            "thigh_abs_Nm": 10.677657,
+            "tilt_towards_own_side_deg": -0.529496,
+            "pitch_deg": 3.155998
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.642413,
+            "hip_adduction_target_deg": -8.98711,
+            "hip_outward_Nm": 19.54009,
+            "knee_extension_deg": 123.538609,
+            "knee_extension_deficit_deg": 23.694948,
+            "knee_extensor_Nm": 38.154254,
+            "knee_abs_Nm": 38.154254,
+            "thigh_abs_Nm": 13.656898,
+            "tilt_towards_own_side_deg": -0.706667,
+            "pitch_deg": 3.353772
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 2.417473,
+            "hip_adduction_target_deg": -2.719546,
+            "hip_outward_Nm": 7.181522,
+            "knee_extension_deg": -6.099916,
+            "knee_extension_deficit_deg": 8.029991,
+            "knee_extensor_Nm": 9.770045,
+            "knee_abs_Nm": 9.770045,
+            "thigh_abs_Nm": -2.979241,
+            "tilt_towards_own_side_deg": 0.177172,
+            "pitch_deg": -0.197774
+          }
+        },
+        "level_world__roll2_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            45,
+            36
+          ],
+          "effective_frames_each_role": 13,
+          "shared_bins": 4,
+          "mean_left": {
+            "hip_adduction_deg": 4.960689,
+            "hip_adduction_target_deg": -12.142139,
+            "hip_outward_Nm": 27.61717,
+            "knee_extension_deg": 115.640857,
+            "knee_extension_deficit_deg": 34.780004,
+            "knee_extensor_Nm": 50.324037,
+            "knee_abs_Nm": 50.324037,
+            "thigh_abs_Nm": 9.388562,
+            "tilt_towards_own_side_deg": -0.118471,
+            "pitch_deg": 3.1212
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.419985,
+            "hip_adduction_target_deg": -8.735655,
+            "hip_outward_Nm": 18.116604,
+            "knee_extension_deg": 124.704473,
+            "knee_extension_deficit_deg": 21.96348,
+            "knee_extensor_Nm": 35.733845,
+            "knee_abs_Nm": 35.733845,
+            "thigh_abs_Nm": 15.624872,
+            "tilt_towards_own_side_deg": -0.181896,
+            "pitch_deg": 3.083831
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 2.540703,
+            "hip_adduction_target_deg": -3.406484,
+            "hip_outward_Nm": 9.500566,
+            "knee_extension_deg": -9.063617,
+            "knee_extension_deficit_deg": 12.816524,
+            "knee_extensor_Nm": 14.590191,
+            "knee_abs_Nm": 14.590191,
+            "thigh_abs_Nm": -6.236311,
+            "tilt_towards_own_side_deg": 0.063424,
+            "pitch_deg": 0.037369
+          }
+        },
+        "level_world__roll2_pitch4_direction1": {
+          "raw_eligible_left_right": [
+            45,
+            36
+          ],
+          "effective_frames_each_role": 9,
+          "shared_bins": 4,
+          "mean_left": {
+            "hip_adduction_deg": 5.081746,
+            "hip_adduction_target_deg": -11.849293,
+            "hip_outward_Nm": 27.486096,
+            "knee_extension_deg": 116.299556,
+            "knee_extension_deficit_deg": 33.854733,
+            "knee_extensor_Nm": 49.008277,
+            "knee_abs_Nm": 49.008277,
+            "thigh_abs_Nm": 8.557861,
+            "tilt_towards_own_side_deg": -0.401711,
+            "pitch_deg": 3.064794
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.331407,
+            "hip_adduction_target_deg": -9.483081,
+            "hip_outward_Nm": 19.792881,
+            "knee_extension_deg": 124.885294,
+            "knee_extension_deficit_deg": 21.429969,
+            "knee_extensor_Nm": 35.884774,
+            "knee_abs_Nm": 35.884774,
+            "thigh_abs_Nm": 15.527516,
+            "tilt_towards_own_side_deg": -0.343145,
+            "pitch_deg": 3.134052
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 2.750339,
+            "hip_adduction_target_deg": -2.366212,
+            "hip_outward_Nm": 7.693215,
+            "knee_extension_deg": -8.585738,
+            "knee_extension_deficit_deg": 12.424764,
+            "knee_extensor_Nm": 13.123504,
+            "knee_abs_Nm": 13.123504,
+            "thigh_abs_Nm": -6.969655,
+            "tilt_towards_own_side_deg": -0.058566,
+            "pitch_deg": -0.069258
+          }
+        },
+        "level_world__roll1_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            45,
+            36
+          ],
+          "effective_frames_each_role": 2,
+          "shared_bins": 1,
+          "mean_left": {
+            "hip_adduction_deg": 5.51888,
+            "hip_adduction_target_deg": -12.418534,
+            "hip_outward_Nm": 27.770453,
+            "knee_extension_deg": 120.232825,
+            "knee_extension_deficit_deg": 27.371349,
+            "knee_extensor_Nm": 37.73382,
+            "knee_abs_Nm": 37.73382,
+            "thigh_abs_Nm": 4.503055,
+            "tilt_towards_own_side_deg": -1.459085,
+            "pitch_deg": 2.084629
+          },
+          "mean_right": {
+            "hip_adduction_deg": 1.726699,
+            "hip_adduction_target_deg": -5.251617,
+            "hip_outward_Nm": 15.677658,
+            "knee_extension_deg": 124.081834,
+            "knee_extension_deficit_deg": 18.106599,
+            "knee_extensor_Nm": 36.630035,
+            "knee_abs_Nm": 36.630035,
+            "thigh_abs_Nm": 16.898659,
+            "tilt_towards_own_side_deg": -1.396059,
+            "pitch_deg": 3.120836
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.792181,
+            "hip_adduction_target_deg": -7.166917,
+            "hip_outward_Nm": 12.092795,
+            "knee_extension_deg": -3.849008,
+            "knee_extension_deficit_deg": 9.26475,
+            "knee_extensor_Nm": 1.103784,
+            "knee_abs_Nm": 1.103784,
+            "thigh_abs_Nm": -12.395604,
+            "tilt_towards_own_side_deg": -0.063026,
+            "pitch_deg": -1.036208
+          }
+        }
+      },
+      "return_vs_further_tilt_sensitivity": {
+        "channels": [
+          "hip_outward_Nm",
+          "knee_extensor_Nm",
+          "knee_extension_deficit_deg",
+          "thigh_abs_Nm",
+          "knee_abs_Nm",
+          "leg_length_mm"
+        ],
+        "by_threshold": {
+          "absolute__2deg__gyro": {
+            "n_tilting_left_returning": [
+              46,
+              49
+            ],
+            "return_minus_tilting_left": [
+              0.837086,
+              8.791902,
+              2.143205,
+              1.197555,
+              9.500754,
+              7.737133
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              2.258243,
+              10.716932,
+              3.477503,
+              1.277701,
+              11.358137,
+              6.105405
+            ],
+            "effective_frames_per_group": 41
+          },
+          "absolute__2deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              45,
+              41
+            ],
+            "return_minus_tilting_left": [
+              1.431848,
+              7.571293,
+              1.357965,
+              0.616099,
+              7.95963,
+              7.305118
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              3.221609,
+              10.118947,
+              2.971307,
+              0.861652,
+              10.472766,
+              5.020472
+            ],
+            "effective_frames_per_group": 36
+          },
+          "fixed_reference__2deg__gyro": {
+            "n_tilting_left_returning": [
+              50,
+              53
+            ],
+            "return_minus_tilting_left": [
+              1.21621,
+              8.752689,
+              2.494007,
+              1.255207,
+              10.048369,
+              7.518733
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              2.180687,
+              9.788439,
+              3.010415,
+              1.261754,
+              11.105233,
+              6.922276
+            ],
+            "effective_frames_per_group": 46
+          },
+          "fixed_reference__2deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              49,
+              45
+            ],
+            "return_minus_tilting_left": [
+              1.821103,
+              7.542941,
+              1.76377,
+              0.699531,
+              8.649981,
+              7.163982
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              3.531951,
+              9.257954,
+              2.574392,
+              0.579059,
+              10.330932,
+              5.153671
+            ],
+            "effective_frames_per_group": 39
+          },
+          "absolute__3deg__gyro": {
+            "n_tilting_left_returning": [
+              23,
+              20
+            ],
+            "return_minus_tilting_left": [
+              -5.498752,
+              14.61549,
+              6.5871,
+              10.216914,
+              14.61549,
+              5.878927
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -3.459374,
+              16.024897,
+              7.687801,
+              9.397252,
+              16.024897,
+              5.067714
+            ],
+            "effective_frames_per_group": 18
+          },
+          "absolute__3deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              25,
+              16
+            ],
+            "return_minus_tilting_left": [
+              -5.301343,
+              12.657385,
+              6.628325,
+              11.035654,
+              12.657385,
+              3.140522
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -3.648817,
+              13.690706,
+              7.194601,
+              10.132857,
+              13.690706,
+              2.830475
+            ],
+            "effective_frames_per_group": 16
+          },
+          "fixed_reference__3deg__gyro": {
+            "n_tilting_left_returning": [
+              26,
+              26
+            ],
+            "return_minus_tilting_left": [
+              -2.644876,
+              13.547478,
+              5.393927,
+              8.141261,
+              13.547478,
+              7.902961
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -1.26715,
+              15.209773,
+              6.104325,
+              8.477315,
+              15.209773,
+              7.64632
+            ],
+            "effective_frames_per_group": 22
+          },
+          "fixed_reference__3deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              28,
+              20
+            ],
+            "return_minus_tilting_left": [
+              -1.637537,
+              13.702423,
+              6.659545,
+              9.553812,
+              13.702423,
+              4.270147
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              0.158975,
+              13.993835,
+              6.171456,
+              8.956164,
+              13.993835,
+              3.833211
+            ],
+            "effective_frames_per_group": 18
+          },
+          "absolute__4deg__gyro": {
+            "n_tilting_left_returning": [
+              16,
+              14
+            ],
+            "return_minus_tilting_left": [
+              -7.688819,
+              20.87127,
+              11.015941,
+              15.002616,
+              20.87127,
+              4.581705
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -4.951838,
+              24.032694,
+              13.401955,
+              14.523809,
+              24.032694,
+              3.153085
+            ],
+            "effective_frames_per_group": 12
+          },
+          "absolute__4deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              18,
+              10
+            ],
+            "return_minus_tilting_left": [
+              -9.452178,
+              19.245147,
+              11.973332,
+              16.078144,
+              19.245147,
+              -0.294423
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -7.800082,
+              20.561332,
+              12.846535,
+              15.612536,
+              20.561332,
+              -0.89018
+            ],
+            "effective_frames_per_group": 10
+          },
+          "fixed_reference__4deg__gyro": {
+            "n_tilting_left_returning": [
+              18,
+              15
+            ],
+            "return_minus_tilting_left": [
+              -6.322072,
+              19.859448,
+              10.707266,
+              13.978022,
+              19.859448,
+              6.445923
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -4.965404,
+              20.576776,
+              10.701372,
+              13.784523,
+              20.576776,
+              6.827818
+            ],
+            "effective_frames_per_group": 14
+          },
+          "fixed_reference__4deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              20,
+              11
+            ],
+            "return_minus_tilting_left": [
+              -7.488067,
+              18.134751,
+              11.460793,
+              15.053392,
+              18.134751,
+              2.088916
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -7.323123,
+              17.214952,
+              10.39809,
+              14.93808,
+              17.214952,
+              2.168975
+            ],
+            "effective_frames_per_group": 10
+          }
+        },
+        "match_roll_pitch_gait": {
+          "roll_only": {
+            "effective_frames_per_group": 18,
+            "bins": 5,
+            "return_minus_tilting_left": [
+              -3.459374,
+              16.024897,
+              7.687801,
+              9.397252,
+              16.024897,
+              5.067714
+            ]
+          },
+          "roll_and_pitch": {
+            "effective_frames_per_group": 5,
+            "bins": 2,
+            "return_minus_tilting_left": [
+              1.048434,
+              3.216929,
+              0.933204,
+              0.885635,
+              3.216929,
+              10.447004
+            ]
+          },
+          "roll_pitch_rate_magnitude": {
+            "effective_frames_per_group": 0,
+            "bins": 0,
+            "return_minus_tilting_left": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "roll_contralateral_thigh_position_direction": {
+            "effective_frames_per_group": 11,
+            "bins": 5,
+            "return_minus_tilting_left": [
+              -2.338402,
+              6.227847,
+              2.340424,
+              5.399045,
+              6.227847,
+              3.391141
+            ]
+          }
+        },
+        "complete_events_at_minus_3": {
+          "event_count": 3,
+          "qualifying_count": 3,
+          "mean_over_equal_events_return_minus_tilting_left": [
+            1.546598,
+            5.128202,
+            -0.118908,
+            0.477548,
+            5.128202,
+            2.701657
+          ],
+          "events": [
+            {
+              "in_out_s": [
+                1.787822,
+                1.896292
+              ],
+              "minimum_roll_deg": -4.80219,
+              "qualified_frames_in_out": [
+                2,
+                3
+              ],
+              "mean_return_minus_tilting_left": [
+                3.435087,
+                -1.058202,
+                -9.164072,
+                -4.639801,
+                -1.058202,
+                -0.410646
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                8.017748,
+                -2.501303,
+                -8.508799,
+                -15.764947,
+                -2.501303,
+                -3.234873
+              ]
+            },
+            {
+              "in_out_s": [
+                4.253154,
+                4.362803
+              ],
+              "minimum_roll_deg": -5.780271,
+              "qualified_frames_in_out": [
+                3,
+                2
+              ],
+              "mean_return_minus_tilting_left": [
+                0.227908,
+                16.687017,
+                12.460025,
+                11.933245,
+                16.687017,
+                12.726545
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                11.124522,
+                34.074026,
+                16.770829,
+                23.759692,
+                34.074026,
+                25.286637
+              ]
+            },
+            {
+              "in_out_s": [
+                4.4531,
+                4.543314
+              ],
+              "minimum_roll_deg": -4.507873,
+              "qualified_frames_in_out": [
+                1,
+                2
+              ],
+              "mean_return_minus_tilting_left": [
+                0.976799,
+                -0.244209,
+                -3.652676,
+                -5.860802,
+                -0.244209,
+                -4.210929
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                6.417458,
+                -0.162056,
+                -1.332883,
+                -15.132928,
+                -0.162056,
+                -7.682663
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "164111": {
+      "release": "lw-release-20261204-01",
+      "source_path": "experiments/leg/20261204-164111-biped-walking-left-lean-heading",
+      "source_hashes": {
+        "bag": "96bf063c2eea277a3b4896f3a81d345366c907c34a67e4aae60eb23e3b66487a",
+        "decoded": "80b955d33dc75629248a49bf6c676d783d8714baed0b28ef5c4bee036afe1192",
+        "raw_metadata": "62f943dfe72f28f2881187a3bb4c40cdf1e7a2fd4f05bc07fddcb923f52e7e98",
+        "phase_metrics": "0155f9ae361c75b929e5e5cb84fec13c219161e444f0443edd8fd5c07a774168"
+      },
+      "frame_range_half_open": [
+        1780,
+        2079
+      ],
+      "n": 299,
+      "t_beijing": [
+        "16:42:01.598",
+        "16:42:07.559"
+      ],
+      "fixed_reference_roll_pitch_deg": [
+        0.588887,
+        5.191661
+      ],
+      "sample_interval_ms_median_max": [
+        20.000102,
+        20.071361
+      ],
+      "deepest_left": {
+        "index": 2060,
+        "since_forward_s": 5.600797,
+        "time_beijing": "16:42:07.199",
+        "roll_pitch_yaw_change_deg": [
+          -5.543485,
+          1.295814,
+          9.224158
+        ],
+        "roll_pitch_yaw_rate_deg_s": [
+          4.718454,
+          41.87002,
+          -2.564179
+        ],
+        "joint_left_right": {
+          "hip_adduction_deg": [
+            5.409619,
+            -3.857745
+          ],
+          "hip_adduction_target_deg": [
+            -9.529301,
+            -7.586241
+          ],
+          "excess_hip_adduction_deg": [
+            14.93892,
+            3.728495
+          ],
+          "hip_outward_Nm": [
+            23.78511,
+            6.105011
+          ],
+          "hip_abs_Nm": [
+            23.78511,
+            6.105011
+          ],
+          "thigh_deg": [
+            35.353606,
+            27.266552
+          ],
+          "thigh_target_deg": [
+            42.045193,
+            32.769765
+          ],
+          "thigh_abs_Nm": [
+            4.932846,
+            16.459091
+          ],
+          "knee_extension_deg": [
+            112.333717,
+            99.066594
+          ],
+          "knee_extension_target_deg": [
+            141.764524,
+            114.586464
+          ],
+          "knee_extension_deficit_deg": [
+            29.430807,
+            15.51987
+          ],
+          "knee_extensor_Nm": [
+            40.586075,
+            19.096466
+          ],
+          "knee_abs_Nm": [
+            40.586075,
+            19.096466
+          ],
+          "world_thigh_inward_deg": [
+            11.13338,
+            -9.514
+          ],
+          "thigh_inward_with_roll_set_to_zero_deg": [
+            5.499107,
+            -3.904211
+          ],
+          "leg_length_mm": [
+            475.264441,
+            436.313469
+          ]
+        }
+      },
+      "euler_rate_check": {
+        "roll": {
+          "zero_lag_pearson_r": 0.968554,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 8.4328
+        },
+        "pitch": {
+          "zero_lag_pearson_r": 0.961589,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 8.566793
+        },
+        "yaw": {
+          "zero_lag_pearson_r": 0.943028,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 9.387507
+        }
+      },
+      "roll_groups": {
+        "severe_left": {
+          "frames": 44,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -4.09176,
+            2.574512,
+            8.485224
+          ],
+          "mean_euler_rate_deg_s": [
+            -1.543928,
+            11.947053,
+            5.414399
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              2.569189,
+              1.166862
+            ],
+            "hip_adduction_target_deg": [
+              -5.217172,
+              -5.367967
+            ],
+            "excess_hip_adduction_deg": [
+              7.786361,
+              6.534829
+            ],
+            "hip_outward_Nm": [
+              14.017094,
+              10.689312
+            ],
+            "hip_abs_Nm": [
+              15.533356,
+              11.588413
+            ],
+            "thigh_deg": [
+              31.3354,
+              23.234423
+            ],
+            "thigh_target_deg": [
+              37.806347,
+              29.285529
+            ],
+            "thigh_abs_Nm": [
+              14.618714,
+              10.520591
+            ],
+            "knee_extension_deg": [
+              114.323212,
+              121.163447
+            ],
+            "knee_extension_target_deg": [
+              133.614821,
+              133.507784
+            ],
+            "knee_extension_deficit_deg": [
+              19.291609,
+              12.344337
+            ],
+            "knee_extensor_Nm": [
+              31.706071,
+              16.352536
+            ],
+            "knee_abs_Nm": [
+              34.807414,
+              19.840158
+            ],
+            "world_thigh_inward_deg": [
+              6.899008,
+              -2.976898
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              2.679641,
+              1.204116
+            ],
+            "leg_length_mm": [
+              480.332594,
+              495.375578
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.659091,
+            0.840909,
+            0.840909
+          ]
+        },
+        "heading_further_left": {
+          "frames": 20,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -4.067184,
+            2.121632,
+            9.141068
+          ],
+          "mean_euler_rate_deg_s": [
+            -19.954318,
+            5.977888,
+            4.706279
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              2.710263,
+              0.825098
+            ],
+            "hip_adduction_target_deg": [
+              -5.949627,
+              -7.597514
+            ],
+            "excess_hip_adduction_deg": [
+              8.659889,
+              8.422612
+            ],
+            "hip_outward_Nm": [
+              14.666666,
+              12.805862
+            ],
+            "hip_abs_Nm": [
+              14.954823,
+              12.908425
+            ],
+            "thigh_deg": [
+              31.757041,
+              23.439379
+            ],
+            "thigh_target_deg": [
+              35.296652,
+              30.015358
+            ],
+            "thigh_abs_Nm": [
+              10.661782,
+              9.35287
+            ],
+            "knee_extension_deg": [
+              113.930386,
+              120.732265
+            ],
+            "knee_extension_target_deg": [
+              126.877281,
+              131.74134
+            ],
+            "knee_extension_deficit_deg": [
+              12.946895,
+              11.009075
+            ],
+            "knee_extensor_Nm": [
+              23.252747,
+              16.249084
+            ],
+            "knee_abs_Nm": [
+              27.477412,
+              18.158729
+            ],
+            "world_thigh_inward_deg": [
+              6.972429,
+              -3.277537
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              2.802266,
+              0.862442
+            ],
+            "leg_length_mm": [
+              479.266991,
+              493.443075
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.65,
+            0.95,
+            0.75
+          ]
+        },
+        "returning_from_left": {
+          "frames": 16,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -4.102322,
+            3.185355,
+            7.842966
+          ],
+          "mean_euler_rate_deg_s": [
+            21.080305,
+            14.876454,
+            10.710704
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              3.057247,
+              1.062795
+            ],
+            "hip_adduction_target_deg": [
+              -4.260616,
+              -1.076004
+            ],
+            "excess_hip_adduction_deg": [
+              7.317863,
+              2.138799
+            ],
+            "hip_outward_Nm": [
+              14.383395,
+              4.645911
+            ],
+            "hip_abs_Nm": [
+              16.361417,
+              6.990233
+            ],
+            "thigh_deg": [
+              30.934401,
+              22.832308
+            ],
+            "thigh_target_deg": [
+              42.338327,
+              27.072014
+            ],
+            "thigh_abs_Nm": [
+              19.91453,
+              10.860806
+            ],
+            "knee_extension_deg": [
+              115.089073,
+              120.707679
+            ],
+            "knee_extension_target_deg": [
+              146.329646,
+              131.740491
+            ],
+            "knee_extension_deficit_deg": [
+              31.240572,
+              11.032812
+            ],
+            "knee_extensor_Nm": [
+              48.180706,
+              11.581196
+            ],
+            "knee_abs_Nm": [
+              48.180706,
+              18.656897
+            ],
+            "world_thigh_inward_deg": [
+              7.476636,
+              -3.118158
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              3.211868,
+              1.098207
+            ],
+            "leg_length_mm": [
+              482.46987,
+              495.576673
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.75,
+            0.75,
+            1.0
+          ]
+        },
+        "level": {
+          "frames": 101,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            0.037409,
+            0.319952,
+            2.434993
+          ],
+          "mean_euler_rate_deg_s": [
+            -0.21871,
+            -4.413595,
+            6.36677
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              1.642191,
+              0.92654
+            ],
+            "hip_adduction_target_deg": [
+              -4.08995,
+              -5.597913
+            ],
+            "excess_hip_adduction_deg": [
+              5.732141,
+              6.524453
+            ],
+            "hip_outward_Nm": [
+              9.322647,
+              11.331375
+            ],
+            "hip_abs_Nm": [
+              9.80331,
+              11.653429
+            ],
+            "thigh_deg": [
+              24.644782,
+              25.793461
+            ],
+            "thigh_target_deg": [
+              32.409613,
+              28.971097
+            ],
+            "thigh_abs_Nm": [
+              11.544143,
+              9.495763
+            ],
+            "knee_extension_deg": [
+              121.946678,
+              124.320862
+            ],
+            "knee_extension_target_deg": [
+              134.245051,
+              133.077671
+            ],
+            "knee_extension_deficit_deg": [
+              12.298373,
+              8.756809
+            ],
+            "knee_extensor_Nm": [
+              17.181542,
+              15.885589
+            ],
+            "knee_abs_Nm": [
+              18.946554,
+              20.023937
+            ],
+            "world_thigh_inward_deg": [
+              1.619567,
+              0.957221
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              1.65661,
+              0.919839
+            ],
+            "leg_length_mm": [
+              499.504201,
+              504.73504
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.772277,
+            0.891089,
+            0.831683
+          ]
+        },
+        "severe_right": {
+          "frames": 14,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            3.735972,
+            2.699939,
+            2.573383
+          ],
+          "mean_euler_rate_deg_s": [
+            -5.730889,
+            6.393296,
+            -3.059503
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              5.281571,
+              -0.886769
+            ],
+            "hip_adduction_target_deg": [
+              -8.135486,
+              -5.314876
+            ],
+            "excess_hip_adduction_deg": [
+              13.417057,
+              4.428106
+            ],
+            "hip_outward_Nm": [
+              22.529215,
+              3.307169
+            ],
+            "hip_abs_Nm": [
+              22.529215,
+              3.307169
+            ],
+            "thigh_deg": [
+              19.697786,
+              26.618633
+            ],
+            "thigh_target_deg": [
+              27.232143,
+              32.855258
+            ],
+            "thigh_abs_Nm": [
+              17.100996,
+              9.342403
+            ],
+            "knee_extension_deg": [
+              125.763258,
+              118.486469
+            ],
+            "knee_extension_target_deg": [
+              141.588662,
+              133.259968
+            ],
+            "knee_extension_deficit_deg": [
+              15.825404,
+              14.773499
+            ],
+            "knee_extensor_Nm": [
+              37.139367,
+              6.670154
+            ],
+            "knee_abs_Nm": [
+              37.139367,
+              6.907378
+            ],
+            "world_thigh_inward_deg": [
+              1.574062,
+              2.922823
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              5.378943,
+              -0.906838
+            ],
+            "leg_length_mm": [
+              508.363942,
+              490.894775
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        }
+      },
+      "forward_associations": {
+        "increasing_left_tilt": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.349764,
+            "hip_adduction_target_deg": 0.260516,
+            "excess_hip_adduction_deg": -0.321547,
+            "hip_outward_Nm": -0.346421,
+            "hip_abs_Nm": -0.316797,
+            "thigh_deg": 0.582124,
+            "thigh_target_deg": 0.302486,
+            "thigh_abs_Nm": 0.054087,
+            "knee_extension_deg": -0.699564,
+            "knee_extension_target_deg": -0.273622,
+            "knee_extension_deficit_deg": -0.066772,
+            "knee_extensor_Nm": -0.13206,
+            "knee_abs_Nm": -0.103251,
+            "world_thigh_inward_deg": 0.199887,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.342373,
+            "leg_length_mm": -0.699531
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.354141,
+            "knee_abs_Nm": -0.215706,
+            "excess_hip_adduction_deg": -0.361747,
+            "knee_extension_deficit_deg": -0.139942
+          }
+        },
+        "moving_left_roll_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.049166,
+            "hip_adduction_target_deg": -0.031594,
+            "excess_hip_adduction_deg": 0.00155,
+            "hip_outward_Nm": -0.054541,
+            "hip_abs_Nm": -0.030649,
+            "thigh_deg": 0.11855,
+            "thigh_target_deg": -0.073337,
+            "thigh_abs_Nm": 0.020692,
+            "knee_extension_deg": 0.01215,
+            "knee_extension_target_deg": -0.243248,
+            "knee_extension_deficit_deg": -0.252839,
+            "knee_extensor_Nm": -0.212036,
+            "knee_abs_Nm": -0.178136,
+            "world_thigh_inward_deg": -0.108133,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.050262,
+            "leg_length_mm": 0.012005
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.150067,
+            "knee_abs_Nm": -0.09417,
+            "excess_hip_adduction_deg": -0.073016,
+            "knee_extension_deficit_deg": -0.11027
+          }
+        },
+        "pitch": {
+          "spearman_with_left": {
+            "hip_adduction_deg": 0.186223,
+            "hip_adduction_target_deg": -0.073302,
+            "excess_hip_adduction_deg": 0.112039,
+            "hip_outward_Nm": 0.107233,
+            "hip_abs_Nm": 0.083605,
+            "thigh_deg": 0.025697,
+            "thigh_target_deg": 0.123782,
+            "thigh_abs_Nm": 0.309758,
+            "knee_extension_deg": -0.13621,
+            "knee_extension_target_deg": 0.061322,
+            "knee_extension_deficit_deg": 0.09006,
+            "knee_extensor_Nm": 0.166324,
+            "knee_abs_Nm": 0.20462,
+            "world_thigh_inward_deg": 0.259995,
+            "thigh_inward_with_roll_set_to_zero_deg": 0.20837,
+            "leg_length_mm": -0.136172
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": 0.036711,
+            "knee_abs_Nm": 0.069337,
+            "excess_hip_adduction_deg": 0.002807,
+            "knee_extension_deficit_deg": 0.016542
+          }
+        },
+        "pitch_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.0339,
+            "hip_adduction_target_deg": -0.018186,
+            "excess_hip_adduction_deg": -0.009841,
+            "hip_outward_Nm": 0.023965,
+            "hip_abs_Nm": 0.071769,
+            "thigh_deg": 0.07949,
+            "thigh_target_deg": 0.172441,
+            "thigh_abs_Nm": 0.040519,
+            "knee_extension_deg": -0.109351,
+            "knee_extension_target_deg": 0.2667,
+            "knee_extension_deficit_deg": 0.305249,
+            "knee_extensor_Nm": 0.224049,
+            "knee_abs_Nm": 0.221917,
+            "world_thigh_inward_deg": 0.015922,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.036966,
+            "leg_length_mm": -0.10917
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": 0.103539,
+            "knee_abs_Nm": 0.078557,
+            "excess_hip_adduction_deg": 0.061825,
+            "knee_extension_deficit_deg": 0.064536
+          }
+        },
+        "heading_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.144943,
+            "hip_adduction_target_deg": 0.13548,
+            "excess_hip_adduction_deg": -0.149031,
+            "hip_outward_Nm": -0.138261,
+            "hip_abs_Nm": -0.156495,
+            "thigh_deg": 0.125824,
+            "thigh_target_deg": 0.377383,
+            "thigh_abs_Nm": 0.068066,
+            "knee_extension_deg": -0.226953,
+            "knee_extension_target_deg": 0.057632,
+            "knee_extension_deficit_deg": 0.122038,
+            "knee_extensor_Nm": -0.034844,
+            "knee_abs_Nm": -0.032811,
+            "world_thigh_inward_deg": -0.032714,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.146946,
+            "leg_length_mm": -0.226972
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.167145,
+            "knee_abs_Nm": -0.037021,
+            "excess_hip_adduction_deg": -0.080167,
+            "knee_extension_deficit_deg": 0.095203
+          }
+        }
+      },
+      "mirrored_posture_and_role": {
+        "encoder_only_pelvis__roll2_pitch0_direction0": {
+          "raw_eligible_left_right": [
+            49,
+            50
+          ],
+          "effective_frames_each_role": 30,
+          "shared_bins": 2,
+          "mean_left": {
+            "hip_adduction_deg": 4.937406,
+            "hip_adduction_target_deg": -12.361494,
+            "hip_outward_Nm": 27.382988,
+            "knee_extension_deg": 122.798374,
+            "knee_extension_deficit_deg": 26.79691,
+            "knee_extensor_Nm": 40.036705,
+            "knee_abs_Nm": 40.036705,
+            "thigh_abs_Nm": 8.364968,
+            "tilt_towards_own_side_deg": -1.937425,
+            "pitch_deg": 0.285506
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.776962,
+            "hip_adduction_target_deg": -7.239155,
+            "hip_outward_Nm": 15.455164,
+            "knee_extension_deg": 126.152857,
+            "knee_extension_deficit_deg": 18.728366,
+            "knee_extensor_Nm": 29.646633,
+            "knee_abs_Nm": 30.063401,
+            "thigh_abs_Nm": 12.389696,
+            "tilt_towards_own_side_deg": -2.210955,
+            "pitch_deg": 1.705933
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.160444,
+            "hip_adduction_target_deg": -5.122339,
+            "hip_outward_Nm": 11.927824,
+            "knee_extension_deg": -3.354483,
+            "knee_extension_deficit_deg": 8.068544,
+            "knee_extensor_Nm": 10.390072,
+            "knee_abs_Nm": 9.973303,
+            "thigh_abs_Nm": -4.024728,
+            "tilt_towards_own_side_deg": 0.273531,
+            "pitch_deg": -1.420427
+          }
+        },
+        "encoder_only_pelvis__roll2_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            49,
+            50
+          ],
+          "effective_frames_each_role": 26,
+          "shared_bins": 4,
+          "mean_left": {
+            "hip_adduction_deg": 4.920725,
+            "hip_adduction_target_deg": -12.369102,
+            "hip_outward_Nm": 27.316888,
+            "knee_extension_deg": 122.450505,
+            "knee_extension_deficit_deg": 27.743067,
+            "knee_extensor_Nm": 41.484994,
+            "knee_abs_Nm": 41.484994,
+            "thigh_abs_Nm": 9.305418,
+            "tilt_towards_own_side_deg": -1.887237,
+            "pitch_deg": 0.719691
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.85023,
+            "hip_adduction_target_deg": -7.119826,
+            "hip_outward_Nm": 15.501477,
+            "knee_extension_deg": 126.410405,
+            "knee_extension_deficit_deg": 16.243934,
+            "knee_extensor_Nm": 25.906581,
+            "knee_abs_Nm": 26.718077,
+            "thigh_abs_Nm": 11.366681,
+            "tilt_towards_own_side_deg": -2.085139,
+            "pitch_deg": 0.775567
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.070495,
+            "hip_adduction_target_deg": -5.249276,
+            "hip_outward_Nm": 11.815411,
+            "knee_extension_deg": -3.9599,
+            "knee_extension_deficit_deg": 11.499133,
+            "knee_extensor_Nm": 15.578413,
+            "knee_abs_Nm": 14.766917,
+            "thigh_abs_Nm": -2.061263,
+            "tilt_towards_own_side_deg": 0.197901,
+            "pitch_deg": -0.055875
+          }
+        },
+        "encoder_only_pelvis__roll2_pitch4_direction1": {
+          "raw_eligible_left_right": [
+            49,
+            50
+          ],
+          "effective_frames_each_role": 21,
+          "shared_bins": 6,
+          "mean_left": {
+            "hip_adduction_deg": 5.002106,
+            "hip_adduction_target_deg": -12.53646,
+            "hip_outward_Nm": 27.375196,
+            "knee_extension_deg": 122.431331,
+            "knee_extension_deficit_deg": 28.345801,
+            "knee_extensor_Nm": 41.825339,
+            "knee_abs_Nm": 41.825339,
+            "thigh_abs_Nm": 8.725507,
+            "tilt_towards_own_side_deg": -1.98515,
+            "pitch_deg": 0.573217
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.631479,
+            "hip_adduction_target_deg": -7.009579,
+            "hip_outward_Nm": 16.927962,
+            "knee_extension_deg": 127.135466,
+            "knee_extension_deficit_deg": 14.754764,
+            "knee_extensor_Nm": 23.145996,
+            "knee_abs_Nm": 24.150706,
+            "thigh_abs_Nm": 10.515495,
+            "tilt_towards_own_side_deg": -2.251361,
+            "pitch_deg": 0.543269
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.370627,
+            "hip_adduction_target_deg": -5.526881,
+            "hip_outward_Nm": 10.447234,
+            "knee_extension_deg": -4.704135,
+            "knee_extension_deficit_deg": 13.591037,
+            "knee_extensor_Nm": 18.679343,
+            "knee_abs_Nm": 17.674633,
+            "thigh_abs_Nm": -1.789988,
+            "tilt_towards_own_side_deg": 0.266212,
+            "pitch_deg": 0.029948
+          }
+        },
+        "encoder_only_pelvis__roll1_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            49,
+            50
+          ],
+          "effective_frames_each_role": 22,
+          "shared_bins": 5,
+          "mean_left": {
+            "hip_adduction_deg": 4.994101,
+            "hip_adduction_target_deg": -12.110305,
+            "hip_outward_Nm": 27.039628,
+            "knee_extension_deg": 122.707238,
+            "knee_extension_deficit_deg": 28.541686,
+            "knee_extensor_Nm": 42.318126,
+            "knee_abs_Nm": 42.318126,
+            "thigh_abs_Nm": 10.042402,
+            "tilt_towards_own_side_deg": -2.033067,
+            "pitch_deg": 0.977042
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.992603,
+            "hip_adduction_target_deg": -7.255212,
+            "hip_outward_Nm": 15.627634,
+            "knee_extension_deg": 126.196548,
+            "knee_extension_deficit_deg": 17.924864,
+            "knee_extensor_Nm": 28.962198,
+            "knee_abs_Nm": 29.215279,
+            "thigh_abs_Nm": 12.112233,
+            "tilt_towards_own_side_deg": -2.125834,
+            "pitch_deg": 1.010103
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.001498,
+            "hip_adduction_target_deg": -4.855094,
+            "hip_outward_Nm": 11.411994,
+            "knee_extension_deg": -3.48931,
+            "knee_extension_deficit_deg": 10.616821,
+            "knee_extensor_Nm": 13.355928,
+            "knee_abs_Nm": 13.102847,
+            "thigh_abs_Nm": -2.069832,
+            "tilt_towards_own_side_deg": 0.092767,
+            "pitch_deg": -0.033061
+          }
+        },
+        "level_world__roll2_pitch0_direction0": {
+          "raw_eligible_left_right": [
+            46,
+            23
+          ],
+          "effective_frames_each_role": 12,
+          "shared_bins": 2,
+          "mean_left": {
+            "hip_adduction_deg": 4.868862,
+            "hip_adduction_target_deg": -12.60992,
+            "hip_outward_Nm": 27.834972,
+            "knee_extension_deg": 122.60017,
+            "knee_extension_deficit_deg": 25.971655,
+            "knee_extensor_Nm": 38.221409,
+            "knee_abs_Nm": 38.221409,
+            "thigh_abs_Nm": 6.426536,
+            "tilt_towards_own_side_deg": -1.784724,
+            "pitch_deg": -0.150932
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.440644,
+            "hip_adduction_target_deg": -10.869431,
+            "hip_outward_Nm": 24.306068,
+            "knee_extension_deg": 126.595393,
+            "knee_extension_deficit_deg": 21.409106,
+            "knee_extensor_Nm": 34.603174,
+            "knee_abs_Nm": 34.603174,
+            "thigh_abs_Nm": 12.828653,
+            "tilt_towards_own_side_deg": -2.24366,
+            "pitch_deg": 2.463806
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.428218,
+            "hip_adduction_target_deg": -1.740488,
+            "hip_outward_Nm": 3.528904,
+            "knee_extension_deg": -3.995224,
+            "knee_extension_deficit_deg": 4.562549,
+            "knee_extensor_Nm": 3.618235,
+            "knee_abs_Nm": 3.618235,
+            "thigh_abs_Nm": -6.402116,
+            "tilt_towards_own_side_deg": 0.458936,
+            "pitch_deg": -2.614737
+          }
+        },
+        "level_world__roll2_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            46,
+            23
+          ],
+          "effective_frames_each_role": 10,
+          "shared_bins": 2,
+          "mean_left": {
+            "hip_adduction_deg": 4.798896,
+            "hip_adduction_target_deg": -12.373,
+            "hip_outward_Nm": 27.625886,
+            "knee_extension_deg": 121.652233,
+            "knee_extension_deficit_deg": 29.315219,
+            "knee_extensor_Nm": 42.7663,
+            "knee_abs_Nm": 42.7663,
+            "thigh_abs_Nm": 8.853724,
+            "tilt_towards_own_side_deg": -1.651216,
+            "pitch_deg": 1.105303
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.26834,
+            "hip_adduction_target_deg": -10.71128,
+            "hip_outward_Nm": 23.599516,
+            "knee_extension_deg": 126.969146,
+            "knee_extension_deficit_deg": 20.405676,
+            "knee_extensor_Nm": 32.774928,
+            "knee_abs_Nm": 32.774928,
+            "thigh_abs_Nm": 12.711436,
+            "tilt_towards_own_side_deg": -2.018468,
+            "pitch_deg": 2.378062
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.530556,
+            "hip_adduction_target_deg": -1.661719,
+            "hip_outward_Nm": 4.02637,
+            "knee_extension_deg": -5.316913,
+            "knee_extension_deficit_deg": 8.909543,
+            "knee_extensor_Nm": 9.991373,
+            "knee_abs_Nm": 9.991373,
+            "thigh_abs_Nm": -3.857713,
+            "tilt_towards_own_side_deg": 0.367252,
+            "pitch_deg": -1.272758
+          }
+        },
+        "level_world__roll2_pitch4_direction1": {
+          "raw_eligible_left_right": [
+            46,
+            23
+          ],
+          "effective_frames_each_role": 8,
+          "shared_bins": 2,
+          "mean_left": {
+            "hip_adduction_deg": 4.849266,
+            "hip_adduction_target_deg": -12.53805,
+            "hip_outward_Nm": 27.997558,
+            "knee_extension_deg": 120.794201,
+            "knee_extension_deficit_deg": 31.410792,
+            "knee_extensor_Nm": 44.159545,
+            "knee_abs_Nm": 44.159545,
+            "thigh_abs_Nm": 7.168294,
+            "tilt_towards_own_side_deg": -1.658444,
+            "pitch_deg": 1.111055
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.991671,
+            "hip_adduction_target_deg": -11.074233,
+            "hip_outward_Nm": 25.079369,
+            "knee_extension_deg": 127.207383,
+            "knee_extension_deficit_deg": 20.437948,
+            "knee_extensor_Nm": 33.321121,
+            "knee_abs_Nm": 33.321121,
+            "thigh_abs_Nm": 14.175825,
+            "tilt_towards_own_side_deg": -1.988762,
+            "pitch_deg": 2.311062
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.857596,
+            "hip_adduction_target_deg": -1.463817,
+            "hip_outward_Nm": 2.91819,
+            "knee_extension_deg": -6.413182,
+            "knee_extension_deficit_deg": 10.972844,
+            "knee_extensor_Nm": 10.838424,
+            "knee_abs_Nm": 10.838424,
+            "thigh_abs_Nm": -7.007531,
+            "tilt_towards_own_side_deg": 0.330318,
+            "pitch_deg": -1.200007
+          }
+        },
+        "level_world__roll1_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            46,
+            23
+          ],
+          "effective_frames_each_role": 8,
+          "shared_bins": 3,
+          "mean_left": {
+            "hip_adduction_deg": 4.716987,
+            "hip_adduction_target_deg": -12.365467,
+            "hip_outward_Nm": 27.675214,
+            "knee_extension_deg": 121.638789,
+            "knee_extension_deficit_deg": 27.896315,
+            "knee_extensor_Nm": 40.976801,
+            "knee_abs_Nm": 40.976801,
+            "thigh_abs_Nm": 7.996337,
+            "tilt_towards_own_side_deg": -1.52822,
+            "pitch_deg": 1.06014
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.032652,
+            "hip_adduction_target_deg": -10.075397,
+            "hip_outward_Nm": 22.210016,
+            "knee_extension_deg": 127.863095,
+            "knee_extension_deficit_deg": 18.453424,
+            "knee_extensor_Nm": 29.511599,
+            "knee_abs_Nm": 29.511599,
+            "thigh_abs_Nm": 13.785105,
+            "tilt_towards_own_side_deg": -1.471589,
+            "pitch_deg": 2.166662
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 1.684335,
+            "hip_adduction_target_deg": -2.290069,
+            "hip_outward_Nm": 5.465198,
+            "knee_extension_deg": -6.224306,
+            "knee_extension_deficit_deg": 9.44289,
+            "knee_extensor_Nm": 11.465203,
+            "knee_abs_Nm": 11.465203,
+            "thigh_abs_Nm": -5.788768,
+            "tilt_towards_own_side_deg": -0.056631,
+            "pitch_deg": -1.106522
+          }
+        }
+      },
+      "return_vs_further_tilt_sensitivity": {
+        "channels": [
+          "hip_outward_Nm",
+          "knee_extensor_Nm",
+          "knee_extension_deficit_deg",
+          "thigh_abs_Nm",
+          "knee_abs_Nm",
+          "leg_length_mm"
+        ],
+        "by_threshold": {
+          "absolute__2deg__gyro": {
+            "n_tilting_left_returning": [
+              29,
+              26
+            ],
+            "return_minus_tilting_left": [
+              -1.419081,
+              11.492956,
+              8.182526,
+              2.713797,
+              8.295422,
+              2.96206
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -0.836336,
+              11.998826,
+              8.63773,
+              2.840147,
+              8.992428,
+              2.117983
+            ],
+            "effective_frames_per_group": 25
+          },
+          "absolute__2deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              31,
+              22
+            ],
+            "return_minus_tilting_left": [
+              -0.615584,
+              14.566364,
+              9.351822,
+              1.997286,
+              10.317995,
+              1.637001
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -1.140615,
+              14.803688,
+              9.156043,
+              2.794191,
+              10.410908,
+              2.208462
+            ],
+            "effective_frames_per_group": 22
+          },
+          "fixed_reference__2deg__gyro": {
+            "n_tilting_left_returning": [
+              35,
+              38
+            ],
+            "return_minus_tilting_left": [
+              -1.308399,
+              7.38197,
+              5.239088,
+              0.775198,
+              4.103591,
+              3.308286
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              0.292894,
+              9.358409,
+              6.144411,
+              0.999935,
+              6.432067,
+              1.972081
+            ],
+            "effective_frames_per_group": 30
+          },
+          "fixed_reference__2deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              38,
+              34
+            ],
+            "return_minus_tilting_left": [
+              -1.053464,
+              8.602954,
+              5.458449,
+              -0.314965,
+              4.569642,
+              2.192266
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -1.47452,
+              4.771249,
+              1.639942,
+              -1.510945,
+              1.945016,
+              1.229383
+            ],
+            "effective_frames_per_group": 27
+          },
+          "absolute__3deg__gyro": {
+            "n_tilting_left_returning": [
+              20,
+              16
+            ],
+            "return_minus_tilting_left": [
+              -0.283271,
+              24.927959,
+              18.293677,
+              9.252748,
+              20.703294,
+              3.202879
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -0.610805,
+              24.505797,
+              18.013398,
+              9.404763,
+              20.399265,
+              3.095025
+            ],
+            "effective_frames_per_group": 16
+          },
+          "absolute__3deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              20,
+              14
+            ],
+            "return_minus_tilting_left": [
+              -0.648873,
+              28.332111,
+              20.979039,
+              8.306996,
+              22.075699,
+              0.750833
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -1.605279,
+              28.785035,
+              20.767741,
+              9.623101,
+              22.23349,
+              1.737323
+            ],
+            "effective_frames_per_group": 14
+          },
+          "fixed_reference__3deg__gyro": {
+            "n_tilting_left_returning": [
+              23,
+              21
+            ],
+            "return_minus_tilting_left": [
+              -2.264842,
+              18.4763,
+              12.581679,
+              6.378329,
+              14.169882,
+              3.849187
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -1.292748,
+              19.353564,
+              12.735625,
+              6.430219,
+              15.476751,
+              3.586661
+            ],
+            "effective_frames_per_group": 18
+          },
+          "fixed_reference__3deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              25,
+              18
+            ],
+            "return_minus_tilting_left": [
+              -1.449137,
+              21.410824,
+              14.353165,
+              5.166192,
+              15.823522,
+              1.796605
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -4.573609,
+              14.500841,
+              7.885776,
+              3.852997,
+              10.254678,
+              2.817081
+            ],
+            "effective_frames_per_group": 14
+          },
+          "absolute__4deg__gyro": {
+            "n_tilting_left_returning": [
+              10,
+              8
+            ],
+            "return_minus_tilting_left": [
+              9.858366,
+              40.31013,
+              28.828875,
+              15.5873,
+              36.529912,
+              3.578339
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              9.203299,
+              39.465808,
+              28.268316,
+              15.89133,
+              35.921853,
+              3.362632
+            ],
+            "effective_frames_per_group": 8
+          },
+          "absolute__4deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              7,
+              7
+            ],
+            "return_minus_tilting_left": [
+              5.44218,
+              43.021103,
+              31.695079,
+              16.368395,
+              35.485781,
+              0.428956
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              5.44218,
+              43.021103,
+              31.695079,
+              16.368395,
+              35.485781,
+              0.428956
+            ],
+            "effective_frames_per_group": 7
+          },
+          "fixed_reference__4deg__gyro": {
+            "n_tilting_left_returning": [
+              17,
+              13
+            ],
+            "return_minus_tilting_left": [
+              2.397805,
+              32.703383,
+              23.514389,
+              12.043824,
+              27.73319,
+              4.147227
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              2.303856,
+              32.752367,
+              22.665859,
+              12.042561,
+              28.150007,
+              5.322422
+            ],
+            "effective_frames_per_group": 12
+          },
+          "fixed_reference__4deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              16,
+              11
+            ],
+            "return_minus_tilting_left": [
+              1.102788,
+              38.374958,
+              27.601293,
+              11.610058,
+              30.554443,
+              1.783683
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -4.295776,
+              35.420663,
+              23.149946,
+              13.176081,
+              28.545486,
+              4.331232
+            ],
+            "effective_frames_per_group": 7
+          }
+        },
+        "match_roll_pitch_gait": {
+          "roll_only": {
+            "effective_frames_per_group": 16,
+            "bins": 3,
+            "return_minus_tilting_left": [
+              -0.610805,
+              24.505797,
+              18.013398,
+              9.404763,
+              20.399265,
+              3.095025
+            ]
+          },
+          "roll_and_pitch": {
+            "effective_frames_per_group": 9,
+            "bins": 3,
+            "return_minus_tilting_left": [
+              7.557548,
+              39.775693,
+              25.758026,
+              12.340251,
+              33.68154,
+              6.603697
+            ]
+          },
+          "roll_pitch_rate_magnitude": {
+            "effective_frames_per_group": 8,
+            "bins": 3,
+            "return_minus_tilting_left": [
+              6.729753,
+              35.22181,
+              23.295534,
+              10.653234,
+              29.153434,
+              5.548148
+            ]
+          },
+          "roll_contralateral_thigh_position_direction": {
+            "effective_frames_per_group": 11,
+            "bins": 3,
+            "return_minus_tilting_left": [
+              -2.7084,
+              7.894327,
+              4.22377,
+              3.170165,
+              7.672326,
+              5.199439
+            ]
+          }
+        },
+        "complete_events_at_minus_3": {
+          "event_count": 3,
+          "qualifying_count": 3,
+          "mean_over_equal_events_return_minus_tilting_left": [
+            -6.897299,
+            -2.124546,
+            -4.32542,
+            -1.286118,
+            -2.328047,
+            4.449847
+          ],
+          "events": [
+            {
+              "in_out_s": [
+                0.599097,
+                0.681049
+              ],
+              "minimum_roll_deg": -3.936076,
+              "qualified_frames_in_out": [
+                2,
+                3
+              ],
+              "mean_return_minus_tilting_left": [
+                -10.85877,
+                -12.877497,
+                -11.634483,
+                -10.435486,
+                -12.877497,
+                3.582123
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                -9.754858,
+                -21.019623,
+                -13.059105,
+                -13.821707,
+                -21.019623,
+                6.195019
+              ]
+            },
+            {
+              "in_out_s": [
+                4.314728,
+                4.376309
+              ],
+              "minimum_roll_deg": -3.594132,
+              "qualified_frames_in_out": [
+                1,
+                1
+              ],
+              "mean_return_minus_tilting_left": [
+                -4.688644,
+                -8.205139,
+                -12.153611,
+                -6.056168,
+                -8.205139,
+                -0.642967
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                -2.294737,
+                -13.517959,
+                -23.29094,
+                -14.849563,
+                -13.517959,
+                -1.084267
+              ]
+            },
+            {
+              "in_out_s": [
+                5.103438,
+                5.282967
+              ],
+              "minimum_roll_deg": -4.594814,
+              "qualified_frames_in_out": [
+                4,
+                3
+              ],
+              "mean_return_minus_tilting_left": [
+                -5.144484,
+                14.709,
+                10.811835,
+                12.633298,
+                14.098495,
+                10.410385
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                -8.154394,
+                42.148628,
+                29.591064,
+                22.883677,
+                29.235228,
+                5.068463
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "164414": {
+      "release": "lw-release-20261204-02",
+      "source_path": "experiments/leg/20261204-164414-biped-walking-left-lean-heading",
+      "source_hashes": {
+        "bag": "cee08bd2245a195c61333db809153cc60547f3e1a5799030f7bdc550015c0966",
+        "decoded": "a3217b567429bdf78099a0ee0ab0b0fe1b0da1dbb7dd9526c3e54af3ab9bd856",
+        "raw_metadata": "a98a515b066de255c6ece1e4f018b2c2fec1168bf9b87df6bc87fda9c8211852",
+        "phase_metrics": "b807b3170cb6a620b2069a33831c76f555776874edf9ec1d91b29d70f8405caa"
+      },
+      "frame_range_half_open": [
+        1246,
+        1578
+      ],
+      "n": 332,
+      "t_beijing": [
+        "16:44:52.240",
+        "16:44:58.862"
+      ],
+      "fixed_reference_roll_pitch_deg": [
+        0.525124,
+        3.296133
+      ],
+      "sample_interval_ms_median_max": [
+        20.000532,
+        20.140982
+      ],
+      "deepest_left": {
+        "index": 1542,
+        "since_forward_s": 5.92093,
+        "time_beijing": "16:44:58.161",
+        "roll_pitch_yaw_change_deg": [
+          -7.688847,
+          9.928482,
+          16.341467
+        ],
+        "roll_pitch_yaw_rate_deg_s": [
+          52.386028,
+          81.963727,
+          43.848963
+        ],
+        "joint_left_right": {
+          "hip_adduction_deg": [
+            -1.147472,
+            5.125429
+          ],
+          "hip_adduction_target_deg": [
+            0.036092,
+            -3.325237
+          ],
+          "excess_hip_adduction_deg": [
+            -1.183564,
+            8.450665
+          ],
+          "hip_outward_Nm": [
+            -4.737488,
+            14.114777
+          ],
+          "hip_abs_Nm": [
+            4.737488,
+            14.114777
+          ],
+          "thigh_deg": [
+            21.780435,
+            34.107779
+          ],
+          "thigh_target_deg": [
+            48.333912,
+            41.277784
+          ],
+          "thigh_abs_Nm": [
+            37.65567,
+            4.639801
+          ],
+          "knee_extension_deg": [
+            101.295967,
+            118.628529
+          ],
+          "knee_extension_target_deg": [
+            139.126814,
+            135.01336
+          ],
+          "knee_extension_deficit_deg": [
+            37.830847,
+            16.384832
+          ],
+          "knee_extensor_Nm": [
+            52.112335,
+            32.380951
+          ],
+          "knee_abs_Nm": [
+            52.112335,
+            32.380951
+          ],
+          "world_thigh_inward_deg": [
+            7.137796,
+            -2.95214
+          ],
+          "thigh_inward_with_roll_set_to_zero_deg": [
+            -1.252508,
+            5.901188
+          ],
+          "leg_length_mm": [
+            443.263832,
+            491.631109
+          ]
+        }
+      },
+      "euler_rate_check": {
+        "roll": {
+          "zero_lag_pearson_r": 0.9257,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 11.046971
+        },
+        "pitch": {
+          "zero_lag_pearson_r": 0.948029,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 10.811506
+        },
+        "yaw": {
+          "zero_lag_pearson_r": 0.944676,
+          "gyro_sample_shift_max_r_frames": 0,
+          "same_frame_diff_RMS_deg_s": 9.815111
+        }
+      },
+      "roll_groups": {
+        "severe_left": {
+          "frames": 52,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -4.502247,
+            4.419164,
+            10.676446
+          ],
+          "mean_euler_rate_deg_s": [
+            -1.328562,
+            1.272679,
+            6.938565
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              1.292504,
+              1.235756
+            ],
+            "hip_adduction_target_deg": [
+              -3.998234,
+              -5.379244
+            ],
+            "excess_hip_adduction_deg": [
+              5.290738,
+              6.614999
+            ],
+            "hip_outward_Nm": [
+              9.277731,
+              10.615197
+            ],
+            "hip_abs_Nm": [
+              11.836198,
+              11.530009
+            ],
+            "thigh_deg": [
+              28.895712,
+              29.661551
+            ],
+            "thigh_target_deg": [
+              38.566308,
+              33.96175
+            ],
+            "thigh_abs_Nm": [
+              16.367051,
+              8.76491
+            ],
+            "knee_extension_deg": [
+              110.160229,
+              119.208163
+            ],
+            "knee_extension_target_deg": [
+              132.204803,
+              130.303253
+            ],
+            "knee_extension_deficit_deg": [
+              22.044574,
+              11.095091
+            ],
+            "knee_extensor_Nm": [
+              31.980839,
+              18.865408
+            ],
+            "knee_abs_Nm": [
+              32.741616,
+              21.865314
+            ],
+            "world_thigh_inward_deg": [
+              6.091602,
+              -3.458701
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              1.358939,
+              1.323314
+            ],
+            "leg_length_mm": [
+              467.923829,
+              488.600409
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.557692,
+            0.769231,
+            0.942308
+          ]
+        },
+        "heading_further_left": {
+          "frames": 28,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -4.380136,
+            4.039147,
+            10.340227
+          ],
+          "mean_euler_rate_deg_s": [
+            -31.734959,
+            7.885888,
+            8.585406
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              0.359081,
+              1.405089
+            ],
+            "hip_adduction_target_deg": [
+              -3.76045,
+              -5.50717
+            ],
+            "excess_hip_adduction_deg": [
+              4.11953,
+              6.912259
+            ],
+            "hip_outward_Nm": [
+              7.608582,
+              12.806559
+            ],
+            "hip_abs_Nm": [
+              10.204082,
+              14.484564
+            ],
+            "thigh_deg": [
+              28.872234,
+              28.791054
+            ],
+            "thigh_target_deg": [
+              35.659464,
+              32.423266
+            ],
+            "thigh_abs_Nm": [
+              13.912436,
+              7.678353
+            ],
+            "knee_extension_deg": [
+              107.99201,
+              122.49175
+            ],
+            "knee_extension_target_deg": [
+              126.00264,
+              134.077415
+            ],
+            "knee_extension_deficit_deg": [
+              18.01063,
+              11.585665
+            ],
+            "knee_extensor_Nm": [
+              24.831676,
+              20.959358
+            ],
+            "knee_abs_Nm": [
+              25.225885,
+              25.330542
+            ],
+            "world_thigh_inward_deg": [
+              4.969105,
+              -3.151423
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              0.387197,
+              1.460464
+            ],
+            "leg_length_mm": [
+              461.543388,
+              497.867562
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.464286,
+            0.785714,
+            0.964286
+          ]
+        },
+        "returning_from_left": {
+          "frames": 19,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            -4.601668,
+            5.03995,
+            9.950227
+          ],
+          "mean_euler_rate_deg_s": [
+            43.277122,
+            -8.393286,
+            10.140462
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              2.013715,
+              1.379856
+            ],
+            "hip_adduction_target_deg": [
+              -3.537231,
+              -5.075308
+            ],
+            "excess_hip_adduction_deg": [
+              5.550946,
+              6.455164
+            ],
+            "hip_outward_Nm": [
+              9.662619,
+              7.642183
+            ],
+            "hip_abs_Nm": [
+              12.839792,
+              7.67303
+            ],
+            "thigh_deg": [
+              27.466693,
+              28.31682
+            ],
+            "thigh_target_deg": [
+              42.214306,
+              33.082909
+            ],
+            "thigh_abs_Nm": [
+              22.119401,
+              9.955659
+            ],
+            "knee_extension_deg": [
+              113.551973,
+              119.538471
+            ],
+            "knee_extension_target_deg": [
+              140.54459,
+              131.776101
+            ],
+            "knee_extension_deficit_deg": [
+              26.992617,
+              12.23763
+            ],
+            "knee_extensor_Nm": [
+              41.002505,
+              17.893451
+            ],
+            "knee_abs_Nm": [
+              42.503693,
+              17.960285
+            ],
+            "world_thigh_inward_deg": [
+              6.975301,
+              -3.40596
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              2.106342,
+              1.538853
+            ],
+            "leg_length_mm": [
+              477.523992,
+              489.296181
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.631579,
+            0.684211,
+            0.894737
+          ]
+        },
+        "level": {
+          "frames": 109,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            0.000499,
+            1.681878,
+            4.247233
+          ],
+          "mean_euler_rate_deg_s": [
+            -1.954723,
+            0.042485,
+            4.260021
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              1.858339,
+              0.303893
+            ],
+            "hip_adduction_target_deg": [
+              -5.231695,
+              -6.932722
+            ],
+            "excess_hip_adduction_deg": [
+              7.090035,
+              7.236615
+            ],
+            "hip_outward_Nm": [
+              10.928969,
+              10.320484
+            ],
+            "hip_abs_Nm": [
+              12.009723,
+              10.462972
+            ],
+            "thigh_deg": [
+              26.030511,
+              25.463433
+            ],
+            "thigh_target_deg": [
+              32.909137,
+              30.492335
+            ],
+            "thigh_abs_Nm": [
+              11.954162,
+              11.124329
+            ],
+            "knee_extension_deg": [
+              120.592852,
+              122.643796
+            ],
+            "knee_extension_target_deg": [
+              132.935342,
+              131.911127
+            ],
+            "knee_extension_deficit_deg": [
+              12.34249,
+              9.267331
+            ],
+            "knee_extensor_Nm": [
+              19.764985,
+              15.240336
+            ],
+            "knee_abs_Nm": [
+              23.281469,
+              20.769567
+            ],
+            "world_thigh_inward_deg": [
+              1.926678,
+              0.308039
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              1.92351,
+              0.310521
+            ],
+            "leg_length_mm": [
+              495.960632,
+              500.435521
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.706422,
+            0.834862,
+            0.853211
+          ]
+        },
+        "severe_right": {
+          "frames": 26,
+          "mean_euler_deg_roll_pitch_yaw_change": [
+            3.780058,
+            0.503725,
+            2.364238
+          ],
+          "mean_euler_rate_deg_s": [
+            -2.262284,
+            15.718734,
+            -1.857314
+          ],
+          "means_left_right": {
+            "hip_adduction_deg": [
+              3.088555,
+              -1.176072
+            ],
+            "hip_adduction_target_deg": [
+              -2.974221,
+              -0.731636
+            ],
+            "excess_hip_adduction_deg": [
+              6.062776,
+              -0.444436
+            ],
+            "hip_outward_Nm": [
+              9.031652,
+              1.322437
+            ],
+            "hip_abs_Nm": [
+              9.595191,
+              4.838922
+            ],
+            "thigh_deg": [
+              27.190031,
+              25.448198
+            ],
+            "thigh_target_deg": [
+              34.178177,
+              31.320524
+            ],
+            "thigh_abs_Nm": [
+              11.402272,
+              11.342161
+            ],
+            "knee_extension_deg": [
+              123.147037,
+              120.509916
+            ],
+            "knee_extension_target_deg": [
+              143.331305,
+              130.849919
+            ],
+            "knee_extension_deficit_deg": [
+              20.184268,
+              10.340003
+            ],
+            "knee_extensor_Nm": [
+              29.653423,
+              16.534234
+            ],
+            "knee_abs_Nm": [
+              29.75486,
+              16.534234
+            ],
+            "world_thigh_inward_deg": [
+              -0.666148,
+              2.636667
+            ],
+            "thigh_inward_with_roll_set_to_zero_deg": [
+              3.13635,
+              -1.171434
+            ],
+            "leg_length_mm": [
+              502.354315,
+              496.024859
+            ]
+          },
+          "positive_fraction_left_hip_inward_outward_torque_knee_extensor": [
+            0.961538,
+            0.846154,
+            0.961538
+          ]
+        }
+      },
+      "forward_associations": {
+        "increasing_left_tilt": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.037942,
+            "hip_adduction_target_deg": -0.050178,
+            "excess_hip_adduction_deg": 0.014166,
+            "hip_outward_Nm": 0.046238,
+            "hip_abs_Nm": 0.09178,
+            "thigh_deg": 0.093031,
+            "thigh_target_deg": 0.134587,
+            "thigh_abs_Nm": 0.063534,
+            "knee_extension_deg": -0.55065,
+            "knee_extension_target_deg": -0.201358,
+            "knee_extension_deficit_deg": 0.10064,
+            "knee_extensor_Nm": 0.070354,
+            "knee_abs_Nm": 0.094768,
+            "world_thigh_inward_deg": 0.582662,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.039143,
+            "leg_length_mm": -0.550807
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.063109,
+            "knee_abs_Nm": -0.008006,
+            "excess_hip_adduction_deg": -0.149721,
+            "knee_extension_deficit_deg": 0.019594
+          }
+        },
+        "moving_left_roll_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.115086,
+            "hip_adduction_target_deg": -0.069979,
+            "excess_hip_adduction_deg": 0.017308,
+            "hip_outward_Nm": -0.086022,
+            "hip_abs_Nm": -0.101068,
+            "thigh_deg": 0.087869,
+            "thigh_target_deg": -0.144495,
+            "thigh_abs_Nm": 0.044511,
+            "knee_extension_deg": -0.014957,
+            "knee_extension_target_deg": -0.268843,
+            "knee_extension_deficit_deg": -0.228469,
+            "knee_extensor_Nm": -0.225648,
+            "knee_abs_Nm": -0.197929,
+            "world_thigh_inward_deg": -0.100134,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.118108,
+            "leg_length_mm": -0.014849
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.248385,
+            "knee_abs_Nm": -0.183718,
+            "excess_hip_adduction_deg": -0.070681,
+            "knee_extension_deficit_deg": -0.171402
+          }
+        },
+        "pitch": {
+          "spearman_with_left": {
+            "hip_adduction_deg": 0.122129,
+            "hip_adduction_target_deg": -0.120487,
+            "excess_hip_adduction_deg": 0.156056,
+            "hip_outward_Nm": 0.182559,
+            "hip_abs_Nm": 0.216636,
+            "thigh_deg": 0.341712,
+            "thigh_target_deg": 0.46489,
+            "thigh_abs_Nm": 0.346205,
+            "knee_extension_deg": -0.590939,
+            "knee_extension_target_deg": -0.007037,
+            "knee_extension_deficit_deg": 0.268075,
+            "knee_extensor_Nm": 0.26763,
+            "knee_abs_Nm": 0.335438,
+            "world_thigh_inward_deg": 0.365795,
+            "thigh_inward_with_roll_set_to_zero_deg": 0.139435,
+            "leg_length_mm": -0.590874
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": 0.013559,
+            "knee_abs_Nm": 0.143297,
+            "excess_hip_adduction_deg": -0.017857,
+            "knee_extension_deficit_deg": 0.142905
+          }
+        },
+        "pitch_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.0864,
+            "hip_adduction_target_deg": 0.029241,
+            "excess_hip_adduction_deg": -0.074065,
+            "hip_outward_Nm": -0.075393,
+            "hip_abs_Nm": -0.035077,
+            "thigh_deg": 0.030859,
+            "thigh_target_deg": 0.096164,
+            "thigh_abs_Nm": 0.048485,
+            "knee_extension_deg": -0.108799,
+            "knee_extension_target_deg": 0.070839,
+            "knee_extension_deficit_deg": 0.126818,
+            "knee_extensor_Nm": 0.037252,
+            "knee_abs_Nm": 0.040537,
+            "world_thigh_inward_deg": -0.060752,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.092555,
+            "leg_length_mm": -0.108941
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.080882,
+            "knee_abs_Nm": -0.053986,
+            "excess_hip_adduction_deg": -0.045085,
+            "knee_extension_deficit_deg": -0.009932
+          }
+        },
+        "heading_rate": {
+          "spearman_with_left": {
+            "hip_adduction_deg": -0.131926,
+            "hip_adduction_target_deg": -0.082244,
+            "excess_hip_adduction_deg": 0.013236,
+            "hip_outward_Nm": -0.212831,
+            "hip_abs_Nm": -0.200374,
+            "thigh_deg": 0.086084,
+            "thigh_target_deg": 0.200503,
+            "thigh_abs_Nm": 0.223814,
+            "knee_extension_deg": -0.130793,
+            "knee_extension_target_deg": 0.092869,
+            "knee_extension_deficit_deg": 0.116525,
+            "knee_extensor_Nm": 0.018818,
+            "knee_abs_Nm": 0.046397,
+            "world_thigh_inward_deg": -0.031364,
+            "thigh_inward_with_roll_set_to_zero_deg": -0.14053,
+            "leg_length_mm": -0.130906
+          },
+          "spearman_with_left_minus_right": {
+            "hip_abs_Nm": -0.220937,
+            "knee_abs_Nm": 0.026395,
+            "excess_hip_adduction_deg": 0.000377,
+            "knee_extension_deficit_deg": 0.130394
+          }
+        }
+      },
+      "mirrored_posture_and_role": {
+        "encoder_only_pelvis__roll2_pitch0_direction0": {
+          "raw_eligible_left_right": [
+            61,
+            67
+          ],
+          "effective_frames_each_role": 23,
+          "shared_bins": 4,
+          "mean_left": {
+            "hip_adduction_deg": 5.423985,
+            "hip_adduction_target_deg": -11.899615,
+            "hip_outward_Nm": 26.994593,
+            "knee_extension_deg": 119.347648,
+            "knee_extension_deficit_deg": 31.584248,
+            "knee_extensor_Nm": 48.654092,
+            "knee_abs_Nm": 48.654092,
+            "thigh_abs_Nm": 15.326978,
+            "tilt_towards_own_side_deg": -1.443714,
+            "pitch_deg": 3.199598
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.086586,
+            "hip_adduction_target_deg": -9.719221,
+            "hip_outward_Nm": 18.953421,
+            "knee_extension_deg": 125.851724,
+            "knee_extension_deficit_deg": 17.95674,
+            "knee_extensor_Nm": 30.195802,
+            "knee_abs_Nm": 31.646259,
+            "thigh_abs_Nm": 12.024826,
+            "tilt_towards_own_side_deg": -1.81423,
+            "pitch_deg": 3.828174
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.337399,
+            "hip_adduction_target_deg": -2.180394,
+            "hip_outward_Nm": 8.041172,
+            "knee_extension_deg": -6.504076,
+            "knee_extension_deficit_deg": 13.627507,
+            "knee_extensor_Nm": 18.45829,
+            "knee_abs_Nm": 17.007833,
+            "thigh_abs_Nm": 3.302153,
+            "tilt_towards_own_side_deg": 0.370516,
+            "pitch_deg": -0.628575
+          }
+        },
+        "encoder_only_pelvis__roll2_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            61,
+            67
+          ],
+          "effective_frames_each_role": 23,
+          "shared_bins": 6,
+          "mean_left": {
+            "hip_adduction_deg": 5.500454,
+            "hip_adduction_target_deg": -11.800893,
+            "hip_outward_Nm": 27.004065,
+            "knee_extension_deg": 118.419,
+            "knee_extension_deficit_deg": 33.288095,
+            "knee_extensor_Nm": 51.331835,
+            "knee_abs_Nm": 51.331835,
+            "thigh_abs_Nm": 16.544507,
+            "tilt_towards_own_side_deg": -1.457431,
+            "pitch_deg": 3.787417
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.559282,
+            "hip_adduction_target_deg": -11.755328,
+            "hip_outward_Nm": 21.99324,
+            "knee_extension_deg": 123.308138,
+            "knee_extension_deficit_deg": 20.239695,
+            "knee_extensor_Nm": 33.457913,
+            "knee_abs_Nm": 37.028545,
+            "thigh_abs_Nm": 11.058909,
+            "tilt_towards_own_side_deg": -1.579883,
+            "pitch_deg": 3.866883
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 2.941172,
+            "hip_adduction_target_deg": -0.045565,
+            "hip_outward_Nm": 5.010825,
+            "knee_extension_deg": -4.889138,
+            "knee_extension_deficit_deg": 13.0484,
+            "knee_extensor_Nm": 17.873922,
+            "knee_abs_Nm": 14.30329,
+            "thigh_abs_Nm": 5.485599,
+            "tilt_towards_own_side_deg": 0.122451,
+            "pitch_deg": -0.079465
+          }
+        },
+        "encoder_only_pelvis__roll2_pitch4_direction1": {
+          "raw_eligible_left_right": [
+            61,
+            67
+          ],
+          "effective_frames_each_role": 14,
+          "shared_bins": 5,
+          "mean_left": {
+            "hip_adduction_deg": 5.42078,
+            "hip_adduction_target_deg": -13.173827,
+            "hip_outward_Nm": 30.23548,
+            "knee_extension_deg": 116.352557,
+            "knee_extension_deficit_deg": 35.807888,
+            "knee_extensor_Nm": 54.3206,
+            "knee_abs_Nm": 54.3206,
+            "thigh_abs_Nm": 14.270597,
+            "tilt_towards_own_side_deg": -1.383549,
+            "pitch_deg": 4.109051
+          },
+          "mean_right": {
+            "hip_adduction_deg": 3.192798,
+            "hip_adduction_target_deg": -13.117189,
+            "hip_outward_Nm": 25.406419,
+            "knee_extension_deg": 121.881189,
+            "knee_extension_deficit_deg": 27.098259,
+            "knee_extensor_Nm": 42.60626,
+            "knee_abs_Nm": 42.60626,
+            "thigh_abs_Nm": 10.299145,
+            "tilt_towards_own_side_deg": -1.380676,
+            "pitch_deg": 3.990261
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 2.227982,
+            "hip_adduction_target_deg": -0.056638,
+            "hip_outward_Nm": 4.829062,
+            "knee_extension_deg": -5.528631,
+            "knee_extension_deficit_deg": 8.709629,
+            "knee_extensor_Nm": 11.71434,
+            "knee_abs_Nm": 11.71434,
+            "thigh_abs_Nm": 3.971452,
+            "tilt_towards_own_side_deg": -0.002874,
+            "pitch_deg": 0.11879
+          }
+        },
+        "encoder_only_pelvis__roll1_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            61,
+            67
+          ],
+          "effective_frames_each_role": 19,
+          "shared_bins": 8,
+          "mean_left": {
+            "hip_adduction_deg": 5.635452,
+            "hip_adduction_target_deg": -11.219179,
+            "hip_outward_Nm": 26.224364,
+            "knee_extension_deg": 118.600858,
+            "knee_extension_deficit_deg": 33.123847,
+            "knee_extensor_Nm": 50.925091,
+            "knee_abs_Nm": 50.925091,
+            "thigh_abs_Nm": 16.240087,
+            "tilt_towards_own_side_deg": -1.562828,
+            "pitch_deg": 3.798193
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.51796,
+            "hip_adduction_target_deg": -10.869218,
+            "hip_outward_Nm": 20.559946,
+            "knee_extension_deg": 123.430545,
+            "knee_extension_deficit_deg": 19.555575,
+            "knee_extensor_Nm": 32.600306,
+            "knee_abs_Nm": 36.764563,
+            "thigh_abs_Nm": 11.399439,
+            "tilt_towards_own_side_deg": -1.672387,
+            "pitch_deg": 4.085758
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.117492,
+            "hip_adduction_target_deg": -0.349961,
+            "hip_outward_Nm": 5.664418,
+            "knee_extension_deg": -4.829687,
+            "knee_extension_deficit_deg": 13.568272,
+            "knee_extensor_Nm": 18.324785,
+            "knee_abs_Nm": 14.160528,
+            "thigh_abs_Nm": 4.840649,
+            "tilt_towards_own_side_deg": 0.109559,
+            "pitch_deg": -0.287565
+          }
+        },
+        "level_world__roll2_pitch0_direction0": {
+          "raw_eligible_left_right": [
+            58,
+            43
+          ],
+          "effective_frames_each_role": 18,
+          "shared_bins": 3,
+          "mean_left": {
+            "hip_adduction_deg": 5.706389,
+            "hip_adduction_target_deg": -12.558839,
+            "hip_outward_Nm": 28.24898,
+            "knee_extension_deg": 118.441622,
+            "knee_extension_deficit_deg": 30.354836,
+            "knee_extensor_Nm": 46.883996,
+            "knee_abs_Nm": 46.883996,
+            "thigh_abs_Nm": 12.992504,
+            "tilt_towards_own_side_deg": -0.297939,
+            "pitch_deg": 2.360711
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.230744,
+            "hip_adduction_target_deg": -12.542585,
+            "hip_outward_Nm": 23.453262,
+            "knee_extension_deg": 124.1717,
+            "knee_extension_deficit_deg": 22.466473,
+            "knee_extensor_Nm": 36.299011,
+            "knee_abs_Nm": 36.299011,
+            "thigh_abs_Nm": 15.394927,
+            "tilt_towards_own_side_deg": -0.647,
+            "pitch_deg": 3.793209
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.475645,
+            "hip_adduction_target_deg": -0.016254,
+            "hip_outward_Nm": 4.795718,
+            "knee_extension_deg": -5.730079,
+            "knee_extension_deficit_deg": 7.888363,
+            "knee_extensor_Nm": 10.584985,
+            "knee_abs_Nm": 10.584985,
+            "thigh_abs_Nm": -2.402423,
+            "tilt_towards_own_side_deg": 0.349061,
+            "pitch_deg": -1.432498
+          }
+        },
+        "level_world__roll2_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            58,
+            43
+          ],
+          "effective_frames_each_role": 18,
+          "shared_bins": 5,
+          "mean_left": {
+            "hip_adduction_deg": 5.783525,
+            "hip_adduction_target_deg": -12.470955,
+            "hip_outward_Nm": 28.291018,
+            "knee_extension_deg": 116.692658,
+            "knee_extension_deficit_deg": 33.310225,
+            "knee_extensor_Nm": 51.538782,
+            "knee_abs_Nm": 51.538782,
+            "thigh_abs_Nm": 15.043525,
+            "tilt_towards_own_side_deg": -0.33825,
+            "pitch_deg": 3.475344
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.494727,
+            "hip_adduction_target_deg": -13.397548,
+            "hip_outward_Nm": 24.768687,
+            "knee_extension_deg": 123.674819,
+            "knee_extension_deficit_deg": 23.421276,
+            "knee_extensor_Nm": 37.439697,
+            "knee_abs_Nm": 37.439697,
+            "thigh_abs_Nm": 14.680776,
+            "tilt_towards_own_side_deg": -0.472793,
+            "pitch_deg": 3.517503
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.288798,
+            "hip_adduction_target_deg": 0.926593,
+            "hip_outward_Nm": 3.522331,
+            "knee_extension_deg": -6.982161,
+            "knee_extension_deficit_deg": 9.888949,
+            "knee_extensor_Nm": 14.099085,
+            "knee_abs_Nm": 14.099085,
+            "thigh_abs_Nm": 0.362748,
+            "tilt_towards_own_side_deg": 0.134543,
+            "pitch_deg": -0.042159
+          }
+        },
+        "level_world__roll2_pitch4_direction1": {
+          "raw_eligible_left_right": [
+            58,
+            43
+          ],
+          "effective_frames_each_role": 14,
+          "shared_bins": 6,
+          "mean_left": {
+            "hip_adduction_deg": 5.980087,
+            "hip_adduction_target_deg": -11.829977,
+            "hip_outward_Nm": 28.533346,
+            "knee_extension_deg": 117.664428,
+            "knee_extension_deficit_deg": 33.451973,
+            "knee_extensor_Nm": 51.776557,
+            "knee_abs_Nm": 51.776557,
+            "thigh_abs_Nm": 15.629978,
+            "tilt_towards_own_side_deg": -0.267923,
+            "pitch_deg": 3.254862
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.431847,
+            "hip_adduction_target_deg": -13.264614,
+            "hip_outward_Nm": 25.150298,
+            "knee_extension_deg": 123.874725,
+            "knee_extension_deficit_deg": 22.530673,
+            "knee_extensor_Nm": 36.383511,
+            "knee_abs_Nm": 36.383511,
+            "thigh_abs_Nm": 15.189255,
+            "tilt_towards_own_side_deg": -0.257215,
+            "pitch_deg": 3.173825
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.54824,
+            "hip_adduction_target_deg": 1.434637,
+            "hip_outward_Nm": 3.383047,
+            "knee_extension_deg": -6.210297,
+            "knee_extension_deficit_deg": 10.9213,
+            "knee_extensor_Nm": 15.393045,
+            "knee_abs_Nm": 15.393045,
+            "thigh_abs_Nm": 0.440723,
+            "tilt_towards_own_side_deg": -0.010707,
+            "pitch_deg": 0.081037
+          }
+        },
+        "level_world__roll1_pitch4_direction0": {
+          "raw_eligible_left_right": [
+            58,
+            43
+          ],
+          "effective_frames_each_role": 12,
+          "shared_bins": 5,
+          "mean_left": {
+            "hip_adduction_deg": 6.170347,
+            "hip_adduction_target_deg": -11.896421,
+            "hip_outward_Nm": 27.643467,
+            "knee_extension_deg": 117.64559,
+            "knee_extension_deficit_deg": 31.838849,
+            "knee_extensor_Nm": 49.095103,
+            "knee_abs_Nm": 49.095103,
+            "thigh_abs_Nm": 14.139194,
+            "tilt_towards_own_side_deg": -0.236515,
+            "pitch_deg": 3.158385
+          },
+          "mean_right": {
+            "hip_adduction_deg": 2.791317,
+            "hip_adduction_target_deg": -12.822855,
+            "hip_outward_Nm": 24.818883,
+            "knee_extension_deg": 123.755811,
+            "knee_extension_deficit_deg": 23.527754,
+            "knee_extensor_Nm": 37.902592,
+            "knee_abs_Nm": 37.902592,
+            "thigh_abs_Nm": 14.738842,
+            "tilt_towards_own_side_deg": -0.401378,
+            "pitch_deg": 3.523373
+          },
+          "left_minus_right": {
+            "hip_adduction_deg": 3.379031,
+            "hip_adduction_target_deg": 0.926434,
+            "hip_outward_Nm": 2.824584,
+            "knee_extension_deg": -6.110221,
+            "knee_extension_deficit_deg": 8.311095,
+            "knee_extensor_Nm": 11.192511,
+            "knee_abs_Nm": 11.192511,
+            "thigh_abs_Nm": -0.599649,
+            "tilt_towards_own_side_deg": 0.164863,
+            "pitch_deg": -0.364988
+          }
+        }
+      },
+      "return_vs_further_tilt_sensitivity": {
+        "channels": [
+          "hip_outward_Nm",
+          "knee_extensor_Nm",
+          "knee_extension_deficit_deg",
+          "thigh_abs_Nm",
+          "knee_abs_Nm",
+          "leg_length_mm"
+        ],
+        "by_threshold": {
+          "absolute__2deg__gyro": {
+            "n_tilting_left_returning": [
+              38,
+              27
+            ],
+            "return_minus_tilting_left": [
+              1.33363,
+              18.393372,
+              10.961671,
+              6.68823,
+              18.010172,
+              16.528377
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              1.680183,
+              18.426578,
+              10.929046,
+              5.811047,
+              17.77162,
+              17.84546
+            ],
+            "effective_frames_per_group": 26
+          },
+          "absolute__2deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              35,
+              24
+            ],
+            "return_minus_tilting_left": [
+              -0.551309,
+              17.649979,
+              11.200828,
+              6.814001,
+              17.602534,
+              17.113252
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              0.199138,
+              18.271014,
+              11.12783,
+              5.66462,
+              18.020797,
+              18.266039
+            ],
+            "effective_frames_per_group": 23
+          },
+          "fixed_reference__2deg__gyro": {
+            "n_tilting_left_returning": [
+              45,
+              34
+            ],
+            "return_minus_tilting_left": [
+              2.061753,
+              18.380266,
+              11.144344,
+              5.492877,
+              17.444069,
+              16.903819
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              2.632405,
+              18.394013,
+              11.613843,
+              3.456697,
+              16.976099,
+              18.045947
+            ],
+            "effective_frames_per_group": 30
+          },
+          "fixed_reference__2deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              43,
+              32
+            ],
+            "return_minus_tilting_left": [
+              0.636768,
+              17.631824,
+              11.285099,
+              5.296802,
+              16.935641,
+              17.150997
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              1.460946,
+              18.18262,
+              11.530602,
+              3.816881,
+              17.086846,
+              17.875514
+            ],
+            "effective_frames_per_group": 30
+          },
+          "absolute__3deg__gyro": {
+            "n_tilting_left_returning": [
+              28,
+              19
+            ],
+            "return_minus_tilting_left": [
+              2.054038,
+              16.170829,
+              8.981987,
+              8.206964,
+              17.277809,
+              15.980605
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              2.964171,
+              15.567463,
+              8.368263,
+              7.025129,
+              16.743242,
+              17.981558
+            ],
+            "effective_frames_per_group": 18
+          },
+          "absolute__3deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              26,
+              17
+            ],
+            "return_minus_tilting_left": [
+              -0.039998,
+              16.399205,
+              10.302147,
+              8.693972,
+              17.34794,
+              14.000814
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              1.357348,
+              16.768585,
+              9.769847,
+              7.256988,
+              17.82526,
+              15.394301
+            ],
+            "effective_frames_per_group": 16
+          },
+          "fixed_reference__3deg__gyro": {
+            "n_tilting_left_returning": [
+              32,
+              22
+            ],
+            "return_minus_tilting_left": [
+              2.895439,
+              18.142135,
+              10.512466,
+              7.976191,
+              18.869186,
+              17.343653
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              4.956724,
+              17.917785,
+              10.87246,
+              5.438068,
+              18.767601,
+              19.93535
+            ],
+            "effective_frames_per_group": 18
+          },
+          "fixed_reference__3deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              29,
+              20
+            ],
+            "return_minus_tilting_left": [
+              1.217635,
+              17.358594,
+              10.855646,
+              7.953856,
+              18.503135,
+              16.999231
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              3.245809,
+              18.048617,
+              10.991732,
+              5.934314,
+              19.133348,
+              18.895263
+            ],
+            "effective_frames_per_group": 18
+          },
+          "absolute__4deg__gyro": {
+            "n_tilting_left_returning": [
+              16,
+              11
+            ],
+            "return_minus_tilting_left": [
+              1.488513,
+              15.619938,
+              7.873208,
+              10.387946,
+              16.090577,
+              13.639308
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              2.974904,
+              14.489488,
+              6.720589,
+              8.454757,
+              15.007191,
+              16.910001
+            ],
+            "effective_frames_per_group": 10
+          },
+          "absolute__4deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              14,
+              10
+            ],
+            "return_minus_tilting_left": [
+              -2.334553,
+              16.057213,
+              9.788776,
+              11.283449,
+              16.057213,
+              12.611907
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              -0.366299,
+              16.844693,
+              9.224113,
+              8.768902,
+              16.844693,
+              14.308977
+            ],
+            "effective_frames_per_group": 9
+          },
+          "fixed_reference__4deg__gyro": {
+            "n_tilting_left_returning": [
+              22,
+              15
+            ],
+            "return_minus_tilting_left": [
+              3.079589,
+              14.77811,
+              8.173985,
+              9.302106,
+              16.679616,
+              15.751684
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              6.588968,
+              13.077587,
+              7.80702,
+              5.62815,
+              15.670549,
+              19.446771
+            ],
+            "effective_frames_per_group": 11
+          },
+          "fixed_reference__4deg__quaternion_80ms": {
+            "n_tilting_left_returning": [
+              20,
+              13
+            ],
+            "return_minus_tilting_left": [
+              0.426789,
+              14.851882,
+              9.793232,
+              10.060301,
+              16.647693,
+              13.123021
+            ],
+            "1deg_magnitude_matched_return_minus_tilting_left": [
+              3.843162,
+              14.967925,
+              9.297152,
+              7.262773,
+              17.090248,
+              15.443263
+            ],
+            "effective_frames_per_group": 11
+          }
+        },
+        "match_roll_pitch_gait": {
+          "roll_only": {
+            "effective_frames_per_group": 18,
+            "bins": 4,
+            "return_minus_tilting_left": [
+              2.964171,
+              15.567463,
+              8.368263,
+              7.025129,
+              16.743242,
+              17.981558
+            ]
+          },
+          "roll_and_pitch": {
+            "effective_frames_per_group": 10,
+            "bins": 4,
+            "return_minus_tilting_left": [
+              6.26325,
+              11.006592,
+              6.109884,
+              -0.390721,
+              13.417337,
+              12.264491
+            ]
+          },
+          "roll_pitch_rate_magnitude": {
+            "effective_frames_per_group": 6,
+            "bins": 3,
+            "return_minus_tilting_left": [
+              4.843306,
+              -2.309047,
+              -2.401148,
+              -3.62773,
+              2.444717,
+              7.236751
+            ]
+          },
+          "roll_contralateral_thigh_position_direction": {
+            "effective_frames_per_group": 6,
+            "bins": 3,
+            "return_minus_tilting_left": [
+              0.531817,
+              16.187762,
+              10.620325,
+              6.376339,
+              14.348122,
+              27.818115
+            ]
+          }
+        },
+        "complete_events_at_minus_3": {
+          "event_count": 6,
+          "qualifying_count": 6,
+          "mean_over_equal_events_return_minus_tilting_left": [
+            -1.57319,
+            8.176908,
+            3.896184,
+            6.802605,
+            10.55379,
+            13.010901
+          ],
+          "events": [
+            {
+              "in_out_s": [
+                1.657633,
+                1.738414
+              ],
+              "minimum_roll_deg": -4.097722,
+              "qualified_frames_in_out": [
+                2,
+                2
+              ],
+              "mean_return_minus_tilting_left": [
+                -2.832718,
+                -28.962151,
+                -18.833885,
+                -3.809525,
+                -14.700859,
+                -3.438677
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                -2.404185,
+                -44.43652,
+                -28.37529,
+                -9.790715,
+                -18.775569,
+                -9.116955
+              ]
+            },
+            {
+              "in_out_s": [
+                1.780779,
+                1.980763
+              ],
+              "minimum_roll_deg": -6.688035,
+              "qualified_frames_in_out": [
+                6,
+                4
+              ],
+              "mean_return_minus_tilting_left": [
+                -7.635325,
+                12.006516,
+                4.378308,
+                7.676032,
+                12.006516,
+                11.901245
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                -6.21683,
+                21.819432,
+                14.897707,
+                3.567284,
+                13.012968,
+                0.95869
+              ]
+            },
+            {
+              "in_out_s": [
+                2.459672,
+                2.532912
+              ],
+              "minimum_roll_deg": -3.841973,
+              "qualified_frames_in_out": [
+                2,
+                2
+              ],
+              "mean_return_minus_tilting_left": [
+                -6.251526,
+                -11.819298,
+                -9.642998,
+                -6.251526,
+                -11.819298,
+                0.735418
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                -11.713701,
+                -23.237219,
+                -17.567216,
+                -14.123407,
+                -23.237219,
+                0.679858
+              ]
+            },
+            {
+              "in_out_s": [
+                5.071639,
+                5.186943
+              ],
+              "minimum_roll_deg": -5.866675,
+              "qualified_frames_in_out": [
+                3,
+                2
+              ],
+              "mean_return_minus_tilting_left": [
+                5.03053,
+                34.204315,
+                21.548297,
+                23.117625,
+                34.204315,
+                32.760287
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                10.047031,
+                36.005675,
+                21.062575,
+                26.96402,
+                36.005675,
+                53.159413
+              ]
+            },
+            {
+              "in_out_s": [
+                5.838384,
+                5.988385
+              ],
+              "minimum_roll_deg": -7.688847,
+              "qualified_frames_in_out": [
+                4,
+                4
+              ],
+              "mean_return_minus_tilting_left": [
+                -3.858364,
+                31.672771,
+                16.299618,
+                25.054939,
+                31.672771,
+                34.74057
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                5.33371,
+                39.90038,
+                21.138945,
+                20.090179,
+                39.90038,
+                47.837908
+              ]
+            },
+            {
+              "in_out_s": [
+                6.057281,
+                6.358267
+              ],
+              "minimum_roll_deg": -4.803161,
+              "qualified_frames_in_out": [
+                6,
+                5
+              ],
+              "mean_return_minus_tilting_left": [
+                6.108261,
+                11.959294,
+                9.627761,
+                -4.971916,
+                11.959294,
+                1.366561
+              ],
+              "interpolated_exit_minus_entry_at_same_roll": [
+                1.195891,
+                38.295066,
+                25.96791,
+                6.991229,
+                38.295066,
+                8.289109
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "direct_parameter_change_supported": false,
+  "figure": {
+    "filename": "sim2real-20261204-imu-hip-knee.png",
+    "sha256": "8c341e07a348cfed96dea9d9ffe7121aceff0db7c37a0e0b1b22b20745d1be48"
+  }
+}

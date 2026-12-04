@@ -1,0 +1,592 @@
+{
+  "title": "12 月 4 日固定站姿到首次直行的左右小腿力矩比较",
+  "sources": {
+    "sim2real_test_commit": "3d5a2a9586ca91894ce7195fcb94210f767ab055",
+    "robot_lab_commit": "e8b94fab65acd96448778fa55408536e08457f2b",
+    "sealed_source_directory": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-left-lean",
+    "sealed_sha256": {
+      "hardware-metrics.json": "7bc0484830942f230dee085e257a20dcbf6c5c4ffbae1b8f99a64b1627b472e8",
+      "hardware-forward-waves.npz": "0e14665d098f8e743346ce7d409ad7bd192ae8da99680b5a756c42f72045b9d1",
+      "simulation-replicas.csv": "9540a141fb5bb0b84969d0e4f68cdc24abfae48d4d9640717d72f5462d2f7b6c",
+      "analysis-methods.json": "50d18010cc06040b17cae63879100283a2e58883eb7dbb4cbcaefc25caa5ad5b"
+    },
+    "fixed_stance_source_sha256": "0e33dd01f4fd11c76ba66abb34e3059ef9f18195c063be45c23b8f39cf234515"
+  },
+  "method": {
+    "units_and_sign": "Angles are in degrees unless stated. In both legs a larger shank-joint extension coordinate indicates a straighter knee; use +left_shank, -right_shank. Compare the mean of absolute motor-reported effort in Nm. Left-minus-right values keep their sign.",
+    "stages": "fx = final 3 s of fixed joint target, early = walking takeover to first nonzero forward command, fw = first pure forward segment. Recorded gyro, encoder, target and feedback share 50 Hz logger samples. These walking windows exclude subsequent stop/getdown.",
+    "PD": "Walking shank position PD in radian units: 90*(target-actual)-3*measured_velocity. The nominal fixed controller uses 160 in place of 90. Absolute proportional and PD means are each evaluated frame by frame before subtraction. The derivation of mean differences does not assume instantaneous feedback has no delay.",
+    "height_proxy": "h = left sole lowest point minus right sole lowest point in mm, from measured base roll/pitch, encoders, URDF, and sole collision meshes. The archived per-frame h for the identical first forward frame range was checked against record times and IMU roll. The lower-left/right mask selects the center sample of a consecutive triple of the same sign, each with absolute height difference greater than the threshold and spanning less than 55 ms. The left and right summary columns use different frames corresponding to the same role. The foot-load sensors and real policy velocity-estimate outputs were unavailable.",
+    "matched_height_check": "For frames inside the 20 mm triple threshold, split absolute foot height difference into 10 mm bins and by rising or falling magnitude using the central timestamp-based slope. Include bins with >=2 frames from each role, give each role the same weight per bin proportional to the smaller count. Report only descriptive standardized averages; adjacent frames are not independent repetitions.",
+    "sim_baseline": "Replay the matching real input on the earlier sealed center/spread runs (64 peers per seed, 42 and 137). Center fixes the physical distributions at midpoints, not every joint initial condition, and retains the tested policy. Read simulation-replicas.csv with bound digest.",
+    "interpretation": "Inferred relative foot height is a gait-phase indicator, not measured contact or force. More flexion, greater position error and higher drive output can be established in selected real phases. Ground load, pressure center, actuator output calibration and torque needed in the absence of a mechanical asymmetry are not observed."
+  },
+  "trials": {
+    "163043": {
+      "operator_release": "lw-release-20261204-02",
+      "raw_bag_relative_to_sim2real_test": "experiments/leg/20261204-163043-biped-walking-left-lean-heading/raw/lw_real_20261204-163043/lw_real_20261204-163043_0.db3",
+      "bag_sha256": "e20cac5483f0a5794424848e0790cf18cb9f8e1574eb85bfd74d03019bd5eac0",
+      "decoded_sha256": "f99283c6cb6a447b3593b69fec319e86abb30545100f2f71110412a5656fcd8f",
+      "metrics_sha256": "9d89d885de85b06792c98d31d70b608fea59881bd208db0aecd5254e3b2d1d35",
+      "stage_summaries": {
+        "fx": {
+          "frames_half_open": [
+            1475,
+            1625
+          ],
+          "seconds_between_sample_centers": 2.98304,
+          "absolute_shank_feedback_Nm_left_right": [
+            19.549041,
+            17.239237
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 2.309804,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            7.074951,
+            6.113552
+          ],
+          "shank_abs_P_left_minus_right_Nm": 2.684733,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 2.721119,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": 1.270488,
+            "thigh": 0.589982,
+            "shank": 2.309804,
+            "ankle": 1.160295
+          }
+        },
+        "early": {
+          "frames_half_open": [
+            1625,
+            1686
+          ],
+          "seconds_between_sample_centers": 1.201135,
+          "absolute_shank_feedback_Nm_left_right": [
+            18.507176,
+            16.521548
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 1.985628,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            12.11289,
+            10.433204
+          ],
+          "shank_abs_P_left_minus_right_Nm": 2.638445,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 2.836475,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": -0.092876,
+            "thigh": 1.306671,
+            "shank": 1.985628,
+            "ankle": -0.079361
+          }
+        },
+        "fw": {
+          "frames_half_open": [
+            1686,
+            1970
+          ],
+          "seconds_between_sample_centers": 5.664843,
+          "absolute_shank_feedback_Nm_left_right": [
+            29.389672,
+            19.302138
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 10.087534,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            19.793188,
+            13.849688
+          ],
+          "shank_abs_P_left_minus_right_Nm": 9.336028,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 10.020433,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": 3.325595,
+            "thigh": 3.095496,
+            "shank": 10.087534,
+            "ankle": 1.231877
+          }
+        }
+      },
+      "own_sole_lower_summary_by_threshold_mm": {
+        "10": {
+          "left": {
+            "frames": 53,
+            "mean_goal_extension_deg": 145.494957,
+            "mean_measured_extension_deg": 113.019958,
+            "mean_abs_angle_gap_deg": 32.474999,
+            "mean_abs_feedback_Nm": 49.401249,
+            "mean_abs_nominal_PD_Nm": 51.566244,
+            "mean_roll_deg": -3.040442
+          },
+          "right": {
+            "frames": 76,
+            "mean_goal_extension_deg": 142.507833,
+            "mean_measured_extension_deg": 124.196305,
+            "mean_abs_angle_gap_deg": 19.590983,
+            "mean_abs_feedback_Nm": 31.408008,
+            "mean_abs_nominal_PD_Nm": 31.062325,
+            "mean_roll_deg": -1.092939
+          }
+        },
+        "20": {
+          "left": {
+            "frames": 45,
+            "mean_goal_extension_deg": 145.009266,
+            "mean_measured_extension_deg": 112.636815,
+            "mean_abs_angle_gap_deg": 32.372451,
+            "mean_abs_feedback_Nm": 48.847646,
+            "mean_abs_nominal_PD_Nm": 51.353173,
+            "mean_roll_deg": -3.290123
+          },
+          "right": {
+            "frames": 36,
+            "mean_goal_extension_deg": 146.977408,
+            "mean_measured_extension_deg": 123.846274,
+            "mean_abs_angle_gap_deg": 23.131134,
+            "mean_abs_feedback_Nm": 37.541718,
+            "mean_abs_nominal_PD_Nm": 38.124084,
+            "mean_roll_deg": -0.794763
+          }
+        },
+        "30": {
+          "left": {
+            "frames": 36,
+            "mean_goal_extension_deg": 144.16637,
+            "mean_measured_extension_deg": 111.782451,
+            "mean_abs_angle_gap_deg": 32.383919,
+            "mean_abs_feedback_Nm": 48.202415,
+            "mean_abs_nominal_PD_Nm": 51.346767,
+            "mean_roll_deg": -3.758739
+          },
+          "right": {
+            "frames": 21,
+            "mean_goal_extension_deg": 146.978823,
+            "mean_measured_extension_deg": 121.916446,
+            "mean_abs_angle_gap_deg": 25.062376,
+            "mean_abs_feedback_Nm": 39.748824,
+            "mean_abs_nominal_PD_Nm": 42.382889,
+            "mean_roll_deg": -1.022591
+          }
+        }
+      },
+      "matched_height_and_direction": {
+        "effective_frames_per_side": 18,
+        "common_bins": 6,
+        "L_minus_R_gap_Nm_goal_deg_meas_deg_abs_error_deg": [
+          10.037081,
+          -1.649964,
+          -8.232883,
+          6.582919
+        ]
+      },
+      "simulation_shank_gap_first_forward_Nm": {
+        "center": {
+          "replicas": 128,
+          "mean_gap_Nm": -0.974489,
+          "q05_median_q95_Nm": [
+            -3.210397,
+            -0.880691,
+            1.031726
+          ],
+          "min_max_gap_Nm": [
+            -4.633961,
+            2.189924
+          ],
+          "replicas_with_gap_ge_hardware": 0
+        },
+        "spread": {
+          "replicas": 128,
+          "mean_gap_Nm": -0.56895,
+          "q05_median_q95_Nm": [
+            -7.36605,
+            -1.119701,
+            6.829132
+          ],
+          "min_max_gap_Nm": [
+            -9.998796,
+            10.529137
+          ],
+          "replicas_with_gap_ge_hardware": 1
+        }
+      },
+      "nominal_pd_vs_motor_feedback_rmse_next_frame_right_left_Nm": [
+        3.379623,
+        2.90866
+      ]
+    },
+    "164111": {
+      "operator_release": "lw-release-20261204-01",
+      "raw_bag_relative_to_sim2real_test": "experiments/leg/20261204-164111-biped-walking-left-lean-heading/raw/lw_real_20261204-164111/lw_real_20261204-164111_0.db3",
+      "bag_sha256": "96bf063c2eea277a3b4896f3a81d345366c907c34a67e4aae60eb23e3b66487a",
+      "decoded_sha256": "80b955d33dc75629248a49bf6c676d783d8714baed0b28ef5c4bee036afe1192",
+      "metrics_sha256": "0155f9ae361c75b929e5e5cb84fec13c219161e444f0443edd8fd5c07a774168",
+      "stage_summaries": {
+        "fx": {
+          "frames_half_open": [
+            1577,
+            1727
+          ],
+          "seconds_between_sample_centers": 2.980527,
+          "absolute_shank_feedback_Nm_left_right": [
+            19.877248,
+            18.076677
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 1.800571,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            7.184526,
+            6.419399
+          ],
+          "shank_abs_P_left_minus_right_Nm": 2.136637,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 2.176686,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": 0.205127,
+            "thigh": -0.974853,
+            "shank": 1.800571,
+            "ankle": 0.092354
+          }
+        },
+        "early": {
+          "frames_half_open": [
+            1727,
+            1780
+          ],
+          "seconds_between_sample_centers": 1.040122,
+          "absolute_shank_feedback_Nm_left_right": [
+            18.777616,
+            17.268182
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 1.509434,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            12.242368,
+            11.016787
+          ],
+          "shank_abs_P_left_minus_right_Nm": 1.925138,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 1.908551,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": -0.680074,
+            "thigh": 0.029488,
+            "shank": 1.509434,
+            "ankle": -0.063732
+          }
+        },
+        "fw": {
+          "frames_half_open": [
+            1780,
+            2079
+          ],
+          "seconds_between_sample_centers": 5.960824,
+          "absolute_shank_feedback_Nm_left_right": [
+            24.613261,
+            19.187279
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 5.425982,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            16.504773,
+            13.971875
+          ],
+          "shank_abs_P_left_minus_right_Nm": 3.978667,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 4.884355,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": 2.561897,
+            "thigh": 1.768695,
+            "shank": 5.425982,
+            "ankle": 1.202596
+          }
+        }
+      },
+      "own_sole_lower_summary_by_threshold_mm": {
+        "10": {
+          "left": {
+            "frames": 61,
+            "mean_goal_extension_deg": 146.226413,
+            "mean_measured_extension_deg": 120.145262,
+            "mean_abs_angle_gap_deg": 26.081151,
+            "mean_abs_feedback_Nm": 39.803039,
+            "mean_abs_nominal_PD_Nm": 41.867413,
+            "mean_roll_deg": -0.44416
+          },
+          "right": {
+            "frames": 87,
+            "mean_goal_extension_deg": 143.482368,
+            "mean_measured_extension_deg": 126.224956,
+            "mean_abs_angle_gap_deg": 17.523281,
+            "mean_abs_feedback_Nm": 27.830407,
+            "mean_abs_nominal_PD_Nm": 27.166026,
+            "mean_roll_deg": -0.446278
+          }
+        },
+        "20": {
+          "left": {
+            "frames": 46,
+            "mean_goal_extension_deg": 146.337641,
+            "mean_measured_extension_deg": 119.862502,
+            "mean_abs_angle_gap_deg": 26.475139,
+            "mean_abs_feedback_Nm": 40.004248,
+            "mean_abs_nominal_PD_Nm": 42.528284,
+            "mean_roll_deg": -0.308429
+          },
+          "right": {
+            "frames": 23,
+            "mean_goal_extension_deg": 145.725514,
+            "mean_measured_extension_deg": 127.336155,
+            "mean_abs_angle_gap_deg": 18.389358,
+            "mean_abs_feedback_Nm": 30.975208,
+            "mean_abs_nominal_PD_Nm": 29.576333,
+            "mean_roll_deg": -1.168326
+          }
+        },
+        "30": {
+          "left": {
+            "frames": 38,
+            "mean_goal_extension_deg": 145.198476,
+            "mean_measured_extension_deg": 119.422283,
+            "mean_abs_angle_gap_deg": 25.776193,
+            "mean_abs_feedback_Nm": 38.789282,
+            "mean_abs_nominal_PD_Nm": 41.642996,
+            "mean_roll_deg": -0.501054
+          },
+          "right": {
+            "frames": 7,
+            "mean_goal_extension_deg": 149.045264,
+            "mean_measured_extension_deg": 127.112162,
+            "mean_abs_angle_gap_deg": 21.933102,
+            "mean_abs_feedback_Nm": 36.288154,
+            "mean_abs_nominal_PD_Nm": 36.982524,
+            "mean_roll_deg": -2.71511
+          }
+        }
+      },
+      "matched_height_and_direction": {
+        "effective_frames_per_side": 6,
+        "common_bins": 2,
+        "L_minus_R_gap_Nm_goal_deg_meas_deg_abs_error_deg": [
+          9.276353,
+          1.481035,
+          -4.941851,
+          6.422886
+        ]
+      },
+      "simulation_shank_gap_first_forward_Nm": {
+        "center": {
+          "replicas": 128,
+          "mean_gap_Nm": -0.210369,
+          "q05_median_q95_Nm": [
+            -3.062794,
+            -0.104972,
+            2.159826
+          ],
+          "min_max_gap_Nm": [
+            -4.352392,
+            3.253668
+          ],
+          "replicas_with_gap_ge_hardware": 0
+        },
+        "spread": {
+          "replicas": 128,
+          "mean_gap_Nm": -0.506131,
+          "q05_median_q95_Nm": [
+            -7.192618,
+            -0.637821,
+            8.023855
+          ],
+          "min_max_gap_Nm": [
+            -10.533455,
+            9.706402
+          ],
+          "replicas_with_gap_ge_hardware": 16
+        }
+      },
+      "nominal_pd_vs_motor_feedback_rmse_next_frame_right_left_Nm": [
+        3.138311,
+        2.518657
+      ]
+    },
+    "164414": {
+      "operator_release": "lw-release-20261204-02",
+      "raw_bag_relative_to_sim2real_test": "experiments/leg/20261204-164414-biped-walking-left-lean-heading/raw/lw_real_20261204-164414/lw_real_20261204-164414_0.db3",
+      "bag_sha256": "cee08bd2245a195c61333db809153cc60547f3e1a5799030f7bdc550015c0966",
+      "decoded_sha256": "a3217b567429bdf78099a0ee0ab0b0fe1b0da1dbb7dd9526c3e54af3ab9bd856",
+      "metrics_sha256": "b807b3170cb6a620b2069a33831c76f555776874edf9ec1d91b29d70f8405caa",
+      "stage_summaries": {
+        "fx": {
+          "frames_half_open": [
+            1036,
+            1186
+          ],
+          "seconds_between_sample_centers": 2.97988,
+          "absolute_shank_feedback_Nm_left_right": [
+            19.463738,
+            19.324382
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 0.139356,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            7.031529,
+            6.858134
+          ],
+          "shank_abs_P_left_minus_right_Nm": 0.484212,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 0.524017,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": 0.548969,
+            "thigh": -2.188691,
+            "shank": 0.139356,
+            "ankle": -0.250802
+          }
+        },
+        "early": {
+          "frames_half_open": [
+            1186,
+            1246
+          ],
+          "seconds_between_sample_centers": 1.179942,
+          "absolute_shank_feedback_Nm_left_right": [
+            17.344729,
+            17.351242
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": -0.006513,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            11.296128,
+            11.275023
+          ],
+          "shank_abs_P_left_minus_right_Nm": 0.033151,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 0.359587,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": -0.631665,
+            "thigh": -0.688644,
+            "shank": -0.006513,
+            "ankle": -0.242963
+          }
+        },
+        "fw": {
+          "frames_half_open": [
+            1246,
+            1578
+          ],
+          "seconds_between_sample_centers": 6.621053,
+          "absolute_shank_feedback_Nm_left_right": [
+            27.351604,
+            19.740795
+          ],
+          "shank_abs_feedback_left_minus_right_Nm": 7.610809,
+          "shank_average_absolute_angle_gap_deg_left_right": [
+            18.532319,
+            13.746111
+          ],
+          "shank_abs_P_left_minus_right_Nm": 7.518158,
+          "shank_abs_nominal_PD_left_minus_right_Nm": 7.557599,
+          "four_joint_abs_feedback_left_minus_right_Nm": {
+            "hip": 3.086043,
+            "thigh": 2.163085,
+            "shank": 7.610809,
+            "ankle": 0.873236
+          }
+        }
+      },
+      "own_sole_lower_summary_by_threshold_mm": {
+        "10": {
+          "left": {
+            "frames": 67,
+            "mean_goal_extension_deg": 146.346468,
+            "mean_measured_extension_deg": 116.598126,
+            "mean_abs_angle_gap_deg": 29.748342,
+            "mean_abs_feedback_Nm": 46.238405,
+            "mean_abs_nominal_PD_Nm": 46.895609,
+            "mean_roll_deg": -1.297542
+          },
+          "right": {
+            "frames": 112,
+            "mean_goal_extension_deg": 142.089184,
+            "mean_measured_extension_deg": 124.94968,
+            "mean_abs_angle_gap_deg": 17.296016,
+            "mean_abs_feedback_Nm": 27.784755,
+            "mean_abs_nominal_PD_Nm": 27.571218,
+            "mean_roll_deg": -0.112618
+          }
+        },
+        "20": {
+          "left": {
+            "frames": 58,
+            "mean_goal_extension_deg": 146.019034,
+            "mean_measured_extension_deg": 116.290222,
+            "mean_abs_angle_gap_deg": 29.728811,
+            "mean_abs_feedback_Nm": 46.042693,
+            "mean_abs_nominal_PD_Nm": 46.826745,
+            "mean_roll_deg": -1.485469
+          },
+          "right": {
+            "frames": 43,
+            "mean_goal_extension_deg": 146.599056,
+            "mean_measured_extension_deg": 124.476538,
+            "mean_abs_angle_gap_deg": 22.122518,
+            "mean_abs_feedback_Nm": 36.024648,
+            "mean_abs_nominal_PD_Nm": 35.99241,
+            "mean_roll_deg": -1.758725
+          }
+        },
+        "30": {
+          "left": {
+            "frames": 49,
+            "mean_goal_extension_deg": 145.190726,
+            "mean_measured_extension_deg": 115.773308,
+            "mean_abs_angle_gap_deg": 29.417418,
+            "mean_abs_feedback_Nm": 45.29466,
+            "mean_abs_nominal_PD_Nm": 46.444625,
+            "mean_roll_deg": -1.82814
+          },
+          "right": {
+            "frames": 30,
+            "mean_goal_extension_deg": 147.194495,
+            "mean_measured_extension_deg": 123.699345,
+            "mean_abs_angle_gap_deg": 23.49515,
+            "mean_abs_feedback_Nm": 38.176639,
+            "mean_abs_nominal_PD_Nm": 38.583751,
+            "mean_roll_deg": -2.023981
+          }
+        }
+      },
+      "matched_height_and_direction": {
+        "effective_frames_per_side": 24,
+        "common_bins": 8,
+        "L_minus_R_gap_Nm_goal_deg_meas_deg_abs_error_deg": [
+          10.688488,
+          -0.007477,
+          -7.602746,
+          7.595269
+        ]
+      },
+      "simulation_shank_gap_first_forward_Nm": {
+        "center": {
+          "replicas": 128,
+          "mean_gap_Nm": -0.377446,
+          "q05_median_q95_Nm": [
+            -2.04821,
+            -0.243981,
+            0.799711
+          ],
+          "min_max_gap_Nm": [
+            -2.456501,
+            1.571167
+          ],
+          "replicas_with_gap_ge_hardware": 0
+        },
+        "spread": {
+          "replicas": 128,
+          "mean_gap_Nm": 0.076681,
+          "q05_median_q95_Nm": [
+            -6.245459,
+            0.706213,
+            5.534624
+          ],
+          "min_max_gap_Nm": [
+            -9.047161,
+            6.792318
+          ],
+          "replicas_with_gap_ge_hardware": 0
+        }
+      },
+      "nominal_pd_vs_motor_feedback_rmse_next_frame_right_left_Nm": [
+        3.799964,
+        4.731987
+      ]
+    }
+  },
+  "direct_parameter_change_supported": false,
+  "figure": {
+    "filename": "sim2real-20261204-walking-shank-torque.png",
+    "sha256": "7541bf61092d7fb070cc7fe29e9a23885cbb17e75135008ee341e31c9c1760af"
+  }
+}
