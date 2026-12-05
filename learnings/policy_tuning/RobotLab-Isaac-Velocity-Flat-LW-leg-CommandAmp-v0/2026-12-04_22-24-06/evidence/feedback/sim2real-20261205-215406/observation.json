@@ -1,0 +1,1908 @@
+{
+  "sim2real_commit": "2698936e2881f70c136aea8aa0342577590b10c5",
+  "selected_checkpoint": {
+    "iteration": 50000,
+    "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-04_22-24-06/model_50000.pt",
+    "sha256": "467b97f0c975d619d152b3250789ab62330776d93e6b31459cbcccfc701733c6"
+  },
+  "observational_feedback": true,
+  "direct_parameter_change_supported": false,
+  "geometry_hashes": [
+    {
+      "path": "/home/young/liufengrong/robot_lab/source/robot_lab/data/Robots/LW/LW_description/LW.urdf",
+      "sha256": "e416fdf3568b6a25b42c5e73e67d15b03762bf20e870d0a205e389af9dc6861e"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/source/robot_lab/data/Robots/LW/LW_description/meshes/left_foot.stl",
+      "sha256": "eab6dd1896081d5dda4f9579f1fe73f94a1a61b5db29fb575393a25847f41cc3"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/source/robot_lab/data/Robots/LW/LW_description/meshes/right_foot.stl",
+      "sha256": "e55ff91db2f3fc29810853e726e495a558f413282ae4e939f61f6174abe90012"
+    }
+  ],
+  "methods": {
+    "scope": "One unsupported physical recording per release, with two forward bouts. Retain the first and last nonzero bag rows inclusively; zero phases terminate at next command or inferred GetDown.",
+    "windows": "onset = first 87 consecutive rows from first nonzero command. stop = first 30 or 100 rows from first zero command. Per-bout angular ranges use every time sample; 50 Hz nominal.",
+    "relative_sole_height": "URDF forward kinematics using measured joint angles and lowest foot collision vertices (convex hull preserves minima). Gap = left minus right along IMU gravity vertical. Level-gap counterfactual holds measured joint angles and levels the body. P95 of absolute difference measures relative geometric excursion, not per-step clearance, contact, load, or world displacement.",
+    "width": "ankle centers in body frame and gravity-aligned heading frame in metres; the heading-frame version evaluates the training foot-link spacing penalty. Neither is a contact footprint.",
+    "switch": "Opposite signed relative sole height beyond the threshold for at least 2 consecutive samples on each side. Initial sign excluded.",
+    "target_smoothness": "Interior second differences of the eight nonwheel joint targets divided by 0.25; sum squares per sample, then average within the window. No wheel term, no dt division. Rolling sensor streams are not the exact policy input.",
+    "tilt": "Squared XY magnitude of normalized projected gravity from logged quaternion. Values at different weights are frozen-trajectory contributions before control dt and reward blending. No counterfactual policy response.",
+    "correlation": "Spearman across pre-existing true-plane Native trials, velocity command +0.35 m/s. One trial per environment per seed. Median contact-validated sole apex and steady averages from t=4..10 s, stop peak in first ~0.6 s of release. Association across randomized environments of one checkpoint, not causal.",
+    "curves": "TensorBoard per-reward logs, 500-iteration bins. Window means cover 40000..44999 and 45000..49999. Per-unit scores divide by signed training weights; denominators and episode normalization follow each logger. No actual ground speed or lateral displacement measured on hardware."
+  },
+  "source_runs": [
+    {
+      "run": "2026-12-04_21-30-18",
+      "release": "lw-release-20261205-01",
+      "test": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/manifest.json",
+        "sha256": "5a548d212b688412e6baa0a86c2f0f64c3f78c45208eb41d7dfac3ab0bd264e4"
+      },
+      "operator_assessment": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/analysis/assessment.md",
+        "sha256": "21bbe2f1dfa6c12e23e34284828344a48e15b1e41d34407ec54cf12e19cf594d"
+      },
+      "field_metrics": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/analysis/metrics.json",
+        "sha256": "d17a888d1d75068ec67a31f2f41f44b675c75ad357c8766d34f03fb3bfd42065"
+      },
+      "deployed_config": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "deployed_model": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "e815b945be52b558a31edd7081a3aebdf97c2bee14ee0c13391a6e90ce89dca3"
+      },
+      "storage": {
+        "path": "/home/young/liufengrong/policy_storage/LW/leg_loco/2026-12-04-21-30-18/archive_manifest.json",
+        "sha256": "cd10aeccbcd394859bca6e3b08285e898d0689eaddd86995c1c7cc20852c065d"
+      },
+      "export_receipt": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/export/commandamp-50000-20261205-001/receipt.json",
+        "sha256": "a3d6c8a7a8732fb524b41daade9c13d57fb36a281ff50d7e9dc380ce753adf43"
+      },
+      "training_config": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/provenance/config-b653d96f234ef0610e8ec659da074ffab1aa0c6f17c711c2d55387efaaf7565f.json",
+        "sha256": "b653d96f234ef0610e8ec659da074ffab1aa0c6f17c711c2d55387efaaf7565f"
+      },
+      "training_bins": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/training/reward-curves-500iter.csv",
+        "sha256": "91adb0fac04b3ca7a715abe370b58c51fdb5512878b4107679b23e0f9801b875"
+      },
+      "training_windows": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/training/reward-windows.json",
+        "sha256": "72930822dec3d8ea0244ac8176ce20a68ba7b478efdc89e581d6f10a73d7e39a"
+      }
+    },
+    {
+      "run": "2026-12-04_22-24-06",
+      "release": "lw-release-20261205-02",
+      "test": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/manifest.json",
+        "sha256": "ade309da73dd56ff1bc45023598a30ee64087088d93ea0b05e4c022b0ead05e8"
+      },
+      "operator_assessment": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/analysis/assessment.md",
+        "sha256": "e34eb78a51c20ecef27638bc51e6a11d5ebb5f42765c1dccc34cb7a40df94e97"
+      },
+      "field_metrics": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/analysis/metrics.json",
+        "sha256": "71aa73ad8cf010c50493c654dc8f57a2350800266093dfe9a62f6e830558a89a"
+      },
+      "deployed_config": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "deployed_model": {
+        "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "9fe9f11b50ec1e4022285768969b46236c481b2d218a3b33b908f2a1486c449c"
+      },
+      "storage": {
+        "path": "/home/young/liufengrong/policy_storage/LW/leg_loco/2026-12-04-22-24-06/archive_manifest.json",
+        "sha256": "aa53023d1934848f5a7eb990376a7b1b0ddc5b37ead7f5c7817b7283e3b148bd"
+      },
+      "export_receipt": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/evidence/export/commandamp-50000-20261205-001/receipt.json",
+        "sha256": "0d82e4a2426ead9605ad6eed144f3bec504d31a6a58be546354beedf7af3f2c5"
+      },
+      "training_config": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/provenance/config-15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107.json",
+        "sha256": "15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107"
+      },
+      "training_bins": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/evidence/training/reward-curves-500iter.csv",
+        "sha256": "45ee1d6f01e9ca9b68318b468ca20d062f1d6e2f1c8f89f78785915a2eb02808"
+      },
+      "training_windows": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/evidence/training/reward-windows.json",
+        "sha256": "459dc8c02d9066f08920e9f6c5689f59dbbb34e93655e93496c4ad4a9201daab"
+      }
+    }
+  ],
+  "bag_verification": [
+    {
+      "rows": 8764,
+      "matched_float64_fields": 683592,
+      "decoded_npz_sha256": "f5405c141cb5e402b60427f5274c404fc71a830d0f4e64149a2b2947fa090d5d",
+      "db3_sha256": "33dbc5785ef69416bcdc96dab38480dbab966ac792f008cd25efecd86450cdac",
+      "median_gap_ms": 20.000121,
+      "max_gap_ms": 25.53191
+    },
+    {
+      "rows": 4690,
+      "matched_float64_fields": 365820,
+      "decoded_npz_sha256": "247137cda0b791b1c6ac6617072e708a9536b95ff58bb91927f27b2bac4265d7",
+      "db3_sha256": "546e3a4091861defdfb3afaef1e131d626a3377b56489909140b3e716ed28504",
+      "median_gap_ms": 19.998651,
+      "max_gap_ms": 20.714426
+    }
+  ],
+  "real_by_release": {
+    "1205-01": {
+      "walk1": {
+        "level_gap_abs_p95_mm": 44.37733449992522,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -13.237756190956429,
+          11.576657461427775,
+          44.10749803606883
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.5631469979296067,
+          0.08488612836438923
+        ],
+        "level_switch_counts_10_20mm": [
+          12,
+          4
+        ],
+        "frames": 483,
+        "first_last": [
+          2513,
+          2995
+        ],
+        "duration_s": 9.652139255000002,
+        "mean_cmd": 0.31331272239702335,
+        "peak_cmd": 0.3499893248081207,
+        "active_cmd_frames": 474,
+        "roll_min_mean_max_deg": [
+          -4.723336966903845,
+          -0.21811928699655117,
+          4.383633365573496
+        ],
+        "yaw_change_deg": 12.883553511290536,
+        "quat_tilt_squared_mean": 0.0069903228650414415,
+        "mean_flat_term_at_weights": {
+          "-2": -0.013980645730082883,
+          "-4": -0.027961291460165766,
+          "-8": -0.05592258292033153
+        },
+        "gyro_xy_rms_rad_s": 0.9871415079994332,
+        "hip_inward_deg_p95": 8.646582357129256,
+        "hip_max_deg": 10.87382508320038,
+        "hip_over_5_frames": 178,
+        "hip_pd_outward_over_5_frames": 170,
+        "hip_drive_outward_over_5_frames": 162,
+        "L_lower20_and_hip_over5_frames": 4,
+        "adduction_penalty_left_active_8deg_frames": 37,
+        "ankle_y_body_mm_min_p05": [
+          299.5306916867849,
+          329.03473821772684
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.2995013795049556,
+          0.3289693239694045
+        ],
+        "ankle_width_below_36cm_fraction": 0.34575569358178054,
+        "lateral_width_term_at_minus50": -0.008516125453743846,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -17.060156457667016,
+          9.133325725007913,
+          40.460226112607174
+        ],
+        "relative_sole_gap_absolute_p95_mm": 40.460226112607174,
+        "relative_sole_switch_counts_10_20mm": [
+          12,
+          6
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.474120082815735,
+          0.07867494824016563
+        ],
+        "leg_target_second_difference_squared_sum_mean": 2.394112752977289,
+        "left_knee_target_second_diff_rms_deg": 9.299326093075212,
+        "left_knee_drive_abs_p95_nm": 65.96337280273437,
+        "right_knee_drive_abs_p95_nm": 46.63247528076172
+      },
+      "onset1_87f": {
+        "level_gap_abs_p95_mm": 13.966333504579254,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -7.624753988224098,
+          5.263321317399927,
+          13.966333504579254
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.3103448275862069,
+          0.022988505747126436
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 87,
+        "first_last": [
+          2513,
+          2599
+        ],
+        "duration_s": 1.7225279180000044,
+        "mean_cmd": 0.1511400191691415,
+        "peak_cmd": 0.3464004397392273,
+        "active_cmd_frames": 79,
+        "roll_min_mean_max_deg": [
+          -2.736660824073058,
+          0.11835818471496128,
+          2.450434795396011
+        ],
+        "yaw_change_deg": 0.618836803060411,
+        "quat_tilt_squared_mean": 0.0025837920034829953,
+        "mean_flat_term_at_weights": {
+          "-2": -0.0051675840069659905,
+          "-4": -0.010335168013931981,
+          "-8": -0.020670336027863962
+        },
+        "gyro_xy_rms_rad_s": 0.5706336385555889,
+        "hip_inward_deg_p95": 4.8653349910968435,
+        "hip_max_deg": 5.3439946481313365,
+        "hip_over_5_frames": 3,
+        "hip_pd_outward_over_5_frames": 3,
+        "hip_drive_outward_over_5_frames": 2,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          343.5091026165134,
+          365.37400518621985
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3436308388487961,
+          0.3653064953949587
+        ],
+        "ankle_width_below_36cm_fraction": 0.022988505747126436,
+        "lateral_width_term_at_minus50": -0.0002119734454367429,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -0.5399453322064376,
+          6.14910195451801,
+          13.05988511125832
+        ],
+        "relative_sole_gap_absolute_p95_mm": 13.05988511125832,
+        "relative_sole_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.09195402298850575,
+          0.0
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.4631636004271036,
+        "left_knee_target_second_diff_rms_deg": 4.3694479493764335,
+        "left_knee_drive_abs_p95_nm": 36.75701751708985,
+        "right_knee_drive_abs_p95_nm": 28.36629791259766
+      },
+      "stop1_0.6s": {
+        "level_gap_abs_p95_mm": 28.95208347597258,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -1.0734676906992535,
+          10.031640561491528,
+          28.95208347597258
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.5,
+          0.0
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 30,
+        "first_last": [
+          2996,
+          3025
+        ],
+        "duration_s": 0.580668990999996,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -0.5024785600952686,
+          1.7784409287569811,
+          3.896421930731665
+        ],
+        "yaw_change_deg": 4.402752733346624,
+        "quat_tilt_squared_mean": 0.007856678016044383,
+        "mean_flat_term_at_weights": {
+          "-2": -0.015713356032088767,
+          "-4": -0.031426712064177534,
+          "-8": -0.06285342412835507
+        },
+        "gyro_xy_rms_rad_s": 1.1282417428301257,
+        "hip_inward_deg_p95": 5.50357791997518,
+        "hip_max_deg": 6.458736162190777,
+        "hip_over_5_frames": 4,
+        "hip_pd_outward_over_5_frames": 4,
+        "hip_drive_outward_over_5_frames": 4,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          362.1462912382864,
+          363.9046480251345
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3618951702089364,
+          0.36322853918142345
+        ],
+        "ankle_width_below_36cm_fraction": 0.0,
+        "lateral_width_term_at_minus50": -0.0,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          13.1771210524528,
+          27.2841939722937,
+          33.67826908334199
+        ],
+        "relative_sole_gap_absolute_p95_mm": 33.67826908334199,
+        "relative_sole_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.9333333333333333,
+          0.0
+        ],
+        "leg_target_second_difference_squared_sum_mean": 2.7228994193218314,
+        "left_knee_target_second_diff_rms_deg": 11.535847982703894,
+        "left_knee_drive_abs_p95_nm": 59.560444641113264,
+        "right_knee_drive_abs_p95_nm": 45.96336517333982
+      },
+      "stop1_2s": {
+        "level_gap_abs_p95_mm": 25.148065271295856,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -1.3242938217358946,
+          5.513998671412335,
+          25.148065271295856
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.33,
+          0.01
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 100,
+        "first_last": [
+          2996,
+          3095
+        ],
+        "duration_s": 1.9821026909999944,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -0.5024785600952686,
+          2.421742738738562,
+          4.665919881813815
+        ],
+        "yaw_change_deg": 6.331397247713191,
+        "quat_tilt_squared_mean": 0.005237901203377645,
+        "mean_flat_term_at_weights": {
+          "-2": -0.01047580240675529,
+          "-4": -0.02095160481351058,
+          "-8": -0.04190320962702116
+        },
+        "gyro_xy_rms_rad_s": 0.7781697191595115,
+        "hip_inward_deg_p95": 4.915605183388136,
+        "hip_max_deg": 6.458736162190777,
+        "hip_over_5_frames": 5,
+        "hip_pd_outward_over_5_frames": 5,
+        "hip_drive_outward_over_5_frames": 5,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          362.1462912382864,
+          373.2792740737879
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3618951702089364,
+          0.372752254681295
+        ],
+        "ankle_width_below_36cm_fraction": 0.0,
+        "lateral_width_term_at_minus50": -0.0,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          19.4915331302933,
+          28.70363049737401,
+          33.24897805578103
+        ],
+        "relative_sole_gap_absolute_p95_mm": 33.24897805578103,
+        "relative_sole_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.97,
+          0.0
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.2453693284033924,
+        "left_knee_target_second_diff_rms_deg": 7.801773623891812,
+        "left_knee_drive_abs_p95_nm": 49.47984695434569,
+        "right_knee_drive_abs_p95_nm": 33.55310974121093
+      },
+      "walk2": {
+        "level_gap_abs_p95_mm": 36.92047088841905,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -19.98304800794301,
+          7.123515671790037,
+          34.07867880100871
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.42810457516339867,
+          0.13398692810457516
+        ],
+        "level_switch_counts_10_20mm": [
+          8,
+          4
+        ],
+        "frames": 306,
+        "first_last": [
+          4910,
+          5215
+        ],
+        "duration_s": 6.101449251000005,
+        "mean_cmd": 0.34516702850464903,
+        "peak_cmd": 0.3499893248081207,
+        "active_cmd_frames": 304,
+        "roll_min_mean_max_deg": [
+          -6.723862966028708,
+          0.020572251396979234,
+          5.579913875585015
+        ],
+        "yaw_change_deg": 7.05542451245536,
+        "quat_tilt_squared_mean": 0.009796035987912665,
+        "mean_flat_term_at_weights": {
+          "-2": -0.01959207197582533,
+          "-4": -0.03918414395165066,
+          "-8": -0.07836828790330132
+        },
+        "gyro_xy_rms_rad_s": 0.9641876676701514,
+        "hip_inward_deg_p95": 7.682706061457063,
+        "hip_max_deg": 9.933991053406626,
+        "hip_over_5_frames": 87,
+        "hip_pd_outward_over_5_frames": 78,
+        "hip_drive_outward_over_5_frames": 78,
+        "L_lower20_and_hip_over5_frames": 6,
+        "adduction_penalty_left_active_8deg_frames": 14,
+        "ankle_y_body_mm_min_p05": [
+          303.62576929769614,
+          320.3760851077558
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.30341902059566045,
+          0.32049517295181856
+        ],
+        "ankle_width_below_36cm_fraction": 0.35947712418300654,
+        "lateral_width_term_at_minus50": -0.009905632045979797,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -23.23036437691209,
+          6.691033091911547,
+          30.923925103362226
+        ],
+        "relative_sole_gap_absolute_p95_mm": 31.51554168764434,
+        "relative_sole_switch_counts_10_20mm": [
+          10,
+          7
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.4150326797385621,
+          0.10130718954248366
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.7062864837224405,
+        "left_knee_target_second_diff_rms_deg": 8.178746784048514,
+        "left_knee_drive_abs_p95_nm": 64.68863677978516,
+        "right_knee_drive_abs_p95_nm": 51.892555236816406
+      },
+      "onset2_87f": {
+        "level_gap_abs_p95_mm": 23.61878622914412,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -22.84486640145127,
+          2.6931856280774102,
+          19.509172232462834
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.2413793103448276,
+          0.13793103448275862
+        ],
+        "level_switch_counts_10_20mm": [
+          1,
+          1
+        ],
+        "frames": 87,
+        "first_last": [
+          4910,
+          4996
+        ],
+        "duration_s": 1.720439970000001,
+        "mean_cmd": 0.3375067400863801,
+        "peak_cmd": 0.3499893248081207,
+        "active_cmd_frames": 85,
+        "roll_min_mean_max_deg": [
+          -1.3208707777808306,
+          0.423900849309787,
+          4.075243477145562
+        ],
+        "yaw_change_deg": -1.3212525750583382,
+        "quat_tilt_squared_mean": 0.007273342799218784,
+        "mean_flat_term_at_weights": {
+          "-2": -0.014546685598437569,
+          "-4": -0.029093371196875138,
+          "-8": -0.058186742393750275
+        },
+        "gyro_xy_rms_rad_s": 0.6268893987279344,
+        "hip_inward_deg_p95": 5.455501584445297,
+        "hip_max_deg": 6.764728637007349,
+        "hip_over_5_frames": 9,
+        "hip_pd_outward_over_5_frames": 8,
+        "hip_drive_outward_over_5_frames": 8,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          327.74734307391105,
+          349.5356600890303
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3277191740586928,
+          0.3495114646382056
+        ],
+        "ankle_width_below_36cm_fraction": 0.11494252873563218,
+        "lateral_width_term_at_minus50": -0.0014398123650828647,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -20.09601765282093,
+          4.379137690046497,
+          19.02934612697921
+        ],
+        "relative_sole_gap_absolute_p95_mm": 21.829703601477934,
+        "relative_sole_switch_counts_10_20mm": [
+          2,
+          1
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.28735632183908044,
+          0.08045977011494253
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.320166626947306,
+        "left_knee_target_second_diff_rms_deg": 6.516025047069606,
+        "left_knee_drive_abs_p95_nm": 54.54456176757813,
+        "right_knee_drive_abs_p95_nm": 52.405372619628906
+      },
+      "stop2_0.6s": {
+        "level_gap_abs_p95_mm": 25.09167570089957,
+        "level_gap_signed_p05_p50_p95_mm": [
+          6.17620755041563,
+          14.185073830593975,
+          25.09167570089957
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.7,
+          0.0
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 30,
+        "first_last": [
+          5216,
+          5245
+        ],
+        "duration_s": 0.5801338320000013,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -4.0018825674664855,
+          -0.1812226481390265,
+          2.251994574749318
+        ],
+        "yaw_change_deg": -0.8494255563900737,
+        "quat_tilt_squared_mean": 0.012755493932760542,
+        "mean_flat_term_at_weights": {
+          "-2": -0.025510987865521084,
+          "-4": -0.05102197573104217,
+          "-8": -0.10204395146208434
+        },
+        "gyro_xy_rms_rad_s": 1.1528488972384079,
+        "hip_inward_deg_p95": 5.949477257674626,
+        "hip_max_deg": 6.436879556846737,
+        "hip_over_5_frames": 4,
+        "hip_pd_outward_over_5_frames": 4,
+        "hip_drive_outward_over_5_frames": 3,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          339.6884037824115,
+          347.88639779946783
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.33992232663034205,
+          0.3482684573168612
+        ],
+        "ankle_width_below_36cm_fraction": 0.23333333333333334,
+        "lateral_width_term_at_minus50": -0.00121423396942632,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -1.0228224021180843,
+          15.17271507826462,
+          25.193619004506235
+        ],
+        "relative_sole_gap_absolute_p95_mm": 25.193619004506235,
+        "relative_sole_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.7,
+          0.0
+        ],
+        "leg_target_second_difference_squared_sum_mean": 2.0970426372914477,
+        "left_knee_target_second_diff_rms_deg": 6.945446414857432,
+        "left_knee_drive_abs_p95_nm": 64.35654144287109,
+        "right_knee_drive_abs_p95_nm": 54.84248886108397
+      },
+      "stop2_2s": {
+        "level_gap_abs_p95_mm": 22.689791555509622,
+        "level_gap_signed_p05_p50_p95_mm": [
+          2.9466620499503438,
+          8.61878248682002,
+          22.689791555509622
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.45,
+          0.0
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 100,
+        "first_last": [
+          5216,
+          5315
+        ],
+        "duration_s": 1.9804027299999944,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -4.0018825674664855,
+          1.0398854707139789,
+          3.145471988392595
+        ],
+        "yaw_change_deg": -2.3892486474924937,
+        "quat_tilt_squared_mean": 0.008701232582807129,
+        "mean_flat_term_at_weights": {
+          "-2": -0.017402465165614257,
+          "-4": -0.034804930331228515,
+          "-8": -0.06960986066245703
+        },
+        "gyro_xy_rms_rad_s": 0.7157927820659385,
+        "hip_inward_deg_p95": 5.134171236828545,
+        "hip_max_deg": 6.436879556846737,
+        "hip_over_5_frames": 6,
+        "hip_pd_outward_over_5_frames": 6,
+        "hip_drive_outward_over_5_frames": 5,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          339.6884037824115,
+          357.25977858093506
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.33992232663034205,
+          0.35749830675178934
+        ],
+        "ankle_width_below_36cm_fraction": 0.07,
+        "lateral_width_term_at_minus50": -0.000364270190827896,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          8.366739018587673,
+          19.059701339938783,
+          24.65885983203128
+        ],
+        "relative_sole_gap_absolute_p95_mm": 24.65885983203128,
+        "relative_sole_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.91,
+          0.0
+        ],
+        "leg_target_second_difference_squared_sum_mean": 0.9759520642660163,
+        "left_knee_target_second_diff_rms_deg": 5.637109298750485,
+        "left_knee_drive_abs_p95_nm": 59.02808837890624,
+        "right_knee_drive_abs_p95_nm": 40.810746002197256
+      }
+    },
+    "1205-02": {
+      "walk1": {
+        "level_gap_abs_p95_mm": 66.96693326447843,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -66.96693326447843,
+          11.449533557693181,
+          48.491468546967205
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.5172413793103449,
+          0.20689655172413793
+        ],
+        "level_switch_counts_10_20mm": [
+          3,
+          2
+        ],
+        "frames": 87,
+        "first_last": [
+          2133,
+          2219
+        ],
+        "duration_s": 1.720457936999999,
+        "mean_cmd": 0.2516700446862599,
+        "peak_cmd": 0.3139190673828125,
+        "active_cmd_frames": 83,
+        "roll_min_mean_max_deg": [
+          -6.69500915906094,
+          -2.114841465578968,
+          0.8129913289144114
+        ],
+        "yaw_change_deg": 1.7272903160287285,
+        "quat_tilt_squared_mean": 0.007930655127515394,
+        "mean_flat_term_at_weights": {
+          "-2": -0.015861310255030788,
+          "-4": -0.031722620510061576,
+          "-8": -0.06344524102012315
+        },
+        "gyro_xy_rms_rad_s": 0.7627578524625989,
+        "hip_inward_deg_p95": 7.153776212131276,
+        "hip_max_deg": 8.97230041826883,
+        "hip_over_5_frames": 34,
+        "hip_pd_outward_over_5_frames": 34,
+        "hip_drive_outward_over_5_frames": 31,
+        "L_lower20_and_hip_over5_frames": 20,
+        "adduction_penalty_left_active_8deg_frames": 3,
+        "ankle_y_body_mm_min_p05": [
+          322.1914935749564,
+          334.72140693947097
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3224720884659116,
+          0.3363642966432696
+        ],
+        "ankle_width_below_36cm_fraction": 0.1724137931034483,
+        "lateral_width_term_at_minus50": -0.003388714334697643,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -81.32732917026229,
+          4.67192459203114,
+          46.54213096277237
+        ],
+        "relative_sole_gap_absolute_p95_mm": 81.3273291702623,
+        "relative_sole_switch_counts_10_20mm": [
+          3,
+          1
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.1839080459770115,
+          0.27586206896551724
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.205628240456941,
+        "left_knee_target_second_diff_rms_deg": 5.564036783192616,
+        "left_knee_drive_abs_p95_nm": 66.50061340332032,
+        "right_knee_drive_abs_p95_nm": 40.556771850585946
+      },
+      "onset1_87f": {
+        "level_gap_abs_p95_mm": 66.96693326447843,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -66.96693326447843,
+          11.449533557693181,
+          48.491468546967205
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.5172413793103449,
+          0.20689655172413793
+        ],
+        "level_switch_counts_10_20mm": [
+          3,
+          2
+        ],
+        "frames": 87,
+        "first_last": [
+          2133,
+          2219
+        ],
+        "duration_s": 1.720457936999999,
+        "mean_cmd": 0.2516700446862599,
+        "peak_cmd": 0.3139190673828125,
+        "active_cmd_frames": 83,
+        "roll_min_mean_max_deg": [
+          -6.69500915906094,
+          -2.114841465578968,
+          0.8129913289144114
+        ],
+        "yaw_change_deg": 1.7272903160287285,
+        "quat_tilt_squared_mean": 0.007930655127515394,
+        "mean_flat_term_at_weights": {
+          "-2": -0.015861310255030788,
+          "-4": -0.031722620510061576,
+          "-8": -0.06344524102012315
+        },
+        "gyro_xy_rms_rad_s": 0.7627578524625989,
+        "hip_inward_deg_p95": 7.153776212131276,
+        "hip_max_deg": 8.97230041826883,
+        "hip_over_5_frames": 34,
+        "hip_pd_outward_over_5_frames": 34,
+        "hip_drive_outward_over_5_frames": 31,
+        "L_lower20_and_hip_over5_frames": 20,
+        "adduction_penalty_left_active_8deg_frames": 3,
+        "ankle_y_body_mm_min_p05": [
+          322.1914935749564,
+          334.72140693947097
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3224720884659116,
+          0.3363642966432696
+        ],
+        "ankle_width_below_36cm_fraction": 0.1724137931034483,
+        "lateral_width_term_at_minus50": -0.003388714334697643,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -81.32732917026229,
+          4.67192459203114,
+          46.54213096277237
+        ],
+        "relative_sole_gap_absolute_p95_mm": 81.3273291702623,
+        "relative_sole_switch_counts_10_20mm": [
+          3,
+          1
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.1839080459770115,
+          0.27586206896551724
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.205628240456941,
+        "left_knee_target_second_diff_rms_deg": 5.564036783192616,
+        "left_knee_drive_abs_p95_nm": 66.50061340332032,
+        "right_knee_drive_abs_p95_nm": 40.556771850585946
+      },
+      "stop1_0.6s": {
+        "level_gap_abs_p95_mm": 77.9987819832492,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -42.351030742070215,
+          44.943609389088756,
+          77.9987819832492
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.6333333333333333,
+          0.3
+        ],
+        "level_switch_counts_10_20mm": [
+          1,
+          1
+        ],
+        "frames": 30,
+        "first_last": [
+          2220,
+          2249
+        ],
+        "duration_s": 0.5801239049999936,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -8.635531949231275,
+          -6.097907305648909,
+          -3.675801586222352
+        ],
+        "yaw_change_deg": -0.9760901811253433,
+        "quat_tilt_squared_mean": 0.01919891398579431,
+        "mean_flat_term_at_weights": {
+          "-2": -0.03839782797158862,
+          "-4": -0.07679565594317724,
+          "-8": -0.15359131188635447
+        },
+        "gyro_xy_rms_rad_s": 0.7605768078856283,
+        "hip_inward_deg_p95": 10.196270317535111,
+        "hip_max_deg": 11.070534531296747,
+        "hip_over_5_frames": 16,
+        "hip_pd_outward_over_5_frames": 16,
+        "hip_drive_outward_over_5_frames": 16,
+        "L_lower20_and_hip_over5_frames": 11,
+        "adduction_penalty_left_active_8deg_frames": 4,
+        "ankle_y_body_mm_min_p05": [
+          297.4243362766072,
+          307.0503267959981
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.2983585721649333,
+          0.3067352353556724
+        ],
+        "ankle_width_below_36cm_fraction": 0.2,
+        "lateral_width_term_at_minus50": -0.01854637398518757,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -82.70326865808133,
+          1.6506949475373345,
+          15.911055763702645
+        ],
+        "relative_sole_gap_absolute_p95_mm": 82.70326865808133,
+        "relative_sole_switch_counts_10_20mm": [
+          1,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.3333333333333333,
+          0.36666666666666664
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.84920862739274,
+        "left_knee_target_second_diff_rms_deg": 10.933799657135681,
+        "left_knee_drive_abs_p95_nm": 102.92551269531245,
+        "right_knee_drive_abs_p95_nm": 42.437114715576165
+      },
+      "stop1_2s": {
+        "level_gap_abs_p95_mm": 60.510413261541004,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -33.27579369314895,
+          13.083706923354477,
+          60.510413261541004
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.66,
+          0.09
+        ],
+        "level_switch_counts_10_20mm": [
+          1,
+          1
+        ],
+        "frames": 100,
+        "first_last": [
+          2220,
+          2319
+        ],
+        "duration_s": 1.980495763999997,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -8.635531949231275,
+          -1.5105916678904876,
+          1.8431031024842643
+        ],
+        "yaw_change_deg": 1.9947034479155406,
+        "quat_tilt_squared_mean": 0.009827644966647196,
+        "mean_flat_term_at_weights": {
+          "-2": -0.019655289933294393,
+          "-4": -0.039310579866588785,
+          "-8": -0.07862115973317757
+        },
+        "gyro_xy_rms_rad_s": 0.6608075758485764,
+        "hip_inward_deg_p95": 6.83685543464268,
+        "hip_max_deg": 11.070534531296747,
+        "hip_over_5_frames": 16,
+        "hip_pd_outward_over_5_frames": 16,
+        "hip_drive_outward_over_5_frames": 16,
+        "L_lower20_and_hip_over5_frames": 11,
+        "adduction_penalty_left_active_8deg_frames": 4,
+        "ankle_y_body_mm_min_p05": [
+          297.4243362766072,
+          351.16587746498243
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.2983585721649333,
+          0.3532394454761419
+        ],
+        "ankle_width_below_36cm_fraction": 0.06,
+        "lateral_width_term_at_minus50": -0.00556391219555627,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -73.27780190579603,
+          13.17654662442852,
+          17.081202629431957
+        ],
+        "relative_sole_gap_absolute_p95_mm": 73.27780190579601,
+        "relative_sole_switch_counts_10_20mm": [
+          1,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.68,
+          0.11
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.4717279582901406,
+        "left_knee_target_second_diff_rms_deg": 7.905570281573144,
+        "left_knee_drive_abs_p95_nm": 80.11233673095701,
+        "right_knee_drive_abs_p95_nm": 42.59829559326172
+      },
+      "stop1_full": {
+        "level_gap_abs_p95_mm": 42.855764057958574,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -4.7726976593318815,
+          4.276673718521695,
+          34.76614828821715
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.20121951219512196,
+          0.027439024390243903
+        ],
+        "level_switch_counts_10_20mm": [
+          1,
+          1
+        ],
+        "frames": 328,
+        "first_last": [
+          2220,
+          2547
+        ],
+        "duration_s": 6.541589115999997,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -8.635531949231275,
+          0.08582967960236015,
+          1.8431031024842643
+        ],
+        "yaw_change_deg": 5.056907789325663,
+        "quat_tilt_squared_mean": 0.00616228540640891,
+        "mean_flat_term_at_weights": {
+          "-2": -0.01232457081281782,
+          "-4": -0.02464914162563564,
+          "-8": -0.04929828325127128
+        },
+        "gyro_xy_rms_rad_s": 0.36858342602647265,
+        "hip_inward_deg_p95": 3.1331990175816045,
+        "hip_max_deg": 11.070534531296747,
+        "hip_over_5_frames": 16,
+        "hip_pd_outward_over_5_frames": 16,
+        "hip_drive_outward_over_5_frames": 16,
+        "L_lower20_and_hip_over5_frames": 11,
+        "adduction_penalty_left_active_8deg_frames": 4,
+        "ankle_y_body_mm_min_p05": [
+          297.4243362766072,
+          406.0597019121203
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.2983585721649333,
+          0.40586169595956834
+        ],
+        "ankle_width_below_36cm_fraction": 0.018292682926829267,
+        "lateral_width_term_at_minus50": -0.0016963146937671555,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          3.838411766261363,
+          10.714242987000189,
+          16.250803559795383
+        ],
+        "relative_sole_gap_absolute_p95_mm": 17.049523026985195,
+        "relative_sole_switch_counts_10_20mm": [
+          1,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.524390243902439,
+          0.03353658536585366
+        ],
+        "leg_target_second_difference_squared_sum_mean": 0.44767800495584514,
+        "left_knee_target_second_diff_rms_deg": 4.353155577212568,
+        "left_knee_drive_abs_p95_nm": 42.66177902221674,
+        "right_knee_drive_abs_p95_nm": 32.92308273315428
+      },
+      "walk2": {
+        "level_gap_abs_p95_mm": 63.88529584282446,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -56.57511413013333,
+          7.402309184826206,
+          52.278917678737905
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.42585551330798477,
+          0.3041825095057034
+        ],
+        "level_switch_counts_10_20mm": [
+          12,
+          9
+        ],
+        "frames": 263,
+        "first_last": [
+          2548,
+          2810
+        ],
+        "duration_s": 5.241119728999998,
+        "mean_cmd": 0.12960404642067935,
+        "peak_cmd": 0.133514404296875,
+        "active_cmd_frames": 250,
+        "roll_min_mean_max_deg": [
+          -5.643851771995623,
+          0.2724794340117535,
+          4.976686527164829
+        ],
+        "yaw_change_deg": 5.188057774563532,
+        "quat_tilt_squared_mean": 0.004132972216455651,
+        "mean_flat_term_at_weights": {
+          "-2": -0.008265944432911301,
+          "-4": -0.016531888865822603,
+          "-8": -0.033063777731645205
+        },
+        "gyro_xy_rms_rad_s": 0.7959177341917797,
+        "hip_inward_deg_p95": 6.393166346158655,
+        "hip_max_deg": 7.027007901135838,
+        "hip_over_5_frames": 50,
+        "hip_pd_outward_over_5_frames": 50,
+        "hip_drive_outward_over_5_frames": 49,
+        "L_lower20_and_hip_over5_frames": 28,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          342.4264613138234,
+          365.91532759415674
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.34248767878261877,
+          0.3658589502825493
+        ],
+        "ankle_width_below_36cm_fraction": 0.030418250950570342,
+        "lateral_width_term_at_minus50": -0.00012668365732372173,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -48.95358682055362,
+          9.15316811970268,
+          34.50205032275867
+        ],
+        "relative_sole_gap_absolute_p95_mm": 57.75306421401007,
+        "relative_sole_switch_counts_10_20mm": [
+          10,
+          8
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.44866920152091255,
+          0.19771863117870722
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.1195591819206125,
+        "left_knee_target_second_diff_rms_deg": 5.072251168979166,
+        "left_knee_drive_abs_p95_nm": 47.189259338378896,
+        "right_knee_drive_abs_p95_nm": 43.31136016845701
+      },
+      "onset2_87f": {
+        "level_gap_abs_p95_mm": 39.176226968964144,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -39.176226968964144,
+          5.269501552889189,
+          21.384836916506572
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.19540229885057472,
+          0.40229885057471265
+        ],
+        "level_switch_counts_10_20mm": [
+          4,
+          3
+        ],
+        "frames": 87,
+        "first_last": [
+          2548,
+          2634
+        ],
+        "duration_s": 1.7203403480000006,
+        "mean_cmd": 0.1222742711161745,
+        "peak_cmd": 0.133514404296875,
+        "active_cmd_frames": 75,
+        "roll_min_mean_max_deg": [
+          -2.1585128183892754,
+          0.7564582111968726,
+          4.976686527164829
+        ],
+        "yaw_change_deg": 0.9386073634671561,
+        "quat_tilt_squared_mean": 0.0038846924786066377,
+        "mean_flat_term_at_weights": {
+          "-2": -0.0077693849572132755,
+          "-4": -0.015538769914426551,
+          "-8": -0.031077539828853102
+        },
+        "gyro_xy_rms_rad_s": 0.681359291176584,
+        "hip_inward_deg_p95": 5.118871613087716,
+        "hip_max_deg": 6.677302215631186,
+        "hip_over_5_frames": 7,
+        "hip_pd_outward_over_5_frames": 7,
+        "hip_drive_outward_over_5_frames": 7,
+        "L_lower20_and_hip_over5_frames": 2,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          346.51352666892166,
+          371.10484854312267
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.34665301521458314,
+          0.370955981047839
+        ],
+        "ankle_width_below_36cm_fraction": 0.034482758620689655,
+        "lateral_width_term_at_minus50": -0.00010361967882650588,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -47.30981566352174,
+          7.6910867811814665,
+          21.977470977114283
+        ],
+        "relative_sole_gap_absolute_p95_mm": 47.30981566352175,
+        "relative_sole_switch_counts_10_20mm": [
+          2,
+          1
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.25287356321839083,
+          0.1724137931034483
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.09814939864603,
+        "left_knee_target_second_diff_rms_deg": 4.825196136474017,
+        "left_knee_drive_abs_p95_nm": 43.07692108154297,
+        "right_knee_drive_abs_p95_nm": 45.38217163085938
+      },
+      "stop2_0.6s": {
+        "level_gap_abs_p95_mm": 42.98929728156614,
+        "level_gap_signed_p05_p50_p95_mm": [
+          0.08971103286616389,
+          22.471882697832626,
+          42.98929728156614
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.7,
+          0.0
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 30,
+        "first_last": [
+          2811,
+          2840
+        ],
+        "duration_s": 0.5801820880000008,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -4.040302429491858,
+          -2.6637303306590616,
+          0.24763740041854437
+        ],
+        "yaw_change_deg": -0.11439129455425245,
+        "quat_tilt_squared_mean": 0.0045978816535931204,
+        "mean_flat_term_at_weights": {
+          "-2": -0.009195763307186241,
+          "-4": -0.018391526614372482,
+          "-8": -0.036783053228744964
+        },
+        "gyro_xy_rms_rad_s": 0.4512242503224474,
+        "hip_inward_deg_p95": 4.950575751938602,
+        "hip_max_deg": 5.475188921708941,
+        "hip_over_5_frames": 1,
+        "hip_pd_outward_over_5_frames": 1,
+        "hip_drive_outward_over_5_frames": 1,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          381.35996675873287,
+          382.03054200525963
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3817115266544939,
+          0.3822034610499153
+        ],
+        "ankle_width_below_36cm_fraction": 0.0,
+        "lateral_width_term_at_minus50": -0.0,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -19.122502867666697,
+          5.76729736011361,
+          14.698100584927676
+        ],
+        "relative_sole_gap_absolute_p95_mm": 19.122502867666693,
+        "relative_sole_switch_counts_10_20mm": [
+          1,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.26666666666666666,
+          0.23333333333333334
+        ],
+        "leg_target_second_difference_squared_sum_mean": 0.27885027933562595,
+        "left_knee_target_second_diff_rms_deg": 2.281699591995009,
+        "left_knee_drive_abs_p95_nm": 47.936511230468746,
+        "right_knee_drive_abs_p95_nm": 18.901092529296875
+      },
+      "stop2_2s": {
+        "level_gap_abs_p95_mm": 37.17755920998466,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -1.5909096274206114,
+          7.097857569171085,
+          37.17755920998466
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.35,
+          0.0
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 100,
+        "first_last": [
+          2811,
+          2910
+        ],
+        "duration_s": 1.9804285509999957,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -4.040302429491858,
+          0.5048867575530855,
+          3.2476699387725536
+        ],
+        "yaw_change_deg": -2.6843958120054623,
+        "quat_tilt_squared_mean": 0.011222643914205214,
+        "mean_flat_term_at_weights": {
+          "-2": -0.02244528782841043,
+          "-4": -0.04489057565682086,
+          "-8": -0.08978115131364171
+        },
+        "gyro_xy_rms_rad_s": 0.35121920246664834,
+        "hip_inward_deg_p95": 4.713431583955759,
+        "hip_max_deg": 5.475188921708941,
+        "hip_over_5_frames": 1,
+        "hip_pd_outward_over_5_frames": 1,
+        "hip_drive_outward_over_5_frames": 1,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          381.35996675873287,
+          384.4936948746505
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.3817115266544939,
+          0.3840966366205428
+        ],
+        "ankle_width_below_36cm_fraction": 0.0,
+        "lateral_width_term_at_minus50": -0.0,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          -10.806604021621569,
+          16.350737647715995,
+          23.361508477904785
+        ],
+        "relative_sole_gap_absolute_p95_mm": 23.361508477904785,
+        "relative_sole_switch_counts_10_20mm": [
+          1,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.76,
+          0.07
+        ],
+        "leg_target_second_difference_squared_sum_mean": 0.27683727082733434,
+        "left_knee_target_second_diff_rms_deg": 1.5896722789830235,
+        "left_knee_drive_abs_p95_nm": 46.266178131103516,
+        "right_knee_drive_abs_p95_nm": 20.07814178466797
+      },
+      "stop2_full": {
+        "level_gap_abs_p95_mm": 22.039881979297892,
+        "level_gap_signed_p05_p50_p95_mm": [
+          -1.4065257458392266,
+          7.760673104874383,
+          22.039881979297892
+        ],
+        "level_gap_left_higher_right_higher_by10_fractions": [
+          0.36363636363636365,
+          0.0
+        ],
+        "level_switch_counts_10_20mm": [
+          0,
+          0
+        ],
+        "frames": 374,
+        "first_last": [
+          2811,
+          3184
+        ],
+        "duration_s": 7.461354714999999,
+        "mean_cmd": 0.0,
+        "peak_cmd": 0.0,
+        "active_cmd_frames": 0,
+        "roll_min_mean_max_deg": [
+          -4.040302429491858,
+          1.1695906528522944,
+          3.5467861939614167
+        ],
+        "yaw_change_deg": -20.532064880639503,
+        "quat_tilt_squared_mean": 0.0063939312310553114,
+        "mean_flat_term_at_weights": {
+          "-2": -0.012787862462110623,
+          "-4": -0.025575724924221246,
+          "-8": -0.05115144984844249
+        },
+        "gyro_xy_rms_rad_s": 0.5034103474153045,
+        "hip_inward_deg_p95": 4.142974184476292,
+        "hip_max_deg": 5.846751212557635,
+        "hip_over_5_frames": 2,
+        "hip_pd_outward_over_5_frames": 2,
+        "hip_drive_outward_over_5_frames": 2,
+        "L_lower20_and_hip_over5_frames": 0,
+        "adduction_penalty_left_active_8deg_frames": 0,
+        "ankle_y_body_mm_min_p05": [
+          349.4458335350593,
+          382.641681601221
+        ],
+        "training_frame_ankle_width_m_min_p05": [
+          0.348879230794674,
+          0.38247282168548197
+        ],
+        "ankle_width_below_36cm_fraction": 0.013368983957219251,
+        "lateral_width_term_at_minus50": -2.8864698723204075e-05,
+        "relative_sole_gap_signed_p05_p50_p95_mm": [
+          2.937963116422904,
+          19.76776166413852,
+          26.712366033094515
+        ],
+        "relative_sole_gap_absolute_p95_mm": 26.712366033094515,
+        "relative_sole_switch_counts_10_20mm": [
+          1,
+          0
+        ],
+        "gap_left_higher_right_higher_by10_fractions": [
+          0.8716577540106952,
+          0.01871657754010695
+        ],
+        "leg_target_second_difference_squared_sum_mean": 1.0672330804991923,
+        "left_knee_target_second_diff_rms_deg": 3.526191636619972,
+        "left_knee_drive_abs_p95_nm": 40.913310241699214,
+        "right_knee_drive_abs_p95_nm": 27.140416717529295
+      }
+    }
+  },
+  "training_weights_01_02_that_changed": {
+    "flat_orientation_l2": [
+      -8.0,
+      -2.0
+    ],
+    "track_ang_vel_z_exp": [
+      6.0,
+      4.0
+    ],
+    "track_lin_vel_xy_exp": [
+      7.5,
+      5.0
+    ]
+  },
+  "training_windows": {
+    "1205-01": {
+      "preceding_5000": {
+        "track_lin_vel_xy_exp": {
+          "weight": 7.5,
+          "logged_mean": 5.586990830612183,
+          "per_unit_weight": 0.744932110748291
+        },
+        "track_ang_vel_z_exp": {
+          "weight": 6.0,
+          "logged_mean": 4.567861878490448,
+          "per_unit_weight": 0.7613103130817414
+        },
+        "flat_orientation_l2": {
+          "weight": -8.0,
+          "logged_mean": -0.05038227868676186,
+          "per_unit_weight": 0.006297784835845232
+        },
+        "ang_vel_xy_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.10390317706018687,
+          "per_unit_weight": 0.5195158853009343
+        },
+        "action_rate_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.5039195835351944,
+          "per_unit_weight": 2.5195979176759717
+        },
+        "action_smoothness": {
+          "weight": -0.075,
+          "logged_mean": -0.30284659980535505,
+          "per_unit_weight": 4.037954664071401
+        },
+        "bipedal_gait_reward": {
+          "weight": 2.0,
+          "logged_mean": -0.9100560262084008,
+          "per_unit_weight": -0.4550280131042004
+        },
+        "feet_clearance": {
+          "weight": 1.0,
+          "logged_mean": 0.4370284242749214,
+          "per_unit_weight": 0.4370284242749214
+        },
+        "feet_air_time": {
+          "weight": 0.25,
+          "logged_mean": 0.023250590850412846,
+          "per_unit_weight": 0.09300236340165138
+        },
+        "feet_air_time_variance": {
+          "weight": -10.0,
+          "logged_mean": -0.4229696842074394,
+          "per_unit_weight": 0.042296968420743944
+        },
+        "feet_lateral_distance_penalty": {
+          "weight": -50.0,
+          "logged_mean": -0.013688753318041563,
+          "per_unit_weight": 0.00027377506636083125
+        },
+        "stop_motion": {
+          "weight": -3.0,
+          "logged_mean": -0.02124517643726431,
+          "per_unit_weight": 0.007081725479088103
+        },
+        "Metrics/base_velocity/error_vel_xy": 0.5144536296963692,
+        "Metrics/base_velocity/error_vel_yaw": 0.3091784200429916,
+        "Train/mean_task_reward": 220.50802624816893,
+        "Train/mean_mixed_reward": 71.95481786499023,
+        "Train/mean_weighted_style_reward": 5.8024076350212095
+      },
+      "final_5000": {
+        "track_lin_vel_xy_exp": {
+          "weight": 7.5,
+          "logged_mean": 5.575697521018982,
+          "per_unit_weight": 0.7434263361358642
+        },
+        "track_ang_vel_z_exp": {
+          "weight": 6.0,
+          "logged_mean": 4.575959375762939,
+          "per_unit_weight": 0.7626598959604899
+        },
+        "flat_orientation_l2": {
+          "weight": -8.0,
+          "logged_mean": -0.05120387930870056,
+          "per_unit_weight": 0.00640048491358757
+        },
+        "ang_vel_xy_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.10338924412578344,
+          "per_unit_weight": 0.5169462206289172
+        },
+        "action_rate_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.5020945741117001,
+          "per_unit_weight": 2.5104728705585004
+        },
+        "action_smoothness": {
+          "weight": -0.075,
+          "logged_mean": -0.3001484581530094,
+          "per_unit_weight": 4.001979442040126
+        },
+        "bipedal_gait_reward": {
+          "weight": 2.0,
+          "logged_mean": -0.9041695358276367,
+          "per_unit_weight": -0.45208476791381835
+        },
+        "feet_clearance": {
+          "weight": 1.0,
+          "logged_mean": 0.4433978090584278,
+          "per_unit_weight": 0.4433978090584278
+        },
+        "feet_air_time": {
+          "weight": 0.25,
+          "logged_mean": 0.023505954699963333,
+          "per_unit_weight": 0.09402381879985333
+        },
+        "feet_air_time_variance": {
+          "weight": -10.0,
+          "logged_mean": -0.42299887634515765,
+          "per_unit_weight": 0.04229988763451577
+        },
+        "feet_lateral_distance_penalty": {
+          "weight": -50.0,
+          "logged_mean": -0.012993195503205062,
+          "per_unit_weight": 0.0002598639100641012
+        },
+        "stop_motion": {
+          "weight": -3.0,
+          "logged_mean": -0.021307891302299684,
+          "per_unit_weight": 0.0071026304340998945
+        },
+        "Metrics/base_velocity/error_vel_xy": 0.5164727396845817,
+        "Metrics/base_velocity/error_vel_yaw": 0.30772807725667956,
+        "Train/mean_task_reward": 220.82063880004884,
+        "Train/mean_mixed_reward": 72.04222709503173,
+        "Train/mean_weighted_style_reward": 5.796032726764679
+      }
+    },
+    "1205-02": {
+      "preceding_5000": {
+        "track_lin_vel_xy_exp": {
+          "weight": 5.0,
+          "logged_mean": 3.0657642039775848,
+          "per_unit_weight": 0.6131528407955169
+        },
+        "track_ang_vel_z_exp": {
+          "weight": 4.0,
+          "logged_mean": 2.743759747695923,
+          "per_unit_weight": 0.6859399369239807
+        },
+        "flat_orientation_l2": {
+          "weight": -2.0,
+          "logged_mean": -0.012945098697580397,
+          "per_unit_weight": 0.006472549348790198
+        },
+        "ang_vel_xy_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.09069153662770986,
+          "per_unit_weight": 0.4534576831385493
+        },
+        "action_rate_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.4222919890642166,
+          "per_unit_weight": 2.1114599453210827
+        },
+        "action_smoothness": {
+          "weight": -0.075,
+          "logged_mean": -0.24728421740531922,
+          "per_unit_weight": 3.2971228987375896
+        },
+        "bipedal_gait_reward": {
+          "weight": 2.0,
+          "logged_mean": -0.5355866139411927,
+          "per_unit_weight": -0.26779330697059633
+        },
+        "feet_clearance": {
+          "weight": 1.0,
+          "logged_mean": 0.637089435839653,
+          "per_unit_weight": 0.637089435839653
+        },
+        "feet_air_time": {
+          "weight": 0.25,
+          "logged_mean": 0.03726000508591533,
+          "per_unit_weight": 0.14904002034366132
+        },
+        "feet_air_time_variance": {
+          "weight": -10.0,
+          "logged_mean": -0.47137396786808966,
+          "per_unit_weight": 0.04713739678680896
+        },
+        "feet_lateral_distance_penalty": {
+          "weight": -50.0,
+          "logged_mean": -0.010304178080894053,
+          "per_unit_weight": 0.00020608356161788105
+        },
+        "stop_motion": {
+          "weight": -3.0,
+          "logged_mean": -0.022976807185588404,
+          "per_unit_weight": 0.007658935728529468
+        },
+        "Metrics/base_velocity/error_vel_xy": 0.7028307950377465,
+        "Metrics/base_velocity/error_vel_yaw": 0.37598405045866967,
+        "Train/mean_task_reward": 148.63327457275392,
+        "Train/mean_mixed_reward": 52.16686146697998,
+        "Train/mean_weighted_style_reward": 7.5768772044181825
+      },
+      "final_5000": {
+        "track_lin_vel_xy_exp": {
+          "weight": 5.0,
+          "logged_mean": 3.065265243291855,
+          "per_unit_weight": 0.613053048658371
+        },
+        "track_ang_vel_z_exp": {
+          "weight": 4.0,
+          "logged_mean": 2.751388408946991,
+          "per_unit_weight": 0.6878471022367477
+        },
+        "flat_orientation_l2": {
+          "weight": -2.0,
+          "logged_mean": -0.01295292617045343,
+          "per_unit_weight": 0.006476463085226715
+        },
+        "ang_vel_xy_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.09113711791038513,
+          "per_unit_weight": 0.4556855895519256
+        },
+        "action_rate_l2": {
+          "weight": -0.2,
+          "logged_mean": -0.42516988742947576,
+          "per_unit_weight": 2.125849437147379
+        },
+        "action_smoothness": {
+          "weight": -0.075,
+          "logged_mean": -0.24910905488729476,
+          "per_unit_weight": 3.3214540651639304
+        },
+        "bipedal_gait_reward": {
+          "weight": 2.0,
+          "logged_mean": -0.5301656135141849,
+          "per_unit_weight": -0.26508280675709245
+        },
+        "feet_clearance": {
+          "weight": 1.0,
+          "logged_mean": 0.6447232355833054,
+          "per_unit_weight": 0.6447232355833054
+        },
+        "feet_air_time": {
+          "weight": 0.25,
+          "logged_mean": 0.03759983446970582,
+          "per_unit_weight": 0.15039933787882329
+        },
+        "feet_air_time_variance": {
+          "weight": -10.0,
+          "logged_mean": -0.4703014416873455,
+          "per_unit_weight": 0.04703014416873455
+        },
+        "feet_lateral_distance_penalty": {
+          "weight": -50.0,
+          "logged_mean": -0.010985758068971336,
+          "per_unit_weight": 0.00021971516137942671
+        },
+        "stop_motion": {
+          "weight": -3.0,
+          "logged_mean": -0.02301265467835874,
+          "per_unit_weight": 0.007670884892786247
+        },
+        "Metrics/base_velocity/error_vel_xy": 0.702478062236309,
+        "Metrics/base_velocity/error_vel_yaw": 0.3748971370279789,
+        "Train/mean_task_reward": 149.0307116821289,
+        "Train/mean_mixed_reward": 52.346235973358155,
+        "Train/mean_weighted_style_reward": 7.637020640277862
+      }
+    }
+  },
+  "matched_sim_source": {
+    "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/evidence/round-comparison/fixed-trials.csv",
+    "sha256": "0523d9e4aa1ee6626f9a8546925f0270ed748f135f97337d689fd71bec38e37c"
+  },
+  "native_plus_035_by_seed": {
+    "42": {
+      "n": 32,
+      "roll_deg": {
+        "mean": 0.03318938730575514,
+        "spearman_with_trial_median_step_apex": 0.14002932551319647,
+        "p95": 1.3350828172808
+      },
+      "tilt_roll_rms": {
+        "mean": 1.4793913482084227,
+        "spearman_with_trial_median_step_apex": -0.13819648093841638,
+        "p95": 2.26531015695794
+      },
+      "release_left_peak": {
+        "mean": 2.7080058058309167,
+        "spearman_with_trial_median_step_apex": -0.1638563049853372,
+        "p95": 4.300275240832732
+      },
+      "vy": {
+        "mean": -0.0004398993292155256,
+        "spearman_with_trial_median_step_apex": 0.052419354838709666,
+        "p95": 0.01899981123503918
+      },
+      "head_rate": {
+        "mean": -0.0026118537394357114,
+        "spearman_with_trial_median_step_apex": 0.1601906158357771,
+        "p95": 0.013243807523271459
+      },
+      "vx": {
+        "mean": 0.34807130287323773,
+        "spearman_with_trial_median_step_apex": -0.0344574780058651,
+        "p95": 0.42700889342526593
+      },
+      "trial_median_apex_mm_mean": 94.75931199267507
+    },
+    "137": {
+      "n": 32,
+      "roll_deg": {
+        "mean": -0.12023598083560409,
+        "spearman_with_trial_median_step_apex": 0.35337243401759527,
+        "p95": 0.7136844360735213
+      },
+      "tilt_roll_rms": {
+        "mean": 1.2570571552418417,
+        "spearman_with_trial_median_step_apex": 0.035557184750733134,
+        "p95": 1.6949377189203267
+      },
+      "release_left_peak": {
+        "mean": 2.778834689499115,
+        "spearman_with_trial_median_step_apex": 0.013929618768328446,
+        "p95": 3.9362259609254178
+      },
+      "vy": {
+        "mean": 0.000246707772409233,
+        "spearman_with_trial_median_step_apex": -0.09237536656891496,
+        "p95": 0.029893545985842745
+      },
+      "head_rate": {
+        "mean": 0.0007442399027851271,
+        "spearman_with_trial_median_step_apex": -0.009530791788856303,
+        "p95": 0.019690948968155934
+      },
+      "vx": {
+        "mean": 0.3436296878498979,
+        "spearman_with_trial_median_step_apex": 0.14222873900293254,
+        "p95": 0.40092347575227416
+      },
+      "trial_median_apex_mm_mean": 97.16166206635535
+    },
+    "all": {
+      "n": 64,
+      "roll_deg": {
+        "mean": -0.04352329676492447,
+        "spearman_with_trial_median_step_apex": 0.2171245421245421,
+        "p95": 1.1026395374763505
+      },
+      "tilt_roll_rms": {
+        "mean": 1.3682242517251322,
+        "spearman_with_trial_median_step_apex": -0.07028388278388278,
+        "p95": 1.9476885782141231
+      },
+      "release_left_peak": {
+        "mean": 2.743420247665016,
+        "spearman_with_trial_median_step_apex": -0.07422161172161171,
+        "p95": 4.189795982115356
+      },
+      "vy": {
+        "mean": -9.65957784031464e-05,
+        "spearman_with_trial_median_step_apex": -0.0016483516483516481,
+        "p95": 0.02897695451617861
+      },
+      "head_rate": {
+        "mean": -0.0009338069183252918,
+        "spearman_with_trial_median_step_apex": 0.10128205128205126,
+        "p95": 0.017477217918491047
+      },
+      "vx": {
+        "mean": 0.3458504953615678,
+        "spearman_with_trial_median_step_apex": 0.09725274725274725,
+        "p95": 0.4141691403637329
+      },
+      "trial_median_apex_mm_mean": 95.9604870295152
+    }
+  },
+  "first_stop_worst_frame": {
+    "index": 2242,
+    "roll_deg": -8.635531949231275,
+    "pitch_deg": 7.758002413851206,
+    "hip_deg": -6.3057399247824915,
+    "yaw_frame_ankle_spacing_m": 0.45081110932230467,
+    "tilt_squared": 0.040355876664412316,
+    "weighted_before_dt": {
+      "-2": -0.08071175332882463,
+      "-4": -0.16142350665764926,
+      "-8": -0.3228470133152985
+    }
+  },
+  "recommendation": {
+    "baseline_run": "2026-12-04_22-24-06",
+    "single_changed_weight": {
+      "flat_orientation_l2": [
+        -2,
+        -4
+      ]
+    },
+    "keep": {
+      "track_lin_vel_xy_exp": 5.0,
+      "track_ang_vel_z_exp": 4.0,
+      "feet_air_time": 0.25,
+      "feet_air_time_variance": -10.0,
+      "feet_clearance": 1.0,
+      "bipedal_gait_reward": 2.0,
+      "ang_vel_xy_l2": -0.2,
+      "action_rate_l2": -0.2,
+      "action_smoothness": -0.075,
+      "stop_motion": -3.0
+    },
+    "current_checkout_diff_from_baseline_to_reconcile": {
+      "feet_air_time": [
+        0.5,
+        0.25
+      ],
+      "feet_air_time_variance": [
+        0,
+        -10
+      ]
+    },
+    "status": "advisory_only"
+  },
+  "figure": {
+    "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/evidence/feedback/sim2real-20261205-215406/hardware-reward-comparison.png",
+    "sha256": "68c5d5acedbc489b60369a2837fe4cdddca3ae5d542848611901ff64cf94da45"
+  }
+}

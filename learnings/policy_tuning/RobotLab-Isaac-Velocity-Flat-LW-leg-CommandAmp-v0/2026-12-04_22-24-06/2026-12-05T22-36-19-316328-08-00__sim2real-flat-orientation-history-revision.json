@@ -1,0 +1,1476 @@
+{
+  "algorithm": "CommandConditionedAMPPPO",
+  "analysis": {
+    "confidence": "medium",
+    "direct_parameter_change_supported": false,
+    "summary": "12 月 4 日两份姿态 −8、线速度与偏航跟踪 5/4 的策略都有实机左倾。经镜像目标配对，三场均有左髋更多内收、左小腿更少伸展。晚间最新 02 第二次前进也见相同方向，尚无法区分负载、零位、传动和闭环相位效应。"
+  },
+  "context": {
+    "deployment_fingerprint": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49",
+    "observation_fingerprint": "unknown",
+    "reward_fingerprint": "5cfb15f3dec7ce5ec0c49c7c17a298636d168817697bb545cb92f0e3a5b45278"
+  },
+  "event_id": "sim2real-flat-orientation-history-revision",
+  "event_type": "recommendation",
+  "evidence": {
+    "effective_config": {
+      "effective_config_fingerprint": "33e87a8fe0fa3db01bcd732b20a2d81a77764d2464f82c7531be77ea5b1f3f85",
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/provenance/config-15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107.json",
+      "reward_fingerprint": "5cfb15f3dec7ce5ec0c49c7c17a298636d168817697bb545cb92f0e3a5b45278",
+      "sha256": "15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107"
+    },
+    "outcome": {
+      "reason": "各实测的训练配置和推杆不同，无法隔离姿态权重的因果效应。",
+      "status": "unavailable"
+    }
+  },
+  "next_suggestion": "将 flat_orientation_l2 −2→−4 降为可选独立消融。维持 1205-02 实际训练基线，优先查清并在仿真中复现左右髋膝在相近镜像目标下的跟随差，分别核对零位与静载、负载下的左右响应；以收步左倾峰值和保留净空同时判断效果。",
+  "parameters": {
+    "historical_and_new_field_checks": {
+      "20261204-163043-biped-walking-left-lean-heading": {
+        "archive_manifest": {
+          "path": "/home/young/liufengrong/policy_storage/LW/leg_loco/2026-12-03-21-09-56/archive_manifest.json",
+          "sha256": "784319e0758d73096c23e4bf29c96648761561022ab3fd9b4faeaa015c181d43"
+        },
+        "bouts": [
+          {
+            "comparison": {
+              "1": {
+                "frame_pairs": [
+                  [
+                    1836,
+                    1852
+                  ],
+                  [
+                    1874,
+                    1854
+                  ],
+                  [
+                    1877,
+                    1896
+                  ],
+                  [
+                    1910,
+                    1932
+                  ],
+                  [
+                    1915,
+                    1855
+                  ],
+                  [
+                    1949,
+                    1851
+                  ],
+                  [
+                    1963,
+                    1892
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  1.480027836802203,
+                  -11.365614315302256
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  0.025233950937116032,
+                  -0.5354965883421049
+                ],
+                "n": 7
+              },
+              "2": {
+                "frame_pairs": [
+                  [
+                    1836,
+                    1851
+                  ],
+                  [
+                    1872,
+                    1936
+                  ],
+                  [
+                    1873,
+                    1933
+                  ],
+                  [
+                    1874,
+                    1853
+                  ],
+                  [
+                    1876,
+                    1852
+                  ],
+                  [
+                    1877,
+                    1934
+                  ],
+                  [
+                    1878,
+                    1858
+                  ],
+                  [
+                    1909,
+                    1849
+                  ],
+                  [
+                    1910,
+                    1932
+                  ],
+                  [
+                    1915,
+                    1855
+                  ],
+                  [
+                    1916,
+                    1856
+                  ],
+                  [
+                    1917,
+                    1896
+                  ],
+                  [
+                    1918,
+                    1897
+                  ],
+                  [
+                    1923,
+                    1821
+                  ],
+                  [
+                    1949,
+                    1848
+                  ],
+                  [
+                    1950,
+                    1854
+                  ],
+                  [
+                    1962,
+                    1928
+                  ],
+                  [
+                    1963,
+                    1892
+                  ],
+                  [
+                    1964,
+                    1822
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.3927576217771156,
+                  -9.228238390978424
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.42067508062385595,
+                  -0.556646038010417
+                ],
+                "n": 19
+              },
+              "3": {
+                "frame_pairs": [
+                  [
+                    1836,
+                    1851
+                  ],
+                  [
+                    1872,
+                    1936
+                  ],
+                  [
+                    1873,
+                    1933
+                  ],
+                  [
+                    1874,
+                    1932
+                  ],
+                  [
+                    1876,
+                    1852
+                  ],
+                  [
+                    1877,
+                    1934
+                  ],
+                  [
+                    1878,
+                    1858
+                  ],
+                  [
+                    1909,
+                    1850
+                  ],
+                  [
+                    1910,
+                    1849
+                  ],
+                  [
+                    1911,
+                    1929
+                  ],
+                  [
+                    1915,
+                    1855
+                  ],
+                  [
+                    1916,
+                    1856
+                  ],
+                  [
+                    1917,
+                    1896
+                  ],
+                  [
+                    1918,
+                    1897
+                  ],
+                  [
+                    1923,
+                    1821
+                  ],
+                  [
+                    1949,
+                    1848
+                  ],
+                  [
+                    1950,
+                    1931
+                  ],
+                  [
+                    1957,
+                    1930
+                  ],
+                  [
+                    1960,
+                    1854
+                  ],
+                  [
+                    1961,
+                    1853
+                  ],
+                  [
+                    1962,
+                    1928
+                  ],
+                  [
+                    1963,
+                    1892
+                  ],
+                  [
+                    1964,
+                    1822
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.8176442779270205,
+                  -10.761225554191013
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.8925114353352543,
+                  -0.621338745219102
+                ],
+                "n": 23
+              }
+            },
+            "first_06s_after_release_min_roll_deg": -7.066192610318535,
+            "first_forward_roll_min_deg": -8.084447082825264,
+            "first_last": [
+              1686,
+              1969
+            ],
+            "shank_mean_absolute_drive_torque_left_minus_right_Nm": 10.087533762757207
+          }
+        ],
+        "config": {
+          "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/provenance/config-c60a91288155db51fdcc69380d584a1321c68fdd7c514ef63a82144dc955ef07.json",
+          "sha256": "c60a91288155db51fdcc69380d584a1321c68fdd7c514ef63a82144dc955ef07"
+        },
+        "deployed_onnx": {
+          "path": "/home/young/liufengrong/sim2real_test/docs/reports/20261204-biped-walking-left-lean-heading/context-reference/lw-release-20261204-02/policy/LW/robot_lab/leg_loco/policy.onnx",
+          "sha256": "577955f4247c0bf813e64a3f9e072d8bedffe693c4352ae04bf0c2184ae82ad7"
+        },
+        "field_manifest": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261204-163043-biped-walking-left-lean-heading/manifest.json",
+          "sha256": "57e3d8a1e83b39b2fd0a679afe9d445f75e3898031c1645a15f5161b7651a5a9"
+        },
+        "raw_arrays": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261204-163043-biped-walking-left-lean-heading/analysis/decoded.npz",
+          "sha256": "f99283c6cb6a447b3593b69fec319e86abb30545100f2f71110412a5656fcd8f"
+        },
+        "release": "lw-release-20261204-02",
+        "training_run": "2026-12-03_21-09-56",
+        "weights": {
+          "ang_vel_xy_l2": -0.2,
+          "bipedal_gait_reward": 2.0,
+          "feet_air_time": 0.25,
+          "feet_air_time_variance": null,
+          "feet_clearance": null,
+          "flat_orientation_l2": -8.0,
+          "track_ang_vel_z_exp": 4.0,
+          "track_lin_vel_xy_exp": 5.0
+        }
+      },
+      "20261204-164111-biped-walking-left-lean-heading": {
+        "archive_manifest": {
+          "path": "/home/young/liufengrong/policy_storage/LW/leg_loco/2026-12-02-22-16-01/archive_manifest.json",
+          "sha256": "8f5b308aa70a696991005c8958d5de99505dc6e0d01c6530ad45938ea32d1f22"
+        },
+        "bouts": [
+          {
+            "comparison": {
+              "1": {
+                "frame_pairs": [
+                  [
+                    1895,
+                    2032
+                  ],
+                  [
+                    1900,
+                    2038
+                  ],
+                  [
+                    1940,
+                    2033
+                  ],
+                  [
+                    1978,
+                    1923
+                  ],
+                  [
+                    1979,
+                    1990
+                  ],
+                  [
+                    2018,
+                    1963
+                  ],
+                  [
+                    2052,
+                    1921
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.2293815510226422,
+                  -3.809356521690951
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.0018437241890804249,
+                  -0.09784538708437042
+                ],
+                "n": 7
+              },
+              "2": {
+                "frame_pairs": [
+                  [
+                    1895,
+                    2032
+                  ],
+                  [
+                    1900,
+                    2038
+                  ],
+                  [
+                    1937,
+                    1923
+                  ],
+                  [
+                    1940,
+                    2033
+                  ],
+                  [
+                    1941,
+                    2035
+                  ],
+                  [
+                    1978,
+                    1922
+                  ],
+                  [
+                    1979,
+                    1990
+                  ],
+                  [
+                    2018,
+                    1963
+                  ],
+                  [
+                    2022,
+                    2037
+                  ],
+                  [
+                    2052,
+                    1921
+                  ],
+                  [
+                    2053,
+                    1961
+                  ],
+                  [
+                    2059,
+                    1962
+                  ],
+                  [
+                    2061,
+                    2029
+                  ],
+                  [
+                    2063,
+                    2034
+                  ],
+                  [
+                    2064,
+                    2036
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.322650451165414,
+                  -6.619750130992768
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.3150632506255636,
+                  -0.432607789574602
+                ],
+                "n": 15
+              },
+              "3": {
+                "frame_pairs": [
+                  [
+                    1895,
+                    2032
+                  ],
+                  [
+                    1900,
+                    2038
+                  ],
+                  [
+                    1937,
+                    1923
+                  ],
+                  [
+                    1940,
+                    2033
+                  ],
+                  [
+                    1941,
+                    2035
+                  ],
+                  [
+                    1978,
+                    1921
+                  ],
+                  [
+                    1979,
+                    1990
+                  ],
+                  [
+                    1982,
+                    2039
+                  ],
+                  [
+                    2018,
+                    1963
+                  ],
+                  [
+                    2022,
+                    2037
+                  ],
+                  [
+                    2052,
+                    1961
+                  ],
+                  [
+                    2053,
+                    2030
+                  ],
+                  [
+                    2054,
+                    2031
+                  ],
+                  [
+                    2059,
+                    1962
+                  ],
+                  [
+                    2060,
+                    1922
+                  ],
+                  [
+                    2061,
+                    2029
+                  ],
+                  [
+                    2063,
+                    2034
+                  ],
+                  [
+                    2064,
+                    2036
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.4831805390102053,
+                  -7.092586824086854
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.7486836679196736,
+                  -0.3872261913452601
+                ],
+                "n": 18
+              }
+            },
+            "first_06s_after_release_min_roll_deg": -8.324875302846761,
+            "first_forward_roll_min_deg": -5.543484751379374,
+            "first_last": [
+              1780,
+              2078
+            ],
+            "shank_mean_absolute_drive_torque_left_minus_right_Nm": 5.425982267960258
+          }
+        ],
+        "config": {
+          "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-02_22-16-01/provenance/config-e7a6ec5b20ea63cdb3efaa860b9ffbd1b57c38fc732dfed9c26af439a780350a.json",
+          "sha256": "e7a6ec5b20ea63cdb3efaa860b9ffbd1b57c38fc732dfed9c26af439a780350a"
+        },
+        "deployed_onnx": {
+          "path": "/home/young/liufengrong/sim2real_test/docs/reports/20261204-biped-walking-left-lean-heading/context-reference/lw-release-20261204-01/policy/LW/robot_lab/leg_loco/policy.onnx",
+          "sha256": "83a8dec7dcc0ef9eab5f9db698fe36d70622da46bad0b4bff3403d257179b724"
+        },
+        "field_manifest": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261204-164111-biped-walking-left-lean-heading/manifest.json",
+          "sha256": "ab948754ef1c1fda8cbb7ba832479e87c979632dcf77b8ddc04c2e7a148b38a7"
+        },
+        "raw_arrays": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261204-164111-biped-walking-left-lean-heading/analysis/decoded.npz",
+          "sha256": "80b955d33dc75629248a49bf6c676d783d8714baed0b28ef5c4bee036afe1192"
+        },
+        "release": "lw-release-20261204-01",
+        "training_run": "2026-12-02_22-16-01",
+        "weights": {
+          "ang_vel_xy_l2": -0.1,
+          "bipedal_gait_reward": 2.0,
+          "feet_air_time": 0.25,
+          "feet_air_time_variance": null,
+          "feet_clearance": 1.0,
+          "flat_orientation_l2": -8.0,
+          "track_ang_vel_z_exp": 4.0,
+          "track_lin_vel_xy_exp": 5.0
+        }
+      },
+      "20261204-164414-biped-walking-left-lean-heading": {
+        "archive_manifest": {
+          "path": "/home/young/liufengrong/policy_storage/LW/leg_loco/2026-12-03-21-09-56/archive_manifest.json",
+          "sha256": "784319e0758d73096c23e4bf29c96648761561022ab3fd9b4faeaa015c181d43"
+        },
+        "bouts": [
+          {
+            "comparison": {
+              "1": {
+                "frame_pairs": [
+                  [
+                    1313,
+                    1534
+                  ],
+                  [
+                    1319,
+                    1492
+                  ],
+                  [
+                    1322,
+                    1499
+                  ],
+                  [
+                    1352,
+                    1296
+                  ],
+                  [
+                    1358,
+                    1489
+                  ],
+                  [
+                    1359,
+                    1497
+                  ],
+                  [
+                    1475,
+                    1488
+                  ],
+                  [
+                    1477,
+                    1490
+                  ],
+                  [
+                    1478,
+                    1572
+                  ],
+                  [
+                    1512,
+                    1493
+                  ],
+                  [
+                    1561,
+                    1494
+                  ],
+                  [
+                    1562,
+                    1498
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  3.1200805009157384,
+                  -4.834020850482057
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  0.004371463364416073,
+                  0.04564273912860747
+                ],
+                "n": 12
+              },
+              "2": {
+                "frame_pairs": [
+                  [
+                    1313,
+                    1572
+                  ],
+                  [
+                    1318,
+                    1532
+                  ],
+                  [
+                    1319,
+                    1492
+                  ],
+                  [
+                    1320,
+                    1496
+                  ],
+                  [
+                    1321,
+                    1539
+                  ],
+                  [
+                    1322,
+                    1501
+                  ],
+                  [
+                    1352,
+                    1298
+                  ],
+                  [
+                    1357,
+                    1533
+                  ],
+                  [
+                    1358,
+                    1534
+                  ],
+                  [
+                    1359,
+                    1497
+                  ],
+                  [
+                    1360,
+                    1499
+                  ],
+                  [
+                    1361,
+                    1540
+                  ],
+                  [
+                    1475,
+                    1536
+                  ],
+                  [
+                    1476,
+                    1487
+                  ],
+                  [
+                    1477,
+                    1490
+                  ],
+                  [
+                    1478,
+                    1535
+                  ],
+                  [
+                    1479,
+                    1337
+                  ],
+                  [
+                    1480,
+                    1338
+                  ],
+                  [
+                    1512,
+                    1493
+                  ],
+                  [
+                    1513,
+                    1296
+                  ],
+                  [
+                    1514,
+                    1488
+                  ],
+                  [
+                    1515,
+                    1531
+                  ],
+                  [
+                    1520,
+                    1295
+                  ],
+                  [
+                    1521,
+                    1537
+                  ],
+                  [
+                    1522,
+                    1500
+                  ],
+                  [
+                    1560,
+                    1489
+                  ],
+                  [
+                    1561,
+                    1494
+                  ],
+                  [
+                    1562,
+                    1498
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  3.198926903705952,
+                  -6.426716235361758
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.1289505259433398,
+                  -0.4359568264729217
+                ],
+                "n": 28
+              },
+              "3": {
+                "frame_pairs": [
+                  [
+                    1313,
+                    1572
+                  ],
+                  [
+                    1318,
+                    1532
+                  ],
+                  [
+                    1319,
+                    1492
+                  ],
+                  [
+                    1320,
+                    1461
+                  ],
+                  [
+                    1321,
+                    1539
+                  ],
+                  [
+                    1322,
+                    1499
+                  ],
+                  [
+                    1323,
+                    1500
+                  ],
+                  [
+                    1352,
+                    1298
+                  ],
+                  [
+                    1353,
+                    1531
+                  ],
+                  [
+                    1357,
+                    1533
+                  ],
+                  [
+                    1358,
+                    1534
+                  ],
+                  [
+                    1359,
+                    1496
+                  ],
+                  [
+                    1360,
+                    1498
+                  ],
+                  [
+                    1361,
+                    1540
+                  ],
+                  [
+                    1475,
+                    1536
+                  ],
+                  [
+                    1476,
+                    1487
+                  ],
+                  [
+                    1477,
+                    1490
+                  ],
+                  [
+                    1478,
+                    1535
+                  ],
+                  [
+                    1479,
+                    1337
+                  ],
+                  [
+                    1480,
+                    1338
+                  ],
+                  [
+                    1512,
+                    1493
+                  ],
+                  [
+                    1513,
+                    1296
+                  ],
+                  [
+                    1514,
+                    1295
+                  ],
+                  [
+                    1515,
+                    1489
+                  ],
+                  [
+                    1520,
+                    1488
+                  ],
+                  [
+                    1521,
+                    1537
+                  ],
+                  [
+                    1522,
+                    1501
+                  ],
+                  [
+                    1560,
+                    1530
+                  ],
+                  [
+                    1561,
+                    1494
+                  ],
+                  [
+                    1562,
+                    1497
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  3.2974896558014275,
+                  -6.078411193982902
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.18525920513527167,
+                  -0.23152155625809126
+                ],
+                "n": 30
+              }
+            },
+            "first_06s_after_release_min_roll_deg": -5.8006848276632414,
+            "first_forward_roll_min_deg": -7.688847180590891,
+            "first_last": [
+              1246,
+              1577
+            ],
+            "shank_mean_absolute_drive_torque_left_minus_right_Nm": 7.610809188291251
+          }
+        ],
+        "config": {
+          "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/provenance/config-c60a91288155db51fdcc69380d584a1321c68fdd7c514ef63a82144dc955ef07.json",
+          "sha256": "c60a91288155db51fdcc69380d584a1321c68fdd7c514ef63a82144dc955ef07"
+        },
+        "deployed_onnx": {
+          "path": "/home/young/liufengrong/sim2real_test/docs/reports/20261204-biped-walking-left-lean-heading/context-reference/lw-release-20261204-02/policy/LW/robot_lab/leg_loco/policy.onnx",
+          "sha256": "577955f4247c0bf813e64a3f9e072d8bedffe693c4352ae04bf0c2184ae82ad7"
+        },
+        "field_manifest": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261204-164414-biped-walking-left-lean-heading/manifest.json",
+          "sha256": "9388713d2f84380fc8e2e56c9c798e6c1966f043ebb4651e201c0ecbe753ad91"
+        },
+        "raw_arrays": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261204-164414-biped-walking-left-lean-heading/analysis/decoded.npz",
+          "sha256": "a3217b567429bdf78099a0ee0ab0b0fe1b0da1dbb7dd9526c3e54af3ab9bd856"
+        },
+        "release": "lw-release-20261204-02",
+        "training_run": "2026-12-03_21-09-56",
+        "weights": {
+          "ang_vel_xy_l2": -0.2,
+          "bipedal_gait_reward": 2.0,
+          "feet_air_time": 0.25,
+          "feet_air_time_variance": null,
+          "feet_clearance": null,
+          "flat_orientation_l2": -8.0,
+          "track_ang_vel_z_exp": 4.0,
+          "track_lin_vel_xy_exp": 5.0
+        }
+      },
+      "20261205-215406-biped-walking-left-hip-adduction": {
+        "archive_manifest": {
+          "path": "/home/young/liufengrong/policy_storage/LW/leg_loco/2026-12-04-22-24-06/archive_manifest.json",
+          "sha256": "aa53023d1934848f5a7eb990376a7b1b0ddc5b37ead7f5c7817b7283e3b148bd"
+        },
+        "bouts": [
+          {
+            "comparison": {
+              "1": {
+                "frame_pairs": [],
+                "mean_actual_left_minus_mirrored_right_deg": null,
+                "mean_target_left_minus_mirrored_right_deg": null,
+                "n": 0
+              },
+              "2": {
+                "frame_pairs": [
+                  [
+                    2183,
+                    2160
+                  ],
+                  [
+                    2215,
+                    2163
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.010835012408434,
+                  -10.261840133567237
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  0.08206771108546551,
+                  1.1045918529527938
+                ],
+                "n": 2
+              },
+              "3": {
+                "frame_pairs": [
+                  [
+                    2175,
+                    2161
+                  ],
+                  [
+                    2182,
+                    2159
+                  ],
+                  [
+                    2183,
+                    2160
+                  ],
+                  [
+                    2215,
+                    2163
+                  ],
+                  [
+                    2217,
+                    2156
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.343071806091862,
+                  -9.175544991363065
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.2763158151370533,
+                  -0.09033608196259593
+                ],
+                "n": 5
+              }
+            },
+            "first_06s_after_release_min_roll_deg": -8.635531949231275,
+            "first_forward_roll_min_deg": -6.69500915906094,
+            "first_last": [
+              2133,
+              2219
+            ],
+            "shank_mean_absolute_drive_torque_left_minus_right_Nm": 9.991439117782418
+          },
+          {
+            "comparison": {
+              "1": {
+                "frame_pairs": [
+                  [
+                    2618,
+                    2717
+                  ],
+                  [
+                    2660,
+                    2760
+                  ],
+                  [
+                    2661,
+                    2758
+                  ],
+                  [
+                    2662,
+                    2716
+                  ],
+                  [
+                    2663,
+                    2799
+                  ],
+                  [
+                    2665,
+                    2795
+                  ],
+                  [
+                    2701,
+                    2685
+                  ],
+                  [
+                    2702,
+                    2683
+                  ],
+                  [
+                    2703,
+                    2798
+                  ],
+                  [
+                    2704,
+                    2759
+                  ],
+                  [
+                    2776,
+                    2755
+                  ],
+                  [
+                    2781,
+                    2684
+                  ],
+                  [
+                    2782,
+                    2757
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.918752093609886,
+                  -5.328047732616858
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  0.19508018527973575,
+                  -0.00833808477908458
+                ],
+                "n": 13
+              },
+              "2": {
+                "frame_pairs": [
+                  [
+                    2618,
+                    2717
+                  ],
+                  [
+                    2620,
+                    2644
+                  ],
+                  [
+                    2621,
+                    2759
+                  ],
+                  [
+                    2660,
+                    2760
+                  ],
+                  [
+                    2661,
+                    2758
+                  ],
+                  [
+                    2662,
+                    2716
+                  ],
+                  [
+                    2663,
+                    2799
+                  ],
+                  [
+                    2664,
+                    2643
+                  ],
+                  [
+                    2665,
+                    2795
+                  ],
+                  [
+                    2701,
+                    2645
+                  ],
+                  [
+                    2702,
+                    2683
+                  ],
+                  [
+                    2703,
+                    2798
+                  ],
+                  [
+                    2704,
+                    2756
+                  ],
+                  [
+                    2776,
+                    2755
+                  ],
+                  [
+                    2777,
+                    2685
+                  ],
+                  [
+                    2778,
+                    2718
+                  ],
+                  [
+                    2779,
+                    2598
+                  ],
+                  [
+                    2781,
+                    2684
+                  ],
+                  [
+                    2782,
+                    2757
+                  ],
+                  [
+                    2783,
+                    2796
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.9026063670506423,
+                  -5.32981517541439
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  0.15286289930908228,
+                  0.13812554954733258
+                ],
+                "n": 20
+              },
+              "3": {
+                "frame_pairs": [
+                  [
+                    2616,
+                    2685
+                  ],
+                  [
+                    2617,
+                    2717
+                  ],
+                  [
+                    2618,
+                    2757
+                  ],
+                  [
+                    2619,
+                    2683
+                  ],
+                  [
+                    2620,
+                    2644
+                  ],
+                  [
+                    2621,
+                    2760
+                  ],
+                  [
+                    2624,
+                    2763
+                  ],
+                  [
+                    2660,
+                    2795
+                  ],
+                  [
+                    2661,
+                    2715
+                  ],
+                  [
+                    2662,
+                    2716
+                  ],
+                  [
+                    2663,
+                    2643
+                  ],
+                  [
+                    2664,
+                    2754
+                  ],
+                  [
+                    2665,
+                    2761
+                  ],
+                  [
+                    2700,
+                    2797
+                  ],
+                  [
+                    2701,
+                    2645
+                  ],
+                  [
+                    2702,
+                    2799
+                  ],
+                  [
+                    2703,
+                    2759
+                  ],
+                  [
+                    2704,
+                    2756
+                  ],
+                  [
+                    2776,
+                    2755
+                  ],
+                  [
+                    2777,
+                    2798
+                  ],
+                  [
+                    2778,
+                    2718
+                  ],
+                  [
+                    2779,
+                    2598
+                  ],
+                  [
+                    2781,
+                    2684
+                  ],
+                  [
+                    2782,
+                    2758
+                  ],
+                  [
+                    2783,
+                    2796
+                  ]
+                ],
+                "mean_actual_left_minus_mirrored_right_deg": [
+                  2.5083077424928106,
+                  -5.533301263997678
+                ],
+                "mean_target_left_minus_mirrored_right_deg": [
+                  -0.22373273296259127,
+                  -0.9685197314775428
+                ],
+                "n": 25
+              }
+            },
+            "first_06s_after_release_min_roll_deg": -4.040302429491858,
+            "first_forward_roll_min_deg": -5.643851771995623,
+            "first_last": [
+              2548,
+              2810
+            ],
+            "shank_mean_absolute_drive_torque_left_minus_right_Nm": 4.385576777585106
+          }
+        ],
+        "config": {
+          "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/provenance/config-15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107.json",
+          "sha256": "15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107"
+        },
+        "deployed_onnx": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+          "sha256": "9fe9f11b50ec1e4022285768969b46236c481b2d218a3b33b908f2a1486c449c"
+        },
+        "field_manifest": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/manifest.json",
+          "sha256": "ade309da73dd56ff1bc45023598a30ee64087088d93ea0b05e4c022b0ead05e8"
+        },
+        "raw_arrays": {
+          "path": "/home/young/liufengrong/sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/analysis/decoded.npz",
+          "sha256": "247137cda0b791b1c6ac6617072e708a9536b95ff58bb91927f27b2bac4265d7"
+        },
+        "release": "lw-release-20261205-02",
+        "training_run": "2026-12-04_22-24-06",
+        "weights": {
+          "ang_vel_xy_l2": -0.2,
+          "bipedal_gait_reward": 2.0,
+          "feet_air_time": 0.25,
+          "feet_air_time_variance": -10.0,
+          "feet_clearance": 1.0,
+          "flat_orientation_l2": -2.0,
+          "track_ang_vel_z_exp": 4.0,
+          "track_lin_vel_xy_exp": 5.0
+        }
+      }
+    },
+    "matched_method": "各场次分别配对两脚较低的时段。URDF 与足部碰撞网格、IMU 姿态、编码器重建两脚最低点，连续三帧一侧低于另一侧超过 20 mm，三帧跨度低于 55 ms。左、右较低帧的镜像髋膝两个目标分别相差不超过 1、2 或 3 度。先最大化一对一配对数，再最小化两角目标差平方和，不使用反馈筛选。正髋差表示左侧更内收，负膝差表示左侧少伸展。配对帧有时间相关性，较低足的受力与接触状态未知。",
+    "revises_recommendation_in": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/2026-12-05T22-28-05-140023-08-00__sim2real-20261205-215406-step-height-roll.json",
+      "sha256": "8697c377495870500570032a29657abb17205dd117200f5c8d0dc0a452a7440a"
+    },
+    "sim_reference": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-left-lean/report.md",
+      "sha256": "6574390d1e93127cf687c7314c671bf50f9317420a8c10bd3f75b2740e2a9363"
+    }
+  },
+  "recorded_at": "2026-12-05T22:36:19.316328+08:00",
+  "run_id": "2026-12-04_22-24-06",
+  "run_identity": {
+    "algorithm": "CommandConditionedAMPPPO",
+    "backend": "rsl_rl",
+    "config_files": [
+      {
+        "path": "rsl_rl/rsl_rl/algorithms/amp_ppo.py",
+        "sha256": "577f3103b321f1d39cfd5581a24ee3ea4dbc813cc7953ba5999a9b8765e12ba1"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/algorithms/command_conditioned_amp_ppo.py",
+        "sha256": "98fa996e6706af430c03bdd3a752a678317e333b8131ecb8da2514c0f5914846"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/modules/__init__.py",
+        "sha256": "fadaccc4c6747c9763da086af3cbd9e15d53fbeaa2d469191a4b4b431bf7362a"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/modules/actor_critic.py",
+        "sha256": "12e8124ea5f75bd2bc79bb35f02d760b90249c9a8fcee1d6f7ef30d55f94c43e"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/modules/actor_critic_command_amp.py",
+        "sha256": "b5935d4b9dbcb22695e27c708ed2ea9c1b25f5afc1db437ecadd364b1fb30829"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/modules/discriminator.py",
+        "sha256": "4aacc03bc0b47563e4e579803b6e2b7dce0bf53599665a06d5c8529323ae3d19"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/networks/mlp.py",
+        "sha256": "ea52cb5b27e6d986731ac657bcc37f8b74a1e5630e8a8fb323986ed2b6c01b23"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/runners/on_policy_runner_amp.py",
+        "sha256": "a2a7bdd7f99b4579318580709f1c211372f548fbf95b561f9e1885b981443871"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/storage/replay_buffer.py",
+        "sha256": "e3740483cf89193da1adde4d79c2f701030f0d2204b6f20c37c67e748dfbc366"
+      },
+      {
+        "path": "rsl_rl/rsl_rl/utils/command_amp_loader.py",
+        "sha256": "20f5da4c63d93434a70e7d472b02d6460650472fc4acdc3338a38bef6a9e4005"
+      },
+      {
+        "path": "scripts/reinforcement_learning/rsl_rl/cli_args.py",
+        "sha256": "2157a09501d793778420a9b1e934851b6622cdf165f1e4549cb134dd081d7640"
+      },
+      {
+        "path": "scripts/reinforcement_learning/rsl_rl/train.py",
+        "sha256": "95a4a317d71089d9658b85a8048c857fe3990ff5fbf8a558d5e258fdd308f808"
+      },
+      {
+        "path": "scripts/start_command_amp.sh",
+        "sha256": "e4f654395b1451cab1e3bf5b9fa5a8164fddc7f462f10395bfa9d551b08cc27d"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/assets/LW.py",
+        "sha256": "efecd732278bd1e269ae6ccef49667a51751956594cd900ae1f3ed6a75089ec2"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/datasets/LW/lw_grid153_125hz_tracking_002_heading_velocity/SHA256SUMS",
+        "sha256": "207112567fa5a31e862f3882205d6d45e4822570cfde09c81c12f16bf9d21f44"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/__init__.py",
+        "sha256": "3fe89a1738d8a7ff3647ac18d942068589eac90be76512bbe6754eb4eda1cac0"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/agents/rsl_rl_amp_cfg.py",
+        "sha256": "544a2b0fea363baa3c74bc3c5593a81bcbc3ac01284d1c3a8fa0c7594809b173"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py",
+        "sha256": "f7c3ca8db8c86333175668c12b3d42dcc1e17098e61a8ea05c3db4d9a7abee6b"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py",
+        "sha256": "8f24057abdc789dfc7a99334fbc92070b58e6e2bbe9a0be0ed044fae2bf2d80d"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/commands.py",
+        "sha256": "cbef0be6f54f1310b1aad67dff32a8d9374570b428cc5ab55e116704b5ba9b59"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/curriculums.py",
+        "sha256": "3d059fe3fc5d137002b17281a5612a12b2268576457dae93e3899c2dce84c79b"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/foot_rewards.py",
+        "sha256": "3e1379bd0fe150b0c430b92211675b61e7192bc5a2c46c6b220d4ebfab85b00c"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/observations.py",
+        "sha256": "7f99f99d5f5d40277d6fe19a03dfba7ef3310e6fd5b3041a156a99f287258cd8"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py",
+        "sha256": "6227327e1c37c10ddf25d3f5311994fe56b29fed9849700097e23bcb9652072c"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/symmetry/lw_leg.py",
+        "sha256": "a14f495e220cbf556d722fe0871f09850390e6206c51bfccbabe754b8f97b3d3"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/terrains/terrains_cfg.py",
+        "sha256": "f21b6a5494904f6fc399fd12cc4535a98d138854400ebbe6a5b89f5ed69a9a8f"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/velocity_env_cfg.py",
+        "sha256": "950976673ae9543ad6c0c4f84d51975309a85633a255efa3ff67bee7ffc87330"
+      },
+      {
+        "path": "source/robot_lab/robot_lab/utils/wrappers/rsl_rl/rl_amp_cfg.py",
+        "sha256": "a763137f95f55f341789d1c393499a515e5976a1119bc2152ef26bc6e645747f"
+      }
+    ],
+    "host_id": "younghit",
+    "identity_sha256": "345549f4224ba77f3d472bff541d995c9f9419db8e5727079be05e4360ac0d37",
+    "run_id": "2026-12-04_22-24-06",
+    "runner": "OnPolicyRunnerAmp",
+    "seed": 42,
+    "source": {
+      "branch": "main",
+      "diff_sha256": "389ca20ede63e3046c0d5d0109334605ffc43fe00b62f8544bf5f3c6811bc85d",
+      "dirty": true,
+      "dirty_paths": [
+        "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py"
+      ],
+      "head": "cc708d2ade9313cc51c52c0498ae2e585a3d0861",
+      "patch_evidence": null,
+      "repository_root": "/home/young/liufengrong/robot_lab"
+    },
+    "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+    "training": {
+      "command": [
+        "python",
+        "scripts/reinforcement_learning/rsl_rl/train.py",
+        "--task=RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+        "--log_project_name=LW_leg_locomotion_command_amp",
+        "--logger=wandb",
+        "--num_envs=4096",
+        "--headless"
+      ],
+      "hydra_overrides": []
+    },
+    "version": 2
+  },
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "version": 4
+}
