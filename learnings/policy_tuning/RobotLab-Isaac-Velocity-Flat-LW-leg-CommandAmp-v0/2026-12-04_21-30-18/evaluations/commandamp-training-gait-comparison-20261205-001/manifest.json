@@ -1,0 +1,123 @@
+{
+  "batch_id": "commandamp-training-gait-comparison-20261205-001",
+  "cases": [
+    {
+      "attempt_id": "native-natural-42-a01",
+      "console": null,
+      "result": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evaluations/commandamp-round-compare-20261205-001/raw/native-natural-42-a01/result.json",
+        "sha256": "2713999aada4905302c26d8c64cd959ecb094281a8666d0e5f6ea51634e70724"
+      },
+      "scenario": {
+        "command_schedule": [],
+        "duration_steps": 2000,
+        "num_envs": 64,
+        "scenario_id": "natural-42-local",
+        "scenario_overrides": {},
+        "seed": 42
+      },
+      "status": "completed"
+    },
+    {
+      "attempt_id": "native-turn-42-a01",
+      "console": null,
+      "result": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evaluations/commandamp-round-compare-20261205-001/raw/native-turn-42-a01/result.json",
+        "sha256": "96dc3bedcb1ea69d202d06544198df222e83dc3ef8a61f27c39802098cfb9767"
+      },
+      "scenario": {
+        "command_schedule": [
+          {
+            "command": [
+              0,
+              0,
+              0
+            ],
+            "end_step": 49,
+            "start_step": 0
+          },
+          {
+            "command": [
+              0,
+              0,
+              0.35
+            ],
+            "end_step": 249,
+            "start_step": 50
+          }
+        ],
+        "duration_steps": 250,
+        "num_envs": 16,
+        "scenario_id": "archive-turn",
+        "scenario_overrides": {},
+        "seed": 42
+      },
+      "status": "completed"
+    }
+  ],
+  "contract": null,
+  "layout_version": 2,
+  "notes": [
+    "**两轮比较。** 12 月 4 日 21:30 与 12 月 3 日 21:09 均取保存迭代 50,000 的最终策略。两轮的 TensorBoard 各有 50,000 个任务回报采样点，覆盖步号 0–49,999。两轮使用相同训练种子 42、4,096 个并行环境和逐字节相同的训练器配置。操作者已确认各自使用启动脚本且无附加参数。本轮训练提交为 `cc199594`，评估提交为 `846b9803`，相关训练源码一致。随机指令、固定指令及实机遥控输入在仿真中给出了不同的适用范围。",
+    "**训练末段。** 下表取第 45,000 至 49,999 轮的均值。前 5,000 轮是指紧邻该窗口的第 40,000 至 44,999 轮。\n\n| 训练日志指标 | 12 月 3 日 | 12 月 4 日 |\n| --- | ---: | ---: |\n| 任务回报 | 148.42 | 220.82 |\n| 混合回报 | 52.06 | 72.04 |\n| 其中已加权 AMP 风格回报 | 7.53 | 5.80 |\n| 平均回合长度，最大 1,000 步 | 998.40 | 998.99 |\n| 日志平面速度误差 | 0.648 | 0.516 |\n| 日志偏航角速度误差 | 0.344 | 0.308 |\n| 线速度跟踪奖励除以自身权重 | 0.651 | 0.743 |\n| 偏航跟踪奖励除以自身权重 | 0.716 | 0.763 |\n\n本轮前一窗口的任务回报为 220.51，末段增幅约 0.14%。线速度与偏航跟踪权重分别从 5 调至 7.5、从 4 调至 6，去除乘数后两项跟踪得分仍提高。新启用的足端净空奖励（权重 +1，目标 0.10 m）在末段贡献 +0.443，腾空与接触时长方差（权重 −10）贡献 −0.423。后者比较两脚上次腾空和接触时长，时长上限为 0.5 s。两轮的判别器独立训练，风格回报仅作记录。每个配置仅有一个训练种子，四项变化的单独作用仍待隔离。",
+    "**随机指令与短时转向。** 两轮均复用相同场景、种子 42、仿真步长和评估协议，均通过完整遥测与结果校验。随机指令为 64 个环境各 2,000 步，两个策略均有 128 次正常超时、0 次非法接触终止。0 号环境的 2,000 帧指令逐帧相同。\n\n| 随机指令指标 | 12 月 3 日 | 12 月 4 日 |\n| --- | ---: | ---: |\n| 平面速度 RMSE（m/s） | 0.2703 | 0.2269 |\n| 偏航角速度 RMSE（rad/s） | 0.2179 | 0.1804 |\n| 横滚与俯仰角速度合量 RMS（rad/s） | 0.550 | 0.610 |\n| 机身垂直速度 RMS（m/s） | 0.105 | 0.124 |\n| 足关节超过配置标称速度的采样数 | 217 | 366 |\n\n超速仅出现在左右足关节，分母为全部关节的 1,280,000 个采样，左右足关节各有 128,000 个采样。相同的短时原地左转用 16 个环境先站 1 s，再给 +0.35 rad/s 共 4 s，偏航 RMSE 从 0.1814 降至 0.1622 rad/s。",
+    "**固定指令。** 18 组指令、物理种子 42 和 137、每个种子每组 32 个环境。两轮的实际指令以及初始关节位置、根姿态与速度、质量、质心、刚度、阻尼逐项一致。速度取第 4–10 s。上一轮有 1 条在指令开始前出现非法接触，本轮为 0，各 1,152 条轨迹。\n\n| 指令 | 12 月 3 日实得 | 12 月 4 日实得 |\n| --- | ---: | ---: |\n| 前进 +0.20 m/s | +0.167 | +0.137 |\n| 前进 +0.35 m/s | +0.305 | +0.279 |\n| 前进 +0.40 m/s | +0.353 | +0.336 |\n| 前进 +0.80 m/s | +0.682 | +0.708 |\n| 倒走 −0.40 m/s | −0.306 | −0.356 |\n| 倒走 −0.80 m/s | −0.609 | −0.695 |\n| 前进 +0.40 m/s 时左转指令 +0.35 rad/s，实得航向变化率 | +0.217 | +0.281 |\n| 前进 +0.40 m/s 时右转指令 −0.35 rad/s，实得航向变化率 | −0.236 | −0.306 |\n\n在 +0.35 m/s 直行指令下，本轮稳态均速下降 0.026 m/s，两个物理种子的配对差分别为 −0.031 和 −0.021 m/s。±0.15 rad/s 的小幅原地转向仍很弱，本轮实际航向变化率约 ±0.010 rad/s。高速直行时任一髋内收超过 8° 的稳态环境帧占比随配置上升，+0.80 m/s 从 2.4% 到 8.5%，−0.80 m/s 从 9.4% 到 21.7%。",
+    "**左右换脚。** +0.35 m/s 直行取第 4–16 s，每轮 64 条完整配对轨迹。仿真以单脚垂直接触力超过 5 N 判定接触，先在每条轨迹内比较左右，再对轨迹等权平均。\n\n| 指标 | 12 月 3 日 | 12 月 4 日 |\n| --- | ---: | ---: |\n| 左右平均腾空时长绝对差（ms） | 47.3 | 46.9 |\n| 左右平均接触时长绝对差（ms） | 63.4 | 66.0 |\n| 左脚占双足垂直冲量的比例 | 50.64% | 51.21% |\n| 逐轨迹左脚冲量占比偏离 50% 的绝对差（百分点） | 5.44 | 5.34 |\n| 各自单支撑时，左右髋内收角之差的绝对值（°） | 0.676 | 0.672 |\n| 各自单支撑时，左右膝力矩幅值之差的绝对值（N·m） | 2.99 | 3.34 |\n| 摆动足连杆相对相邻触地帧的抬升（cm） | 8.00 | 9.06 |\n| 稳态机身横滚绝对值 P95（°） | 3.33 | 3.83 |\n\n腾空与接触时长差的两轮配对变化分别为 −0.5 ms、+2.6 ms。在这两个物理种子内重采样，95% 区间分别为 [−8.7, +7.6] 和 [−8.1, +13.8] ms。使用 1 N 和 15 N 复核接触阈值后，仍看不到一致的时序改善。足连杆抬升是由连杆原点相对触地高度计算的代理量。固定指令的仿真单支撑髋角方向偏差仍很小，左减右从 −0.26° 到 −0.19°。两轮的 `penalize_hip_roll_action` 均关闭。",
+    "**实机遥控复演。** 从原始记录读取上一轮发布版本对应的 16:30 和 16:44 两段遥控指令，在原生仿真中复演。全部 18 项初态指纹、逐帧指令均匹配。相同策略留作对照的 16:41 组在两个种子上波形逐值一致。下表比较两轮均完整的配对样本，速度为模拟器航向系真值。\n\n| 首次直行 | 平均指令 m/s | 上一轮均速 m/s | 本轮均速 m/s | 上一轮实机膝力矩幅值左减右 N·m | 上一轮 / 本轮仿真同指标 N·m |\n| --- | ---: | ---: | ---: | ---: | ---: |\n| 16:30，127 对 | 0.315 | 0.251 | 0.231 | +10.09 | −0.56 / −0.11 |\n| 16:44，128 对 | 0.205 | 0.132 | 0.119 | +7.61 | +0.08 / +0.44 |\n\n两段遥控下，本轮的平均绝对横滚分别由 1.27°、0.73° 升至 1.40°、0.89°。16:30 组本轮另有 1 条轨迹在首次前进前发生非法接触终止，上一轮为 0，已单列计数。已有实机配对 PD 结果复核到原始数据，两段在相近镜像目标下左髋多内收 2.39°、3.20°，左膝少伸 9.23°、6.43°。旧策略的仿真也未复现同量级的偏载。当前最新实机记录为 12 月 4 日 16:44，本轮训练从当晚 21:30 开始，缺少本轮实机反馈和独立足底力。"
+  ],
+  "origin": "adopted",
+  "recommendations": [
+    "低速直行与换脚优先时保留 12 月 3 日模型作为对照。若目标是识别时长方差奖励的单独作用，可在其余三项配置固定时，仅对照该奖励关闭与当前 −10 两种设置，复用同一组物理种子和遥控轨迹，比对换脚时长、支撑期髋角、膝力矩和低速跟踪。训练或改参需另行确认。"
+  ],
+  "report": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evaluations/commandamp-training-gait-comparison-20261205-001/report.md",
+    "sha256": "13f3ae04ea69a74b4f53cc6b121f4daed1e1f14b77dd52db4a522a3bce7003b5"
+  },
+  "repository_root": "/home/server/liufengrong/robot_lab",
+  "run_id": "2026-12-04_21-30-18",
+  "status": "sealed",
+  "supporting_evidence": [
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evaluations/commandamp-round-compare-20261204-001/manifest.json",
+      "sha256": "508a0ffe45021951deb7a96d7c08376eb8e38d504668d9eb213ad18aeb6f18a6"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evaluations/commandamp-round-compare-20261205-001/manifest.json",
+      "sha256": "5650df6224c4dfce810221fc83ab181a268dfcbf69d47b226c51e9aa4afd2d15"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/training/reward-windows.json",
+      "sha256": "72930822dec3d8ea0244ac8176ce20a68ba7b478efdc89e581d6f10a73d7e39a"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/training/reward-curves-500iter.csv",
+      "sha256": "91adb0fac04b3ca7a715abe370b58c51fdb5512878b4107679b23e0f9801b875"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/training/reward-curves.png",
+      "sha256": "e5eeacd5433daf8b8f992c187b5ec910ce35f0feea3dff2c2237919f358742c6"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/comparison/fixed-commands.csv",
+      "sha256": "6caaf07d37f7603e8235d6be8ca27ad7f55bedb629c85c76d8d69484669e9796"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/comparison/round-comparison.json",
+      "sha256": "adedb3483bc1306246659941848bce2ded7e2a24874cb32e72a2501928a30924"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/comparison/walking-comparison.png",
+      "sha256": "8d5d7f5af3e802984a22df00c58f900ddb396636ed10ad103ce8fac3fd606130"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/handset-replay/comparison.json",
+      "sha256": "987cde8ff17bc2cd78eaca5a0253ecbe187eef086030a6b34df24b89ccbd3275"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-03_21-09-56/evidence/feedback/sim2real-20261204-matched-target-pd.json",
+      "sha256": "7802e291f427ddafdfe293e31e4356ac966455e18886c4fb96340e1de5f17f52"
+    }
+  ],
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "version": 1
+}
