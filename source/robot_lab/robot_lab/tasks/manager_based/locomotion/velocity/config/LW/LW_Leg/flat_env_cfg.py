@@ -308,9 +308,9 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.undesired_contacts.weight = -5.0
         self.rewards.rew_keep_ankle_pitch_zero_in_air.weight = 0.0
         self.rewards.feet_standing_force_without_cmd.weight = 0.0
-        self.rewards.feet_air_time.weight = 0.25
+        self.rewards.feet_air_time.weight = 0.5
         self.rewards.feet_air_time.params["threshold"] = 0.4
-        self.rewards.feet_air_time_variance.weight = -10.0
+        self.rewards.feet_air_time_variance.weight = -0.0
         self.rewards.feet_height_body.weight = 0.0
         self.rewards.bipedal_gait_reward.weight = 2.0
         self.rewards.feet_clearance.weight = 1.0
