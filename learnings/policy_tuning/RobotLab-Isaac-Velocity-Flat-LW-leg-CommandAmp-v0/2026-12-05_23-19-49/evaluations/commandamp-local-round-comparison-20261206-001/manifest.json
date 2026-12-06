@@ -1,0 +1,117 @@
+{
+  "batch_id": "commandamp-local-round-comparison-20261206-001",
+  "cases": [
+    {
+      "attempt_id": "natural-42-local-a01",
+      "console": null,
+      "result": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evaluations/commandamp-local-native-20261206-001/raw/natural-42-local-a01/result.json",
+        "sha256": "dd4a1a00373d770eca20eb7bcbe5924217de79a8e8b84e6e70344a85b4eeefeb"
+      },
+      "scenario": {
+        "command_schedule": [],
+        "duration_steps": 2000,
+        "num_envs": 64,
+        "scenario_id": "natural-42-local",
+        "scenario_overrides": {},
+        "seed": 42
+      },
+      "status": "completed"
+    },
+    {
+      "attempt_id": "archive-turn-a01",
+      "console": null,
+      "result": {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evaluations/commandamp-local-native-20261206-001/raw/archive-turn-a01/result.json",
+        "sha256": "17630767cf63c5db7143497c8904d5ad37841deb8c2c4df81b6f947122f0ed19"
+      },
+      "scenario": {
+        "command_schedule": [
+          {
+            "command": [
+              0,
+              0,
+              0
+            ],
+            "end_step": 49,
+            "start_step": 0
+          },
+          {
+            "command": [
+              0,
+              0,
+              0.35
+            ],
+            "end_step": 249,
+            "start_step": 50
+          }
+        ],
+        "duration_steps": 250,
+        "num_envs": 16,
+        "scenario_id": "archive-turn",
+        "scenario_overrides": {},
+        "seed": 42
+      },
+      "status": "completed"
+    }
+  ],
+  "contract": null,
+  "layout_version": 2,
+  "notes": [
+    "本机同算法两次 50000 轮检查点，2026-12-04_22-24-06 → 2026-12-05_23-19-49。实际训练提交 5937ff3，用户确认默认脚本启动。有效 YAML 中跟踪权重均为 5/4，姿态权重 −2 → −8，腾空时长方差 −10 → 关闭，任务奖励混合 0.30 → 0.35。当前评估器载入的仓库默认奖励与训练时有差别；动作推理、物理与重置配置沿用相同口径，按物理量比较。",
+    "训练末 5000 轮的平均回报 149.03 → 160.63。奖励定义同时变动，按权重还原的姿态项从 0.00648 降至 0.00543。训练偏航误差 0.375 → 0.357，平面速度误差 0.702 → 0.692。最新的平均回报在 40000–44999 与 45000–49999 两个窗口分别为 160.01 和 160.63。AMP 日志及各窗口详见下方证据。",
+    "Native 随机指令 64 环境 2000 步，平面跟踪 RMSE 0.290 → 0.289 m/s，偏航 0.227 → 0.233 rad/s，倾斜 RMS 0.070 → 0.067 rad。短时原地左转 +0.35，16 环境 250 步，偏航 RMSE 0.272 → 0.237 rad/s，0 号环境四秒航向变化 37.0° → 59.0°，指令积分 80.2°。",
+    "固定对照沿用上一轮原始数据与相同探针，18 指令各 32 环境 × 两个种子。每条先静站 2 s，执行 14 s，回零 2 s。取整段第 4–10 s 的无复位轨迹，归零后前 0.6 s 统计左倾。总非法接触 1 → 0，最新有效稳态轨迹 1152/1152。匹配初始状态逐块差异见 fixed-comparison.json，静站组无合格抬脚时净空记缺失。\n\n| 固定指令 | 前向 m/s | 世界航向 rad/s | 机身偏航 rad/s | 横向绝对速度 m/s | 横滚 RMS ° | 摆动净空峰值 mm | 收步左倾峰值 P95 ° |\n|---|---:|---:|---:|---:|---:|---:|---:|\n| stand | -0.001 → -0.000 | -0.000 → -0.000 | 0.013 → 0.013 | 0.001 → 0.002 | 0.37 → 0.61 | — → 11.7 | 0.73 → 1.31 |\n| forward-20 | 0.227 → 0.199 | 0.001 → -0.000 | 0.013 → 0.012 | 0.299 → 0.302 | 1.29 → 1.49 | 97.8 → 101.4 | 3.98 → 3.35 |\n| reverse-20 | -0.147 → -0.164 | 0.002 → 0.004 | 0.013 → 0.015 | 0.302 → 0.307 | 1.80 → 1.91 | 96.2 → 100.3 | 5.10 → 4.81 |\n| forward-35 | 0.346 → 0.317 | -0.001 → -0.002 | 0.010 → 0.010 | 0.297 → 0.299 | 1.37 → 1.55 | 96.0 → 100.5 | 4.19 → 3.13 |\n| forward-40 | 0.380 → 0.353 | -0.003 → -0.004 | 0.009 → 0.007 | 0.291 → 0.291 | 1.61 → 1.76 | 92.0 → 96.1 | 4.70 → 3.41 |\n| reverse-40 | -0.302 → -0.332 | 0.000 → -0.002 | 0.010 → 0.007 | 0.310 → 0.314 | 1.87 → 1.91 | 98.0 → 104.0 | 5.09 → 4.85 |\n| forward-80 | 0.756 → 0.721 | -0.001 → -0.010 | 0.008 → -0.001 | 0.297 → 0.290 | 4.33 → 3.33 | 89.5 → 95.0 | 7.85 → 6.36 |\n| reverse-80 | -0.575 → -0.632 | -0.002 → -0.001 | 0.004 → 0.005 | 0.319 → 0.319 | 1.93 → 2.10 | 97.9 → 103.5 | 6.14 → 5.84 |\n| pure-left-15 | 0.017 → 0.009 | 0.015 → 0.028 | 0.019 → 0.029 | 0.299 → 0.300 | 1.78 → 1.81 | 96.0 → 98.5 | 4.68 → 4.22 |\n| pure-right-15 | 0.039 → 0.022 | -0.014 → -0.019 | 0.004 → 0.002 | 0.303 → 0.305 | 1.51 → 1.69 | 100.1 → 102.5 | 4.91 → 4.52 |\n| pure-left-25 | 0.026 → 0.025 | 0.055 → 0.082 | 0.053 → 0.077 | 0.297 → 0.297 | 1.64 → 1.93 | 98.9 → 100.4 | 5.12 → 3.83 |\n| pure-right-25 | 0.034 → 0.024 | -0.041 → -0.068 | -0.019 → -0.043 | 0.303 → 0.303 | 1.53 → 1.74 | 101.3 → 103.0 | 5.48 → 4.68 |\n| pure-left-35 | 0.030 → 0.022 | 0.126 → 0.203 | 0.121 → 0.196 | 0.299 → 0.299 | 1.64 → 2.08 | 102.0 → 101.6 | 4.87 → 3.87 |\n| pure-right-35 | 0.044 → 0.035 | -0.109 → -0.183 | -0.086 → -0.157 | 0.302 → 0.298 | 1.62 → 2.06 | 102.1 → 101.9 | 4.75 → 4.22 |\n| forward-left-35 | 0.383 → 0.357 | 0.172 → 0.226 | 0.166 → 0.214 | 0.293 → 0.293 | 2.51 → 2.61 | 92.3 → 100.4 | 6.75 → 6.81 |\n| forward-right-35 | 0.396 → 0.347 | -0.176 → -0.229 | -0.153 → -0.206 | 0.297 → 0.297 | 2.33 → 2.62 | 95.9 → 100.8 | 4.05 → 4.72 |\n| reverse-left-35 | -0.326 → -0.344 | 0.128 → 0.179 | 0.125 → 0.170 | 0.305 → 0.303 | 1.96 → 2.21 | 102.0 → 101.5 | 4.99 → 5.24 |\n| reverse-right-35 | -0.322 → -0.329 | -0.113 → -0.163 | -0.090 → -0.137 | 0.309 → 0.310 | 2.08 → 2.29 | 101.5 → 102.7 | 5.98 → 6.49 |",
+    "后退 −0.40 的有效摆动次数每秒 2.22 → 2.21，同脚连续落脚比例 0.011 → 0.010。原地 −0.35 同脚连续落脚比例 0.000 → 0.006。有效摆动以两端接触力、三帧以上非接触和足底峰值达到 10 mm 判定。净空取每轨迹有效摆动峰值中位数后跨环境平均。实机左倾仍须该模型的实测记录验证。首次自定义探针进程在 Kit 初始化时退出，缩短启动命令后用同一探针重跑，完整数据来自重跑。",
+    "训练末 5000 轮任务回报 149.03 → 160.63，混合回报 52.35 → 63.21，加权风格贡献 7.64 → 6.99；混合比例改变，加权风格贡献不能用来单独判断模仿质量。步态相位奖励 −0.530 → −0.522，净空奖励 0.645 → 0.654。"
+  ],
+  "origin": "adopted",
+  "recommendations": [],
+  "report": {
+    "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evaluations/commandamp-local-round-comparison-20261206-001/report.md",
+    "sha256": "ef22579d372d735f4b59fe6b283ff3c49d42a9fa21667134db5f647b9485b455"
+  },
+  "repository_root": "/home/young/liufengrong/robot_lab",
+  "run_id": "2026-12-05_23-19-49",
+  "status": "sealed",
+  "supporting_evidence": [
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/training/amp-and-posture.json",
+      "sha256": "f6b8e894331f3a8a4f5475befc06f1d4a22370fa44f5104c31c886fcc3eaf453"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/training/amp-and-posture.png",
+      "sha256": "40f775a851fcfcfe8010880350675cf5988c8dbded1ee07fc6fa6b5737f6563d"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/training/reward-comparison.png",
+      "sha256": "8cfa9a133babdd3ca551a7e0b6ec810ffae5e493391a1714aab2fc54dab50706"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/training/reward-windows.json",
+      "sha256": "eaf8fa1c30bfbcfecd495184b87f9ff4f71562a8da73d21126160d8d6ceceb83"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/round-comparison/motion-comparison.png",
+      "sha256": "eba72f5a43c506b79dafa13e916edbfd93a9f6c45dcf3004100f6bc8f138dc99"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/round-comparison/fixed-protocol-v2.json",
+      "sha256": "5dff2bf1134cded634461d045bd92ad06cdb6b7130ecf39be8e5706f129aab4b"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/round-comparison/fixed-comparison.json",
+      "sha256": "50aa4742606e6570926c4c9a55b7de71565d78edeabb0e1890a95e924dfaaec7"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/round-comparison/fixed-trials.csv",
+      "sha256": "a66efd4d253792f21a1ad09410fff2452846ba2668c3ea5664be7e72b36a3726"
+    },
+    {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/round-comparison/native-comparison.json",
+      "sha256": "c450957e4f632b9eda72f548bff392093205d448a99240fd21ee6a145e20ef80"
+    }
+  ],
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "version": 1
+}
