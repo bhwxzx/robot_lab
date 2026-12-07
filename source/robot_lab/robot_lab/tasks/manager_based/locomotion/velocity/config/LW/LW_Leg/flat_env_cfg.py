@@ -312,7 +312,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.feet_air_time.params["threshold"] = 0.4
         self.rewards.feet_air_time_variance.weight = -10.0
         self.rewards.feet_height_body.weight = 0.0
-        self.rewards.bipedal_gait_reward.weight = 3.0
+        self.rewards.bipedal_gait_reward.weight = 2.0
         self.rewards.feet_clearance.weight = 1.0
         self.rewards.feet_clearance.params["target_height"] = 0.10
         self.rewards.feet_clearance.params["asset_cfg"].body_names = [self.foot_link_name]
@@ -328,7 +328,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.feet_distance_y_exp.weight = 3.0
         self.rewards.feet_distance_y_exp.params["std"] = 0.35
         self.rewards.feet_distance_penalize.weight = 0.0
-        self.rewards.feet_lateral_distance_penalty.weight = -50.0
+        self.rewards.feet_lateral_distance_penalty.weight = -0.0
         self.rewards.feet_lateral_distance_penalty.params["min_width"] = 0.36
         self.rewards.ankle_torque.weight = -0.00 # -0.0005
         self.rewards.ankle_torque_limit.weight = -0.0
