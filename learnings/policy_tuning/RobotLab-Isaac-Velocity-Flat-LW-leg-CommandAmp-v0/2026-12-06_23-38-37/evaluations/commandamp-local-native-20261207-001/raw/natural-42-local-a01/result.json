@@ -1,0 +1,856 @@
+{
+  "artifact": "native",
+  "artifact_path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-06_23-38-37/model_50000.pt",
+  "artifact_sha256": "d821a13de8c7357b0da88c3f51abfe958affc98af18bfb54dfb71a3236a74c6c",
+  "body_jitter_evidence": {
+    "command_segments": [
+      {
+        "command": null,
+        "end_step": 1999,
+        "segment_index": 0,
+        "start_step": 0,
+        "statistics": {
+          "roll_pitch_angular_acceleration": {
+            "max": 290.3726790690815,
+            "p95": 39.294747594621164,
+            "peak_step": 381,
+            "rms": 19.768284276774974,
+            "sample_count": 127808
+          },
+          "roll_pitch_angular_velocity": {
+            "max": 4.710709001718582,
+            "p95": 1.0548133404068878,
+            "peak_step": 469,
+            "rms": 0.5935676340008459,
+            "sample_count": 128000
+          },
+          "vertical_acceleration": {
+            "max": 32.218919694423676,
+            "p95": 4.144610837101936,
+            "peak_step": 1734,
+            "rms": 2.161327414128826,
+            "sample_count": 127808
+          },
+          "vertical_velocity": {
+            "max": 1.1554607152938843,
+            "p95": 0.22192445397377014,
+            "peak_step": 1,
+            "rms": 0.11561190719341714,
+            "sample_count": 128000
+          }
+        }
+      }
+    ],
+    "definition": {
+      "acceleration": "First velocity difference divided by control step_dt.",
+      "roll_pitch": "Euclidean magnitude of body-frame x/y components.",
+      "transition_policy": "Acceleration pairs crossing a reset, command boundary, or nonconsecutive step are excluded.",
+      "vertical": "Absolute body-frame z component."
+    },
+    "excluded_transitions": {
+      "command_segment": 0,
+      "nonconsecutive_step": 0,
+      "reset": 128
+    },
+    "metrics": {
+      "body_roll_pitch_angular_acceleration_p95": 39.294747594621164,
+      "body_roll_pitch_angular_acceleration_rms": 19.768284276774974,
+      "body_roll_pitch_angular_velocity_p95": 1.0548133404068878,
+      "body_roll_pitch_angular_velocity_rms": 0.5935676340008459,
+      "body_vertical_acceleration_p95": 4.144610837101936,
+      "body_vertical_acceleration_rms": 2.161327414128826,
+      "body_vertical_velocity_p95": 0.22192445397377014,
+      "body_vertical_velocity_rms": 0.11561190719341714
+    },
+    "peak_steps": {
+      "body_roll_pitch_angular_acceleration_max": 381,
+      "body_roll_pitch_angular_velocity_max": 469,
+      "body_vertical_acceleration_max": 1734,
+      "body_vertical_velocity_max": 1
+    },
+    "step_dt_seconds": 0.02,
+    "units": {
+      "roll_pitch_angular_acceleration": "rad/s^2",
+      "roll_pitch_angular_velocity": "rad/s",
+      "vertical_acceleration": "m/s^2",
+      "vertical_velocity": "m/s"
+    },
+    "whole_run": {
+      "roll_pitch_angular_acceleration": {
+        "max": 290.3726790690815,
+        "p95": 39.294747594621164,
+        "peak_step": 381,
+        "rms": 19.768284276774974,
+        "sample_count": 127808
+      },
+      "roll_pitch_angular_velocity": {
+        "max": 4.710709001718582,
+        "p95": 1.0548133404068878,
+        "peak_step": 469,
+        "rms": 0.5935676340008459,
+        "sample_count": 128000
+      },
+      "vertical_acceleration": {
+        "max": 32.218919694423676,
+        "p95": 4.144610837101936,
+        "peak_step": 1734,
+        "rms": 2.161327414128826,
+        "sample_count": 127808
+      },
+      "vertical_velocity": {
+        "max": 1.1554607152938843,
+        "p95": 0.22192445397377014,
+        "peak_step": 1,
+        "rms": 0.11561190719341714,
+        "sample_count": 128000
+      }
+    }
+  },
+  "candidate_id": "model_50000",
+  "checkpoint_path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-06_23-38-37/model_50000.pt",
+  "checkpoint_sha256": "d821a13de8c7357b0da88c3f51abfe958affc98af18bfb54dfb71a3236a74c6c",
+  "duration_steps": 2000,
+  "evaluation": {
+    "batch_id": "commandamp-local-native-20261207-001",
+    "candidate_id": "model_50000",
+    "evaluation_id": "natural-42-local-a01",
+    "run_id": "2026-12-06_23-38-37",
+    "runner": "OnPolicyRunnerAmp",
+    "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0"
+  },
+  "inputs": {
+    "artifact": {
+      "kind": "native",
+      "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-06_23-38-37/model_50000.pt",
+      "sha256": "d821a13de8c7357b0da88c3f51abfe958affc98af18bfb54dfb71a3236a74c6c"
+    },
+    "checkpoint": {
+      "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-06_23-38-37/model_50000.pt",
+      "sha256": "d821a13de8c7357b0da88c3f51abfe958affc98af18bfb54dfb71a3236a74c6c"
+    },
+    "effective_config": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/provenance/config-d5dac448fa6644b561dee5e17d0d64eaab1dcdbc44b03a6954f94da09316a8fc.json",
+      "sha256": "d5dac448fa6644b561dee5e17d0d64eaab1dcdbc44b03a6954f94da09316a8fc"
+    },
+    "resource_mode": {
+      "device": "cuda:0",
+      "follow_robot_camera": false,
+      "idle_gpu_required": true,
+      "num_envs": 64,
+      "telemetry_env_index": 0,
+      "telemetry_requested": true,
+      "telemetry_stride": 1,
+      "training_overlap": false,
+      "video_requested": false
+    },
+    "run_identity": {
+      "file_sha256": "9f15bcb1634084fe7343ed481fdae11c53aec8244e01555887a4852d02533573",
+      "identity_sha256": "a7e9770481fb4d16811203449f62ac8c9c84c6c352deba555c2a3f1e336cbd26",
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/provenance/context-9f15bcb1634084fe7343ed481fdae11c53aec8244e01555887a4852d02533573.json"
+    },
+    "scenario": {
+      "contract": {
+        "command_schedule": [],
+        "duration_steps": 2000,
+        "num_envs": 64,
+        "scenario_id": "natural-42-local",
+        "scenario_overrides": {},
+        "seed": 42
+      },
+      "sha256": "59097bad78c1e05b58691fb3dd1d9fd7daf2d87a1d654029554ba138ea34c9e0"
+    },
+    "scenario_evidence": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/provenance/scenario-0f56817f0eb911ef22792e0e2e62ed3e39ac4929dee039215cfa942c25872841.json",
+      "sha256": "0f56817f0eb911ef22792e0e2e62ed3e39ac4929dee039215cfa942c25872841"
+    }
+  },
+  "joint_limit_evidence": {
+    "joint_metrics": [
+      {
+        "effort_limit_max": 120.0,
+        "effort_limit_min": 120.0,
+        "effort_peak_step": 637,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "left_hip_joint",
+        "max_abs_applied_torque": 92.83818054199219,
+        "max_abs_joint_velocity": 8.785601615905762,
+        "max_effort_utilization": 0.7736515045166016,
+        "max_velocity_utilization": 0.4392800807952881,
+        "sample_count": 128000,
+        "velocity_limit_max": 20.0,
+        "velocity_limit_min": 20.0,
+        "velocity_peak_step": 1731,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      },
+      {
+        "effort_limit_max": 120.0,
+        "effort_limit_min": 120.0,
+        "effort_peak_step": 261,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "right_hip_joint",
+        "max_abs_applied_torque": 100.40198516845703,
+        "max_abs_joint_velocity": 10.252090454101562,
+        "max_effort_utilization": 0.8366832097371419,
+        "max_velocity_utilization": 0.5126045227050782,
+        "sample_count": 128000,
+        "velocity_limit_max": 20.0,
+        "velocity_limit_min": 20.0,
+        "velocity_peak_step": 258,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      },
+      {
+        "effort_limit_max": 120.0,
+        "effort_limit_min": 120.0,
+        "effort_peak_step": 331,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "left_thigh_joint",
+        "max_abs_applied_torque": 85.54105377197266,
+        "max_abs_joint_velocity": 9.856067657470703,
+        "max_effort_utilization": 0.7128421147664388,
+        "max_velocity_utilization": 0.49280338287353515,
+        "sample_count": 128000,
+        "velocity_limit_max": 20.0,
+        "velocity_limit_min": 20.0,
+        "velocity_peak_step": 710,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      },
+      {
+        "effort_limit_max": 120.0,
+        "effort_limit_min": 120.0,
+        "effort_peak_step": 415,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "right_thigh_joint",
+        "max_abs_applied_torque": 78.18879699707031,
+        "max_abs_joint_velocity": 11.926369667053223,
+        "max_effort_utilization": 0.6515733083089192,
+        "max_velocity_utilization": 0.5963184833526611,
+        "sample_count": 128000,
+        "velocity_limit_max": 20.0,
+        "velocity_limit_min": 20.0,
+        "velocity_peak_step": 330,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      },
+      {
+        "effort_limit_max": 120.0,
+        "effort_limit_min": 120.0,
+        "effort_peak_step": 19,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "left_shank_joint",
+        "max_abs_applied_torque": 120.0,
+        "max_abs_joint_velocity": 14.050658226013184,
+        "max_effort_utilization": 1.0,
+        "max_velocity_utilization": 0.7025329113006592,
+        "sample_count": 128000,
+        "velocity_limit_max": 20.0,
+        "velocity_limit_min": 20.0,
+        "velocity_peak_step": 331,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      },
+      {
+        "effort_limit_max": 120.0,
+        "effort_limit_min": 120.0,
+        "effort_peak_step": 19,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "right_shank_joint",
+        "max_abs_applied_torque": 120.0,
+        "max_abs_joint_velocity": 12.804496765136719,
+        "max_effort_utilization": 1.0,
+        "max_velocity_utilization": 0.640224838256836,
+        "sample_count": 128000,
+        "velocity_limit_max": 20.0,
+        "velocity_limit_min": 20.0,
+        "velocity_peak_step": 912,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      },
+      {
+        "effort_limit_max": 27.0,
+        "effort_limit_min": 27.0,
+        "effort_peak_step": 7,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "left_foot_joint",
+        "max_abs_applied_torque": 27.0,
+        "max_abs_joint_velocity": 23.947107315063477,
+        "max_effort_utilization": 1.0,
+        "max_velocity_utilization": 2.394710731506348,
+        "sample_count": 128000,
+        "velocity_limit_max": 10.0,
+        "velocity_limit_min": 10.0,
+        "velocity_peak_step": 519,
+        "velocity_violation_count": 147,
+        "velocity_violation_rate": 0.0011484375
+      },
+      {
+        "effort_limit_max": 40.0,
+        "effort_limit_min": 40.0,
+        "effort_peak_step": 1957,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "left_wheel_joint",
+        "max_abs_applied_torque": 2.3591229915618896,
+        "max_abs_joint_velocity": 7.55171537399292,
+        "max_effort_utilization": 0.05897807478904724,
+        "max_velocity_utilization": 0.22883985981796728,
+        "sample_count": 128000,
+        "velocity_limit_max": 33.0,
+        "velocity_limit_min": 33.0,
+        "velocity_peak_step": 1732,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      },
+      {
+        "effort_limit_max": 27.0,
+        "effort_limit_min": 27.0,
+        "effort_peak_step": 3,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "right_foot_joint",
+        "max_abs_applied_torque": 27.0,
+        "max_abs_joint_velocity": 26.501754760742188,
+        "max_effort_utilization": 1.0,
+        "max_velocity_utilization": 2.6501754760742187,
+        "sample_count": 128000,
+        "velocity_limit_max": 10.0,
+        "velocity_limit_min": 10.0,
+        "velocity_peak_step": 815,
+        "velocity_violation_count": 127,
+        "velocity_violation_rate": 0.0009921875
+      },
+      {
+        "effort_limit_max": 40.0,
+        "effort_limit_min": 40.0,
+        "effort_peak_step": 1742,
+        "effort_violation_count": 0,
+        "effort_violation_rate": 0.0,
+        "joint_name": "right_wheel_joint",
+        "max_abs_applied_torque": 2.7134292125701904,
+        "max_abs_joint_velocity": 7.406573295593262,
+        "max_effort_utilization": 0.06783573031425476,
+        "max_velocity_utilization": 0.22444161501797763,
+        "sample_count": 128000,
+        "velocity_limit_max": 33.0,
+        "velocity_limit_min": 33.0,
+        "velocity_peak_step": 912,
+        "velocity_violation_count": 0,
+        "velocity_violation_rate": 0.0
+      }
+    ],
+    "metrics": {
+      "joint_effort_limit_violation_rate": 0.0,
+      "joint_velocity_limit_violation_rate": 0.0002140625,
+      "max_joint_effort_utilization": 1.0,
+      "max_joint_velocity_utilization": 2.6501754760742187
+    },
+    "peak_joints": {
+      "max_joint_effort_utilization": "left_shank_joint",
+      "max_joint_velocity_utilization": "right_foot_joint"
+    },
+    "peak_steps": {
+      "max_joint_effort_utilization": 19,
+      "max_joint_velocity_utilization": 815
+    },
+    "sample_count": 1280000
+  },
+  "layout_version": 2,
+  "metric_availability": {
+    "body_roll_pitch_angular_acceleration_p95": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_angular_velocity_b"
+      ]
+    },
+    "body_roll_pitch_angular_acceleration_rms": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_angular_velocity_b"
+      ]
+    },
+    "body_roll_pitch_angular_velocity_p95": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_angular_velocity_b"
+      ]
+    },
+    "body_roll_pitch_angular_velocity_rms": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_angular_velocity_b"
+      ]
+    },
+    "body_vertical_acceleration_p95": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_linear_velocity_b"
+      ]
+    },
+    "body_vertical_acceleration_rms": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_linear_velocity_b"
+      ]
+    },
+    "body_vertical_velocity_p95": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_linear_velocity_b"
+      ]
+    },
+    "body_vertical_velocity_rms": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "root_linear_velocity_b"
+      ]
+    },
+    "joint_effort_limit_violation_rate": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "joint_names",
+        "joint_effort_limits",
+        "applied_torque"
+      ]
+    },
+    "joint_velocity_limit_violation_rate": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "joint_names",
+        "joint_velocity_limits",
+        "joint_velocity"
+      ]
+    },
+    "max_abs_applied_torque": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "applied_torque"
+      ]
+    },
+    "max_abs_joint_velocity": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "joint_velocity"
+      ]
+    },
+    "max_joint_effort_utilization": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "joint_names",
+        "joint_effort_limits",
+        "applied_torque"
+      ]
+    },
+    "max_joint_velocity_utilization": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "joint_names",
+        "joint_velocity_limits",
+        "joint_velocity"
+      ]
+    },
+    "max_tilt": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "projected_gravity_b"
+      ]
+    },
+    "tilt_rms": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "projected_gravity_b"
+      ]
+    },
+    "tracking_xy_rmse": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "command",
+        "root_linear_velocity_b"
+      ]
+    },
+    "tracking_yaw_rmse": {
+      "available": true,
+      "complete": true,
+      "errors": {},
+      "partial": false,
+      "source_signals": [
+        "command",
+        "root_angular_velocity_b"
+      ]
+    }
+  },
+  "metrics": {
+    "action_rate_rms": 0.2880483690750883,
+    "body_roll_pitch_angular_acceleration_p95": 39.294747594621164,
+    "body_roll_pitch_angular_acceleration_rms": 19.768284276774974,
+    "body_roll_pitch_angular_velocity_p95": 1.0548133404068878,
+    "body_roll_pitch_angular_velocity_rms": 0.5935676340008459,
+    "body_vertical_acceleration_p95": 4.144610837101936,
+    "body_vertical_acceleration_rms": 2.161327414128826,
+    "body_vertical_velocity_p95": 0.22192445397377014,
+    "body_vertical_velocity_rms": 0.11561190719341714,
+    "illegal_contact_rate": 0.0,
+    "joint_effort_limit_violation_rate": 0.0,
+    "joint_velocity_limit_violation_rate": 0.0002140625,
+    "max_abs_action": 6.441756248474121,
+    "max_abs_action_error": 0.0,
+    "max_abs_applied_torque": 120.0,
+    "max_abs_joint_velocity": 26.501754760742188,
+    "max_joint_effort_utilization": 1.0,
+    "max_joint_velocity_utilization": 2.6501754760742187,
+    "max_tilt": 0.34119105339050293,
+    "mean_reward": 0.22450556294992566,
+    "real_time_factor": 0.7638259107634345,
+    "termination_rate": 0.0,
+    "termination_term_illegal_contact_rate": 0.0,
+    "termination_term_terrain_out_of_bounds_rate": 0.0,
+    "termination_term_time_out_rate": 0.001,
+    "tilt_rms": 0.07402923122925868,
+    "timeout_rate": 0.001,
+    "tracking_xy_rmse": 0.28184869862089407,
+    "tracking_yaw_rmse": 0.20840105457771985
+  },
+  "missing_required_signals": [],
+  "motion_evidence": {
+    "peak_steps": {
+      "body_roll_pitch_angular_acceleration_max": 381,
+      "body_roll_pitch_angular_velocity_max": 469,
+      "body_vertical_acceleration_max": 1734,
+      "body_vertical_velocity_max": 1,
+      "max_abs_action": 366,
+      "max_abs_action_error": null,
+      "max_abs_applied_torque": 19,
+      "max_abs_joint_velocity": 815,
+      "max_joint_effort_utilization": 19,
+      "max_joint_velocity_utilization": 815,
+      "max_tilt": 858
+    },
+    "review_windows": [
+      {
+        "end_seconds": 0.64,
+        "end_step": 31,
+        "evidence": [
+          "body_vertical_velocity_max"
+        ],
+        "start_seconds": 0.0,
+        "start_step": 0
+      },
+      {
+        "end_seconds": 1.0,
+        "end_step": 49,
+        "evidence": [
+          "max_abs_applied_torque",
+          "max_joint_effort_utilization"
+        ],
+        "start_seconds": 0.0,
+        "start_step": 0
+      },
+      {
+        "end_seconds": 7.94,
+        "end_step": 396,
+        "evidence": [
+          "max_abs_action"
+        ],
+        "start_seconds": 6.72,
+        "start_step": 336
+      },
+      {
+        "end_seconds": 8.24,
+        "end_step": 411,
+        "evidence": [
+          "body_roll_pitch_angular_acceleration_max"
+        ],
+        "start_seconds": 7.0200000000000005,
+        "start_step": 351
+      },
+      {
+        "end_seconds": 10.0,
+        "end_step": 499,
+        "evidence": [
+          "body_roll_pitch_angular_velocity_max"
+        ],
+        "start_seconds": 8.78,
+        "start_step": 439
+      },
+      {
+        "end_seconds": 16.92,
+        "end_step": 845,
+        "evidence": [
+          "max_abs_joint_velocity",
+          "max_joint_velocity_utilization"
+        ],
+        "start_seconds": 15.700000000000001,
+        "start_step": 785
+      },
+      {
+        "end_seconds": 17.78,
+        "end_step": 888,
+        "evidence": [
+          "max_tilt"
+        ],
+        "start_seconds": 16.56,
+        "start_step": 828
+      },
+      {
+        "end_seconds": 20.6,
+        "end_step": 1029,
+        "evidence": [
+          "termination:time_out"
+        ],
+        "start_seconds": 19.38,
+        "start_step": 969
+      },
+      {
+        "end_seconds": 35.300000000000004,
+        "end_step": 1764,
+        "evidence": [
+          "body_vertical_acceleration_max"
+        ],
+        "start_seconds": 34.08,
+        "start_step": 1704
+      }
+    ],
+    "step_dt_seconds": 0.02,
+    "termination_first_steps": {
+      "time_out": 999
+    }
+  },
+  "outputs": {
+    "telemetry": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/evaluations/commandamp-local-native-20261207-001/raw/natural-42-local-a01/telemetry.json.gz",
+      "sha256": "390f7fbc116cb7e481d5d67324e59521d75c7a2277c680184654176e991a5182"
+    },
+    "video": null
+  },
+  "result_path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/evaluations/commandamp-local-native-20261207-001/raw/natural-42-local-a01/result.json",
+  "run_id": "2026-12-06_23-38-37",
+  "run_identity_sha256": "a7e9770481fb4d16811203449f62ac8c9c84c6c352deba555c2a3f1e336cbd26",
+  "runner": "OnPolicyRunnerAmp",
+  "scenario_id": "natural-42-local",
+  "scenario_sha256": "59097bad78c1e05b58691fb3dd1d9fd7daf2d87a1d654029554ba138ea34c9e0",
+  "seed": 42,
+  "status": "completed",
+  "telemetry": {
+    "missing_required_signals": [],
+    "required_signals": [
+      "action",
+      "command",
+      "done",
+      "reward",
+      "timeout"
+    ],
+    "signal_status": {
+      "action": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": true,
+        "sample_count": 2000
+      },
+      "applied_torque": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "command": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": true,
+        "sample_count": 2000
+      },
+      "done": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": true,
+        "sample_count": 2000
+      },
+      "joint_effort_limits": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 1,
+        "required": false,
+        "sample_count": 1
+      },
+      "joint_names": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 1,
+        "required": false,
+        "sample_count": 1
+      },
+      "joint_position": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "joint_velocity": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "joint_velocity_limits": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 1,
+        "required": false,
+        "sample_count": 1
+      },
+      "projected_gravity_b": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "reward": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": true,
+        "sample_count": 2000
+      },
+      "root_angular_velocity_b": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "root_linear_velocity_b": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "root_position_w": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "root_quaternion_w": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": false,
+        "sample_count": 2000
+      },
+      "timeout": {
+        "available": true,
+        "complete": true,
+        "error": null,
+        "error_count": 0,
+        "expected_sample_count": 2000,
+        "required": true,
+        "sample_count": 2000
+      }
+    },
+    "telemetry_required_for_complete_assessment": false,
+    "telemetry_status": "complete"
+  },
+  "telemetry_path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/evaluations/commandamp-local-native-20261207-001/raw/natural-42-local-a01/telemetry.json.gz",
+  "telemetry_required_for_complete_assessment": false,
+  "telemetry_status": "complete",
+  "training_overlap": false,
+  "version": 3,
+  "video_path": ""
+}
