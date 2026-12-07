@@ -1,0 +1,59 @@
+{
+  "training_head": "1be3652a19b71457222b5f4fab188f82e763d4cc",
+  "evaluation_head": "5f1abf857171f3a77aa3337a276b1b05c3c1920b",
+  "training_argv": [
+    "python",
+    "scripts/reinforcement_learning/rsl_rl/train.py",
+    "--task=RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+    "--log_project_name=LW_leg_locomotion_command_amp",
+    "--logger=wandb",
+    "--num_envs=4096",
+    "--headless"
+  ],
+  "wrapper": "bash scripts/start_command_amp.sh",
+  "operator_confirmed": true,
+  "overrides": [],
+  "training_git_status": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-06_18-00-36/git/robot_lab.diff",
+    "sha256": "c5036f565133551c80314001117e9da35feaacbc637028c41313ab0e26903293"
+  },
+  "wandb": {
+    "path": "/home/server/liufengrong/robot_lab/wandb/run-20261206_180048-vwvdac4u/files/wandb-metadata.json",
+    "sha256": "76f05214a60c5a015580cbfc004cb0b74cea95ac6a868e08588008142620960d"
+  },
+  "runtime_restoration": [
+    "env.rewards.track_lin_vel_xy_exp.weight=7.5",
+    "env.rewards.track_ang_vel_z_exp.weight=6.0",
+    "env.rewards.bipedal_gait_reward.weight=3.5",
+    "agent.amp_task_reward_lerp=0.3"
+  ],
+  "training_files": {
+    "rsl_rl/rsl_rl/algorithms/amp_ppo.py": "577f3103b321f1d39cfd5581a24ee3ea4dbc813cc7953ba5999a9b8765e12ba1",
+    "rsl_rl/rsl_rl/algorithms/command_conditioned_amp_ppo.py": "98fa996e6706af430c03bdd3a752a678317e333b8131ecb8da2514c0f5914846",
+    "rsl_rl/rsl_rl/modules/__init__.py": "fadaccc4c6747c9763da086af3cbd9e15d53fbeaa2d469191a4b4b431bf7362a",
+    "rsl_rl/rsl_rl/modules/actor_critic.py": "12e8124ea5f75bd2bc79bb35f02d760b90249c9a8fcee1d6f7ef30d55f94c43e",
+    "rsl_rl/rsl_rl/modules/actor_critic_command_amp.py": "b5935d4b9dbcb22695e27c708ed2ea9c1b25f5afc1db437ecadd364b1fb30829",
+    "rsl_rl/rsl_rl/modules/discriminator.py": "4aacc03bc0b47563e4e579803b6e2b7dce0bf53599665a06d5c8529323ae3d19",
+    "rsl_rl/rsl_rl/runners/on_policy_runner_amp.py": "a2a7bdd7f99b4579318580709f1c211372f548fbf95b561f9e1885b981443871",
+    "rsl_rl/rsl_rl/storage/replay_buffer.py": "e3740483cf89193da1adde4d79c2f701030f0d2204b6f20c37c67e748dfbc366",
+    "rsl_rl/rsl_rl/utils/command_amp_loader.py": "20f5da4c63d93434a70e7d472b02d6460650472fc4acdc3338a38bef6a9e4005",
+    "scripts/reinforcement_learning/rsl_rl/cli_args.py": "2157a09501d793778420a9b1e934851b6622cdf165f1e4549cb134dd081d7640",
+    "scripts/reinforcement_learning/rsl_rl/train.py": "95a4a317d71089d9658b85a8048c857fe3990ff5fbf8a558d5e258fdd308f808",
+    "scripts/start_command_amp.sh": "e4f654395b1451cab1e3bf5b9fa5a8164fddc7f462f10395bfa9d551b08cc27d",
+    "source/robot_lab/robot_lab/assets/LW.py": "efecd732278bd1e269ae6ccef49667a51751956594cd900ae1f3ed6a75089ec2",
+    "source/robot_lab/robot_lab/datasets/LW/lw_grid153_125hz_tracking_002_heading_velocity/SHA256SUMS": "207112567fa5a31e862f3882205d6d45e4822570cfde09c81c12f16bf9d21f44",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/__init__.py": "3fe89a1738d8a7ff3647ac18d942068589eac90be76512bbe6754eb4eda1cac0",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/agents/rsl_rl_amp_cfg.py": "544a2b0fea363baa3c74bc3c5593a81bcbc3ac01284d1c3a8fa0c7594809b173",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py": "e0f84fd7fb4074533bb88bcd6124d5448fdd21b08612b0f6e3a6a4bb01b37a1d",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py": "8f24057abdc789dfc7a99334fbc92070b58e6e2bbe9a0be0ed044fae2bf2d80d",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/commands.py": "cbef0be6f54f1310b1aad67dff32a8d9374570b428cc5ab55e116704b5ba9b59",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/curriculums.py": "3d059fe3fc5d137002b17281a5612a12b2268576457dae93e3899c2dce84c79b",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/foot_rewards.py": "3e1379bd0fe150b0c430b92211675b61e7192bc5a2c46c6b220d4ebfab85b00c",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/observations.py": "7f99f99d5f5d40277d6fe19a03dfba7ef3310e6fd5b3041a156a99f287258cd8",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py": "6227327e1c37c10ddf25d3f5311994fe56b29fed9849700097e23bcb9652072c",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/symmetry/lw_leg.py": "a14f495e220cbf556d722fe0871f09850390e6206c51bfccbabe754b8f97b3d3",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/terrains/terrains_cfg.py": "f21b6a5494904f6fc399fd12cc4535a98d138854400ebbe6a5b89f5ed69a9a8f",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/velocity_env_cfg.py": "950976673ae9543ad6c0c4f84d51975309a85633a255efa3ff67bee7ffc87330",
+    "source/robot_lab/robot_lab/utils/wrappers/rsl_rl/rl_amp_cfg.py": "a763137f95f55f341789d1c393499a515e5976a1119bc2152ef26bc6e645747f"
+  }
+}
