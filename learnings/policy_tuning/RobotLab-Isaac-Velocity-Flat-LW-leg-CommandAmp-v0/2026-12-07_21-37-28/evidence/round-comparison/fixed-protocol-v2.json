@@ -1,0 +1,177 @@
+{
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "confirmed_training": {
+    "runs": [
+      "2026-12-07_21-37-28"
+    ],
+    "host": "younghit",
+    "user_confirmed_wrapper": [
+      "bash",
+      "scripts/start_command_amp.sh"
+    ],
+    "additional_arguments": [],
+    "hydra_overrides": []
+  },
+  "models": {
+    "2026-12-07_21-37-28": {
+      "checkpoint": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-07_21-37-28/model_50000.pt",
+      "checkpoint_sha256": "71e31f448628309ecc733ae5746ccb2ab8fcff07ce7154f860ecda36e6e6a1ef",
+      "training_commit": "c633b973fb5d2f5794758e4c59004a52bf305958",
+      "effective_env_sha256": "9691e93900b49dc55985727c53509da78218bc4b2c56236c825115f3fb7443d0",
+      "effective_agent_sha256": "d888f568e336bdf3c20ceab0c1b13f1305db60e526e526fe3ae791e17cd00c65"
+    }
+  },
+  "seeds": [
+    42,
+    137
+  ],
+  "groups": [
+    [
+      "stand",
+      0,
+      0
+    ],
+    [
+      "forward-20",
+      0.2,
+      0
+    ],
+    [
+      "reverse-20",
+      -0.2,
+      0
+    ],
+    [
+      "forward-35",
+      0.35,
+      0
+    ],
+    [
+      "forward-40",
+      0.4,
+      0
+    ],
+    [
+      "reverse-40",
+      -0.4,
+      0
+    ],
+    [
+      "forward-80",
+      0.8,
+      0
+    ],
+    [
+      "reverse-80",
+      -0.8,
+      0
+    ],
+    [
+      "pure-left-15",
+      0,
+      0.15
+    ],
+    [
+      "pure-right-15",
+      0,
+      -0.15
+    ],
+    [
+      "pure-left-25",
+      0,
+      0.25
+    ],
+    [
+      "pure-right-25",
+      0,
+      -0.25
+    ],
+    [
+      "pure-left-35",
+      0,
+      0.35
+    ],
+    [
+      "pure-right-35",
+      0,
+      -0.35
+    ],
+    [
+      "forward-left-35",
+      0.4,
+      0.35
+    ],
+    [
+      "forward-right-35",
+      0.4,
+      -0.35
+    ],
+    [
+      "reverse-left-35",
+      -0.4,
+      0.35
+    ],
+    [
+      "reverse-right-35",
+      -0.4,
+      -0.35
+    ]
+  ],
+  "schedule": {
+    "0:100": "stand",
+    "100:800": "command",
+    "800:900": "release",
+    "dt_s": 0.02
+  },
+  "reference_grid": {
+    "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-02_22-16-01/evidence/host-comparison/measurement-method.json",
+    "sha256": "cbd274e7dde4176a8df13f466153ed90f9e6553abaa84d7abe928c86af8ffb18"
+  },
+  "capacity": {
+    "parallel_environments": 64,
+    "per_command_per_seed": 32,
+    "blocks": 9,
+    "physics_seed": "startup seed as named; explicit reset seed = startup seed + 1000 * block"
+  },
+  "scene": "horizontal plane, no push or actor observation noise; startup physical randomization and reset PD/random pose active",
+  "inference": "Native OnPolicyRunnerAmp.load(model_50000.pt).get_inference_policy, current time-major [10,41] obs; no optimizer updates, no export",
+  "physical_steps": "Strictly enclosed force<=5 N for at least 3 frames; max load >=20 N in 3 frames before and after, swing clearance >=10 mm; valid onset/end inside 4..10 s",
+  "measurements": "Root-link heading-frame linear velocity, world quaternion and body angular velocity, per-foot ground-filtered force, collision sole to plane clearance, horizontal support-point slip. Time resolution one control step (20 ms).",
+  "evaluation_source_files": {
+    "rsl_rl/rsl_rl/algorithms/amp_ppo.py": "577f3103b321f1d39cfd5581a24ee3ea4dbc813cc7953ba5999a9b8765e12ba1",
+    "rsl_rl/rsl_rl/algorithms/command_conditioned_amp_ppo.py": "98fa996e6706af430c03bdd3a752a678317e333b8131ecb8da2514c0f5914846",
+    "rsl_rl/rsl_rl/modules/__init__.py": "fadaccc4c6747c9763da086af3cbd9e15d53fbeaa2d469191a4b4b431bf7362a",
+    "rsl_rl/rsl_rl/modules/actor_critic.py": "12e8124ea5f75bd2bc79bb35f02d760b90249c9a8fcee1d6f7ef30d55f94c43e",
+    "rsl_rl/rsl_rl/modules/actor_critic_command_amp.py": "b5935d4b9dbcb22695e27c708ed2ea9c1b25f5afc1db437ecadd364b1fb30829",
+    "rsl_rl/rsl_rl/modules/discriminator.py": "4aacc03bc0b47563e4e579803b6e2b7dce0bf53599665a06d5c8529323ae3d19",
+    "rsl_rl/rsl_rl/runners/on_policy_runner_amp.py": "a2a7bdd7f99b4579318580709f1c211372f548fbf95b561f9e1885b981443871",
+    "rsl_rl/rsl_rl/storage/replay_buffer.py": "e3740483cf89193da1adde4d79c2f701030f0d2204b6f20c37c67e748dfbc366",
+    "rsl_rl/rsl_rl/utils/command_amp_loader.py": "20f5da4c63d93434a70e7d472b02d6460650472fc4acdc3338a38bef6a9e4005",
+    "scripts/reinforcement_learning/rsl_rl/cli_args.py": "2157a09501d793778420a9b1e934851b6622cdf165f1e4549cb134dd081d7640",
+    "scripts/reinforcement_learning/rsl_rl/train.py": "95a4a317d71089d9658b85a8048c857fe3990ff5fbf8a558d5e258fdd308f808",
+    "scripts/start_command_amp.sh": "e4f654395b1451cab1e3bf5b9fa5a8164fddc7f462f10395bfa9d551b08cc27d",
+    "source/robot_lab/robot_lab/assets/LW.py": "efecd732278bd1e269ae6ccef49667a51751956594cd900ae1f3ed6a75089ec2",
+    "source/robot_lab/robot_lab/datasets/LW/lw_grid153_125hz_tracking_002_heading_velocity/SHA256SUMS": "207112567fa5a31e862f3882205d6d45e4822570cfde09c81c12f16bf9d21f44",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/__init__.py": "3fe89a1738d8a7ff3647ac18d942068589eac90be76512bbe6754eb4eda1cac0",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/agents/rsl_rl_amp_cfg.py": "544a2b0fea363baa3c74bc3c5593a81bcbc3ac01284d1c3a8fa0c7594809b173",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/flat_env_cfg.py": "4622f934720d0974181b24b91965c737aac010fddc2bbe46d9122ad9822ea7f0",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/config/LW/LW_Leg/rough_env_cfg.py": "8f24057abdc789dfc7a99334fbc92070b58e6e2bbe9a0be0ed044fae2bf2d80d",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/commands.py": "cbef0be6f54f1310b1aad67dff32a8d9374570b428cc5ab55e116704b5ba9b59",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/curriculums.py": "3d059fe3fc5d137002b17281a5612a12b2268576457dae93e3899c2dce84c79b",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/foot_rewards.py": "3e1379bd0fe150b0c430b92211675b61e7192bc5a2c46c6b220d4ebfab85b00c",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/observations.py": "7f99f99d5f5d40277d6fe19a03dfba7ef3310e6fd5b3041a156a99f287258cd8",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py": "6227327e1c37c10ddf25d3f5311994fe56b29fed9849700097e23bcb9652072c",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/symmetry/lw_leg.py": "a14f495e220cbf556d722fe0871f09850390e6206c51bfccbabe754b8f97b3d3",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/terrains/terrains_cfg.py": "f21b6a5494904f6fc399fd12cc4535a98d138854400ebbe6a5b89f5ed69a9a8f",
+    "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/velocity_env_cfg.py": "950976673ae9543ad6c0c4f84d51975309a85633a255efa3ff67bee7ffc87330",
+    "source/robot_lab/robot_lab/utils/wrappers/rsl_rl/rl_amp_cfg.py": "a763137f95f55f341789d1c393499a515e5976a1119bc2152ef26bc6e645747f",
+    "scripts/reinforcement_learning/rsl_rl/evaluate_policy.py": "6a80ff609aeea4c369edbcb34e1715213082dfcc39e4106abea8a13cf254da55",
+    "scripts/reinforcement_learning/rsl_rl/policy_evaluation_telemetry.py": "45e1264602468007fda1c0930319929c783dc22eb4d32bbcdcfb443a2f1a79f1",
+    "scripts/reinforcement_learning/rsl_rl/policy_evaluation_evidence.py": "ceacdc0dfbcc75b1950e78207be4f310f45c7c3c039cc4369b5bb51529caf103"
+  },
+  "program": "from pathlib import Path\nimport sys,os,json,hashlib\nimport numpy as np\ndef sha(p):\n    with open(p,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()\nmethod=Path(os.environ['COMMANDAMP_METHOD'])\nplan=json.loads(method.read_text())\nrid=os.environ['COMMANDAMP_RUN']\nseed=int(os.environ['COMMANDAMP_PHYSICS_SEED'])\nout=method.parent/'raw-fixed-v2'/f'{rid}-s{seed}'\nsrc=plan['models'][rid]\nassert sha(src['checkpoint'])==src['checkpoint_sha256']\nfor p,h in plan['evaluation_source_files'].items():assert sha(p)==h,p\nfrom isaaclab.app import AppLauncher\napp=AppLauncher(headless=True).app\nimport gymnasium as gym,torch\nimport robot_lab.tasks\nfrom isaaclab_tasks.utils import load_cfg_from_registry\nfrom isaaclab_rl.rsl_rl import RslRlVecEnvWrapper\nfrom isaaclab.utils.math import yaw_quat,quat_apply_inverse\nfrom rsl_rl.runners import OnPolicyRunnerAmp\nfrom robot_lab.tasks.manager_based.locomotion.velocity.mdp.observations import base_link_velocity_heading\ntask=plan['task']; groups=plan['groups']; reps=32; n=64; steps=900\ncfg=load_cfg_from_registry(task,'env_cfg_entry_point'); agent=load_cfg_from_registry(task,'rsl_rl_cfg_entry_point')\ncfg.seed=seed;cfg.scene.num_envs=n;cfg.sim.device='cuda:0'\ncfg.scene.terrain.terrain_type='plane';cfg.scene.terrain.terrain_generator=None\ncfg.observations.policy.enable_corruption=False\nfor name in ['randomize_push_robot','push_robot_hard','randomize_apply_external_force_torque']:setattr(cfg.events,name,None)\ncc=cfg.commands.base_velocity;cc.resampling_time_range=(1e9,1e9);cc.rel_standing_envs=0.;cc.heading_command=False\nassert agent.policy.class_name=='CommandAmpVelocityActorCritic' and agent.class_name=='OnPolicyRunnerAmp'\nenv=RslRlVecEnvWrapper(gym.make(task,cfg=cfg),clip_actions=agent.clip_actions)\nraw=env.unwrapped;robot=raw.scene['robot'];d=robot.data\nrunner=OnPolicyRunnerAmp(env,agent.to_dict(),log_dir=None,device='cuda:0');runner.load(src['checkpoint'],load_optimizer=False)\npol=runner.get_inference_policy(device=raw.device);network=runner.alg.policy\nassert runner.current_learning_iteration==50000 and type(network).__name__=='CommandAmpVelocityActorCritic' and raw.step_dt==0.02\nfeet,_=robot.find_bodies(['left_foot_link','right_foot_link'],preserve_order=True)\nclear=raw.reward_manager.get_term_cfg('feet_clearance').func\norder=[list(clear.contacts.body_ids).index(f) for f in feet]; assert len(order)==2\nterm=raw.command_manager.get_term('base_velocity')\ndef arr(t):return t.detach().cpu().contiguous().numpy().copy()\ndef ag(a):return hashlib.sha256(np.ascontiguousarray(a).tobytes()).hexdigest()\ndef write_json(path,data):\n    with path.open('x') as f:json.dump(data,f,indent=2,allow_nan=False)\nfor block in range(9):\n    # Restart the reset sampler at a reproducible point for both actors, independent of previous falls.\n    reset_seed=seed+1000*block\n    raw.seed(reset_seed);obs,_=env.reset()\n    a,b=groups[2*block:2*block+2]\n    hard=torch.tensor([[a[1], 0, a[2]], [b[1], 0, b[2]]],dtype=torch.float32,device=raw.device).repeat_interleave(reps,0)\n    zero=torch.zeros_like(hard)\n    ini={'q':arr(d.joint_pos),'dq':arr(d.joint_vel),'root':arr(d.root_link_pose_w),'root_velocity':arr(d.root_link_vel_w),'mass':arr(robot.root_physx_view.get_masses()),'com':arr(robot.root_physx_view.get_coms()),'material':arr(robot.root_physx_view.get_material_properties()),'kp':arr(d.joint_stiffness),'kd':arr(d.joint_damping),'default_pos':arr(d.default_joint_pos),'history':arr(obs['policy'])}\n    for name,act in robot.actuators.items():\n        if hasattr(act,'positions_delay_buffer'):ini['delay_'+name]=arr(act.positions_delay_buffer.time_lags)\n    weight={}; peak=0.\n    def cap(k,x):\n        if k not in weight:weight[k]=torch.empty((steps,*x.shape),device=x.device,dtype=x.dtype)\n        weight[k][t].copy_(x)\n    with torch.no_grad():\n        for t in range(steps):\n            term.vel_command_b[:]=hard if 100<=t<800 else zero\n            obs=env.get_observations()\n            hist=obs['policy'].reshape(n,10,41);cmd=term.vel_command_b\n            action=pol(obs); est=network.estimate_velocity(obs)\n            if t in (0,1,10,100,200,499,799,800,899):\n                flat=hist.flatten(1); imp=network.actor[1](torch.cat((flat,est),dim=1))\n                peak=max(peak,(action-imp).abs().max().item())\n            cap('actor_cmd',hist[:,-1,6:9]);cap('cmd',cmd);cap('velocity_error',est-base_link_velocity_heading(raw,linear_only=True))\n            obs,reward,done,diagnostics=env.step(action)\n            cap('vel',base_link_velocity_heading(raw,linear_only=True));cap('ang',d.root_ang_vel_b);cap('root_pos',d.root_link_pos_w);cap('quat',d.root_link_quat_w)\n            foot_delta=d.body_link_pos_w[:,feet[0]]-d.body_link_pos_w[:,feet[1]]\n            cap('foot_delta_b',quat_apply_inverse(yaw_quat(d.root_link_quat_w),foot_delta))\n            cap('load',clear.contacts.load[:,order]);cap('gap',clear.gap[:,order]);cap('slip',clear.contacts.speed[:,order])\n            cap('done',done.bool());cap('timeout',raw.termination_manager.time_outs);cap('illegal',raw.termination_manager.get_term('illegal_contact'));cap('boundary',raw.termination_manager.get_term('terrain_out_of_bounds'))\n    vals={k:arr(v) for k,v in weight.items()}; assert all(np.isfinite(x).all() for x in vals.values()) and peak<2e-4\n    for lo,hi in ((3,99),(103,799),(803,899)):\n        alive=~vals['done'][lo-2:hi].any(axis=0)\n        assert np.array_equal(vals['cmd'][lo:hi,alive],vals['actor_cmd'][lo:hi,alive]),(block,lo,hi)\n    dest=out/f'block-{block:02d}.npz'\n    with dest.open('xb') as f:np.savez_compressed(f,**vals,**{'initial_'+k:v for k,v in ini.items()})\n    record={'groups':[a,b],'rows_per_group':reps,'run':rid,'physics_seed':seed,'reset_seed':reset_seed,'steps':steps,'dt':raw.step_dt,'initial_hashes':{k:ag(v) for k,v in ini.items()},'action_decomposition_peak':peak,'done':int(vals['done'].sum()),'illegal':int(vals['illegal'].sum()),'timeout':int(vals['timeout'].sum()),'boundary':int(vals['boundary'].sum()),'source_sha256':sha(method),'checkpoint_sha256':sha(src['checkpoint']),'file':str(dest),'sha256':sha(dest)}\n    write_json(out/f'block-{block:02d}.json',record); print('MEASURE',rid,seed,block,a[0],b[0],record['illegal'],flush=True)\nenv.close();app.close()\n",
+  "revision": {
+    "prior_sha256": "86cd220886ad7fdda7859f30e043d6066c62c3cb1a583306b43b5148396cf02d",
+    "note": "Existing baseline raw blocks reused. Same evaluation program; training checkout matches current HEAD."
+  }
+}
