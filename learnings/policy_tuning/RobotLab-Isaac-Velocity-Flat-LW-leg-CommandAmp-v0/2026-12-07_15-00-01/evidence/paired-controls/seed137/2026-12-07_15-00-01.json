@@ -1,0 +1,149 @@
+{
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "policy_run": "2026-12-07_15-00-01",
+  "actor": "CommandAmpVelocityActorCritic",
+  "checkpoint": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-07_15-00-01/model_50000.pt",
+    "sha256": "84f0e4068900ce4c6e05945f4436b41b1e3c125dbb44880c2371eb7c09ee25a9"
+  },
+  "git": "c633b973fb5d2f5794758e4c59004a52bf305958",
+  "training_env_sha256": "257b9b53e2c5e02dcbb729b1d921a225e3c1b1c36b38866a004f58e307ffbab2",
+  "training_agent_sha256": "fbc2b1070e7d8c6568cfb815de48696144bbc57166cc8564d394d9aa297e69e7",
+  "source_env_run": "2026-12-07_15-00-01",
+  "seed": 137,
+  "reset_seed": 137,
+  "replicas": 32,
+  "control_dt_s": 0.02,
+  "steps": 900,
+  "groups": [
+    [
+      "stand",
+      0.0,
+      0.0
+    ],
+    [
+      "forward-20",
+      0.2,
+      0.0
+    ],
+    [
+      "reverse-20",
+      -0.2,
+      0.0
+    ],
+    [
+      "forward-35",
+      0.35,
+      0.0
+    ],
+    [
+      "forward-40",
+      0.4,
+      0.0
+    ],
+    [
+      "reverse-40",
+      -0.4,
+      0.0
+    ],
+    [
+      "forward-80",
+      0.8,
+      0.0
+    ],
+    [
+      "reverse-80",
+      -0.8,
+      0.0
+    ],
+    [
+      "pure-left-15",
+      0.0,
+      0.15
+    ],
+    [
+      "pure-right-15",
+      0.0,
+      -0.15
+    ],
+    [
+      "pure-left-25",
+      0.0,
+      0.25
+    ],
+    [
+      "pure-right-25",
+      0.0,
+      -0.25
+    ],
+    [
+      "pure-left-35",
+      0.0,
+      0.35
+    ],
+    [
+      "pure-right-35",
+      0.0,
+      -0.35
+    ],
+    [
+      "forward-left-35",
+      0.4,
+      0.35
+    ],
+    [
+      "forward-right-35",
+      0.4,
+      -0.35
+    ],
+    [
+      "reverse-left-35",
+      -0.4,
+      0.35
+    ],
+    [
+      "reverse-right-35",
+      -0.4,
+      -0.35
+    ]
+  ],
+  "command_segments_half_open": [
+    [
+      0,
+      100,
+      "zero"
+    ],
+    [
+      100,
+      800,
+      "group command"
+    ],
+    [
+      800,
+      900,
+      "zero"
+    ]
+  ],
+  "conditional_overrides": {
+    "external push/forces": "off",
+    "policy observation corruption": false,
+    "command sampler": "fixed by group; default amplitude, COM, mass, gain, contact material and actuator delay randomizations retained"
+  },
+  "joint_names": [
+    "left_hip_joint",
+    "right_hip_joint",
+    "left_thigh_joint",
+    "right_thigh_joint",
+    "left_shank_joint",
+    "right_shank_joint",
+    "left_foot_joint",
+    "left_wheel_joint",
+    "right_foot_joint",
+    "right_wheel_joint"
+  ],
+  "raw": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-07_15-00-01/evidence/paired-controls/seed137/2026-12-07_15-00-01.npz",
+    "sha256": "3a522d0d3233af00782d7928cddd59b45eca64ff6790a09deb055419c018c9ce"
+  },
+  "sampling": "Post-physics control frames at 50 Hz in new run environment; both deterministic actors are evaluated in separate fresh simulator processes with identical layout, scenario and seeds."
+}
