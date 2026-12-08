@@ -326,7 +326,7 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.feet_stumble.weight = 0.0
         self.rewards.lazy_penalty.weight = 0.0
         self.rewards.feet_distance_y_exp.weight = 3.0
-        self.rewards.feet_distance_y_exp.params["std"] = 0.35
+        self.rewards.feet_distance_y_exp.params["std"] = 0.15
         self.rewards.feet_distance_penalize.weight = 0.0
         self.rewards.feet_lateral_distance_penalty.weight = -0.0
         self.rewards.feet_lateral_distance_penalty.params["min_width"] = 0.36
