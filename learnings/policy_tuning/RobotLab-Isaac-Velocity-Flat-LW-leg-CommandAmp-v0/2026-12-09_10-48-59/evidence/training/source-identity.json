@@ -1,0 +1,30 @@
+{
+  "training_head": "c22bfe526390be2ae385fe75188ab5e59e4e9dbe",
+  "patch_matches_commit": "63b37f8d796731722e5923d8759f38fc91cceb16",
+  "eval_head": "c8c776c30b10a06a7c1f320d42abd491b680392a",
+  "snapshot": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-09_10-48-59/git/robot_lab.diff",
+    "sha256": "9ead6261509453e3a2615a4cc207fb538fc34238a9346cc979abe85d8885f7d4"
+  },
+  "argv": [
+    "python",
+    "scripts/reinforcement_learning/rsl_rl/train.py",
+    "--task=RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+    "--log_project_name=LW_leg_locomotion_command_amp",
+    "--logger=wandb",
+    "--num_envs=4096",
+    "--headless"
+  ],
+  "operator_confirmed_wrapper": "bash scripts/start_command_amp.sh",
+  "hydra_overrides": [],
+  "training_config_loader": "import importlib.abc,importlib.machinery,sys,subprocess,hashlib\nfrom pathlib import Path\nclass TrainingConfig(importlib.abc.MetaPathFinder,importlib.abc.Loader):\n def find_spec(self,fullname,path,target=None):\n  if fullname=='robot_lab.tasks.manager_based.locomotion.velocity.config.LW.LW_Leg.flat_env_cfg':\n   self.path=Path.cwd()/'source/robot_lab'/Path(*fullname.split('.')).with_suffix('.py')\n   spec=importlib.machinery.ModuleSpec(fullname,self,origin=str(self.path));spec.has_location=True;return spec\n def create_module(self,spec):return None\n def exec_module(self,module):\n  data=subprocess.check_output(['git','show','63b37f8d796731722e5923d8759f38fc91cceb16:'+str(self.path.relative_to(Path.cwd()))])\n  assert subprocess.check_output(['git','hash-object','--stdin'],input=data).decode().strip().startswith('aaf556e140b6c67046275c969b9a3bcb0f250d36')\n  exec(compile(data,str(self.path),'exec'),module.__dict__)\nsys.meta_path.insert(0,TrainingConfig())\n",
+  "flat_blob": "aaf556e140b6c67046275c969b9a3bcb0f250d36",
+  "effective_config": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-09_10-48-59/provenance/config-59a51e49def219fa22ca19b568428f4353cc86c60409e40d48bf4311d24a5ed4.json",
+    "sha256": "59a51e49def219fa22ca19b568428f4353cc86c60409e40d48bf4311d24a5ed4"
+  },
+  "checkpoint": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-09_10-48-59/model_50000.pt",
+    "sha256": "f18769ea66d8a0b813d1729086832f9a9bc05f2392b9d12c0eb4af778b65ce8e"
+  }
+}
