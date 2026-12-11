@@ -1,0 +1,117 @@
+{
+  "batch_id": "commandamp-training-gait-comparison-20261211-001",
+  "cases": [
+    {
+      "attempt_id": "native-natural-42-a01",
+      "console": null,
+      "result": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evaluations/commandamp-round-compare-20261211-001/raw/native-natural-42-a01/result.json",
+        "sha256": "a63ae0080b8890380043f4f6f3fb34c3d4723abedfdc43bf70b21dc8487fe86b"
+      },
+      "scenario": {
+        "command_schedule": [],
+        "duration_steps": 2000,
+        "num_envs": 64,
+        "scenario_id": "natural-42-local",
+        "scenario_overrides": {},
+        "seed": 42
+      },
+      "status": "completed"
+    },
+    {
+      "attempt_id": "native-turn-42-a01",
+      "console": null,
+      "result": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evaluations/commandamp-round-compare-20261211-001/raw/native-turn-42-a01/result.json",
+        "sha256": "00b45bacb5dee44ffaacf51d6100c2b1df13ea7d871fd82b06bcf4c512f8813a"
+      },
+      "scenario": {
+        "command_schedule": [
+          {
+            "command": [
+              0,
+              0,
+              0
+            ],
+            "end_step": 49,
+            "start_step": 0
+          },
+          {
+            "command": [
+              0,
+              0,
+              0.35
+            ],
+            "end_step": 249,
+            "start_step": 50
+          }
+        ],
+        "duration_steps": 250,
+        "num_envs": 16,
+        "scenario_id": "archive-turn",
+        "scenario_overrides": {},
+        "seed": 42
+      },
+      "status": "completed"
+    }
+  ],
+  "contract": null,
+  "layout_version": 2,
+  "notes": [
+    "本机最新训练为 12 月 10 日 12:58:44 的 model_50000.pt，SHA-256 1ac32959b5593274de2963dfc233bbb16389f8a4cc1ec819d580bcf1af77e410。主对照为 12 月 9 日 10:48:59 同机模型。两轮有效 agent.yaml 字节相同，env.yaml 除日志路径外，唯一语义变化是启用 feet_clearance，权重 0.5。该项以摆动相位生成足底离地目标，峰值 0.10 m，std 0.05 m。跟踪权重均为 7.5/6，AMP 任务混合比例 0.30。每种配置只有一次训练，属于单训练种子的配对观察。",
+    "训练命令经操作者确认为 bash scripts/start_command_amp.sh，无附加参数，未续训。训练提交 c8c776c3 及启动时 flat_env_cfg.py 差异完全匹配 d64709b7。评估 HEAD 616f9418，从训练提交对应的文件版本恢复实际训练配置。另一台 12 月 9 日 22:36 的模型使用不同配置，独立列作参照。",
+    "TensorBoard 各覆盖 50,000 轮，曲线按 500 轮取均值。上轮末 5,000 轮 → 本轮 40,000–44,999 → 本轮 45,000–49,999：任务回报 218.20 → 218.14 → 218.80，混合回报 70.09 → 70.47 → 70.59。末窗加权风格贡献 4.632 → 4.953，净空项由关闭变为 +0.124，步态相位 −1.219 → −1.160，腾空时间项 0.0109 → 0.0136，脚时长方差 −0.355 → −0.380。训练平面/偏航误差从 0.403/0.294 变为 0.425/0.296，平均回合长度两轮均约 999。末窗回报趋平，闭环表现存在任务取舍。",
+    "Native 混合指令 64 环境各 2,000 步；短左转 16 环境先站 1 s，再给 +0.35 rad/s 共 4 s。种子 42，各轮所需遥测完整，0 号环境指令逐帧相同。\n\n| 指标 | 1205-01 | 本机 12 月 8 日 | 本机 12 月 9 日 | 本轮 | 异机 12 月 9 日 22:36 |\n|---|---:|---:|---:|---:|---:|\n| 随机平面速度 RMSE（m/s）|0.227|0.221|0.183|0.198|0.257|\n| 随机偏航 RMSE（rad/s）|0.180|0.183|0.167|0.175|0.219|\n| 随机机身倾角 RMS（rad）|0.072|0.104|0.076|0.071|0.063|\n| 随机横滚俯仰角速度 RMS（rad/s）|0.610|0.820|0.565|0.581|0.542|\n| 短左转偏航 RMSE（rad/s）|0.162|0.190|0.155|0.157|0.182|\n\n随机场景中，本轮与同机上轮均零非法接触，关节速度越限均集中在足关节，从 523 降至 491 个采样（各 1,280,000 个关节采样），峰值从标称的 2.99 降至 1.97 倍。竖向加速度 RMS 从 3.36 降至 3.21 m/s²。",
+    "固定指令每轮 18 组 × 每组 32 轨迹 × 两个物理种子 42/137，共 1,152 条 18 s 轨迹。初态、质量、质心、刚度、阻尼、逐帧指令核对一致。关闭主动推扰与观测噪声。速度取 4–10 s，支撑指标取 4–16 s，按两轮均存活窗口比较。最新模型无复位，上一轮 1 次非法接触发生在 0.70 s 的初始零指令段。前进 +0.20/+0.35/+0.80 实得 0.180/0.322/0.768 → 0.159/0.304/0.738 m/s；后退 −0.20/−0.40/−0.80 实得 −0.050/−0.264/−0.662 → −0.085/−0.297/−0.674 m/s。±0.15 rad/s 原地微转两轮都几乎无响应。",
+    "在 +0.35 m/s 直行时，足连杆摆动抬升 6.29 → 9.04 cm（配对差值 95% 区间 +2.55 至 +2.96 cm），双支撑占比 33.5% → 22.7%。左侧垂直冲量份额 50.78% → 51.21%，左右各自单支撑膝力矩幅值差 3.27 → 2.92 N·m（差值 −0.80 至 +0.13），接触时长差 71.1 → 59.8 ms（−22.4 至 +0.4），髋角幅值差 0.75° → 0.73°。横向漂移绝对值 0.287 → 0.190 m，同时前速下降。−0.40 m/s 倒走时，足连杆抬升 2.11 → 4.41 cm，双支撑占比 44.9% → 37.3%，左右膝负载差 3.78 → 4.90 N·m（差值 +0.48 至 +1.79）。区间为两固定物理种子内的配对重采样，只描述本批样本。",
+    "足底净空补测直接使用奖励实现中碰撞几何最低点相对局部地面的距离。两个冻结策略在相同环境中运行，32 个同初态副本，物理种子 42；统计 4–16 s，卸载阈值 5 N，连续至少 3 帧，两端均有触地。先按左右足分别平均完整摆动峰值，再按副本等权。后一列给出两脚均有完整摆动的副本数。\n\n| 指令 | 双侧平均足底峰值 cm，上轮 → 本轮 | 卸载且高于 1 cm 的帧占所有足帧 % | 有效副本，上轮 / 本轮 |\n|---|---:|---:|---:|\n| forward-20 | 4.57 → 5.78 | 20.3 → 19.6 | 32 / 31 |\n| forward-35 | 5.83 → 9.10 | 26.2 → 32.2 | 32 / 32 |\n| reverse-20 | 0.66 → 1.72 | 0.7 → 5.2 | 27 / 31 |\n| reverse-40 | 2.83 → 6.73 | 17.1 → 26.9 | 32 / 32 |",
+    "实机手柄输入仿真回放。每段 32 个同初态仿真副本，实际手柄序列相同；前进速度取有正向指令的帧；松杆左倾取首 1.5 s 各轨迹峰值均值；后段横滚角速度取 2–3 s。\n\n| 输入 | 平均指令 m/s | 实得前速，上轮 → 本轮 | 松杆最深左倾 ° | 后段横滚 RMS，rad/s | 本轮复位条数 |\n|---|---:|---:|---:|---:|---:|\n| 1205-01-F1 | 0.313 | 0.283 → 0.258 | 1.14 → 1.25 | 0.013 → 0.009 | 0 |\n| 1205-01-F2 | 0.345 | 0.313 → 0.291 | 2.44 → 2.72 | 0.009 → 0.007 | 0 |\n| 1207-01 | 0.347 | 0.328 → 0.306 | 0.97 → 0.76 | 0.023 → 0.012 | 0 |\n| 1207-02 | 0.175 | 0.136 → 0.106 | 0.40 → 0.66 | 0.007 → 0.008 | 0 |\n| 1207-03 | 0.132 | 0.077 → 0.032 | 1.22 → 0.86 | 0.011 → 0.009 | 0 |\n| 1208-02 | 0.193 | 0.157 → 0.123 | 1.12 → 0.74 | 0.022 → 0.011 | 0 |\n\nsim2real_test 远端核对为 469680d，1208-02 已匹配到历史 12 月 7 日 15:00 策略，真实无扶持松杆左倾峰值 10.65°。本轮尚无对应实机测试。"
+  ],
+  "origin": "adopted",
+  "recommendations": [
+    "保留为抬脚与倒走候选；以同机 12 月 9 日作为跟踪对照，1205-01 保留实机基线。后续对照优先低速前后走及同指令松杆过程，记录左倾、足部抬升和支撑负载。"
+  ],
+  "report": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evaluations/commandamp-training-gait-comparison-20261211-001/report.md",
+    "sha256": "f635aab65d95dd75b73681baece22ce6ff045888456f441111a8086ffc14498f"
+  },
+  "repository_root": "/home/server/liufengrong/robot_lab",
+  "run_id": "2026-12-10_12-58-44",
+  "status": "sealed",
+  "supporting_evidence": [
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/training/source-identity.json",
+      "sha256": "ebc92d556593fdc0705f1bbde6dfaccc321d1914d5ccf2cec5de6d426e289f28"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/training/reward-windows.json",
+      "sha256": "764760bb917e1b0494e39d5e20945c2f9ff3995d9aac162284ed3c142b593d64"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/training/reward-curves-500iter.csv",
+      "sha256": "3d827d7ef5b2924f081b846d60b4b0a02d24d70be98c3b44ddd8a54e2fe5e701"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/training/reward-curves.png",
+      "sha256": "cd7773e2b851e2e0323b80521fb62baa255c65ba5317630beefd03f6d3e7e52c"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/comparison/native-comparison.json",
+      "sha256": "ff99f5c57a5424dabf6c83c4277976101c2cabc7d918e7978f6da7bb21f7705f"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/comparison/paired-grid.json",
+      "sha256": "50f8543015b857438071e5b8438cabe5e60f9a973cceb9be138a7f85d7c68b43"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/comparison/sole-clearance.json",
+      "sha256": "e00ce7fe7260de10f0d228e027aa41ef820aea9475001dd4d1c7ea349622d2e9"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/comparison/handset-replay.json",
+      "sha256": "2a095035866e9194303c60aa1af27dcbc50d08ad81bbdb4ab07253e21200f1e5"
+    }
+  ],
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "version": 1
+}
