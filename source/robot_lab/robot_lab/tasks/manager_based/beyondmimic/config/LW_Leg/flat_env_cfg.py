@@ -188,6 +188,7 @@ class LWLegBeyondMimicFlatEnvCfg(TrackingEnvCfg):
         self.rewards.same_foot_x_position.params["start_time_s"] = 1.65
         self.rewards.same_foot_x_position.params["ramp_time_s"] = 0.2
         # terminations
+        self.terminations.thigh_shank_ground_contact = None
         self.terminations.ee_body_pos.params["body_names"] = ["right_foot_link", "left_foot_link"]
         # commands
         self.commands.motion.initialize_reset_targets = True

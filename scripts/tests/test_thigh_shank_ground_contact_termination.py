@@ -120,10 +120,13 @@ def run_sim_smoke(filter_probe=False, unfiltered=False, leg=False):
             task = f"RobotLab-Isaac-BeyondMimic-Flat-LW-{variant}-v0"
             cfg = parse_env_cfg(task, device="cuda:0", num_envs=4)
             term = cfg.terminations.thigh_shank_ground_contact
-            assert term.func is mdp.thigh_shank_ground_contact and term.time_out is False
-            assert term.params["threshold"] == 1.0
-            assert term.params["sensor_cfg"].name == "contact_forces"
-            assert set(term.params["sensor_cfg"].body_names) == set(BODIES)
+            if variant == "leg":
+                assert term is None
+            else:
+                assert term.func is mdp.thigh_shank_ground_contact and term.time_out is False
+                assert term.params["threshold"] == 1.0
+                assert term.params["sensor_cfg"].name == "contact_forces"
+                assert set(term.params["sensor_cfg"].body_names) == set(BODIES)
             assert cfg.scene.contact_forces.history_length == cfg.decimation == 4
             configs[variant] = (task, cfg)
         task, cfg = configs["leg" if leg else "wheel"]
@@ -201,15 +204,21 @@ def run_sim_smoke(filter_probe=False, unfiltered=False, leg=False):
                 "authored_filter_groups": filter_groups,
             }), flush=True)
             return
-        assert cfg.terminations.thigh_shank_ground_contact.time_out is False
         assert not any(name.startswith("termination_self_") for name in env.scene.sensors)
-        sensor_cfg = env.termination_manager.get_term_cfg("thigh_shank_ground_contact").params["sensor_cfg"]
-        assert set(sensor_cfg.body_names) == set(BODIES)
+        if leg:
+            assert "thigh_shank_ground_contact" not in env.termination_manager.active_terms
+            leg_ids, _ = env.scene["contact_forces"].find_bodies(list(BODIES))
+            penalty = env.reward_manager.get_term_cfg("undesired_contacts")
+            assert penalty.weight < 0 and penalty.params["threshold"] == 1.0
+            assert set(leg_ids).issubset(penalty.params["sensor_cfg"].body_ids)
+        else:
+            sensor_cfg = env.termination_manager.get_term_cfg("thigh_shank_ground_contact").params["sensor_cfg"]
+            assert set(sensor_cfg.body_names) == set(BODIES)
         assert env.scene["contact_forces"].data.net_forces_w_history.shape == (4, 4, 11, 3)
         assert env.scene["contact_forces"].contact_physx_view.filter_count == 0
         support_body = "foot" if leg else "wheel"
         support_key = f"normal_{support_body}_support_seen"
-        record = {"task": task, "contact_env_ids": [], "reset_histories_cleared": True, support_key: False,
+        record = {"task": task, "contact_env_ids": [], support_key: False,
                   "num_envs": 4, "control_steps": 8, "sensor_names": list(env.scene.sensors)}
         original_reset = env._reset_idx
 
@@ -221,7 +230,8 @@ def run_sim_smoke(filter_probe=False, unfiltered=False, leg=False):
             # Inspect buffers without refreshing pre-reset PhysX cached contacts.
             assert not env.scene["contact_forces"]._data.net_forces_w_history[ids].any()
 
-        env._reset_idx = reset_and_check
+        if not leg:
+            env._reset_idx = reset_and_check
         robot = env.scene["robot"]
         state = robot.data.root_state_w.clone()
         state[[1, 3], 2] -= 0.40  # Deliberate thigh/shank ground intersection in two environments.
@@ -232,10 +242,22 @@ def run_sim_smoke(filter_probe=False, unfiltered=False, leg=False):
             _, _, terminated, truncated, _ = env.step(torch.zeros(4, env.action_manager.total_action_dim, device=env.device))
             assert not truncated.any()
             assert not terminated[[0, 2]].any()
+            if leg:
+                assert not terminated.any()
+                history = env.scene["contact_forces"].data.net_forces_w_history
+                contact = history[:, :, leg_ids].norm(dim=-1).amax(dim=(1, 2)) > 1.0
+                for index in contact.nonzero(as_tuple=True)[0].tolist():
+                    rewards = dict(env.reward_manager.get_active_iterable_terms(index))
+                    assert rewards["undesired_contacts"][0] < 0
+                    record["contact_env_ids"].append(index)
             forces = env.scene["contact_forces"].data.net_forces_w[0, support_ids]
             record[support_key] |= bool((forces.norm(dim=-1) > 1.0).any())
         assert set(record["contact_env_ids"]) == {1, 3}, record
-        assert len(record["contact_env_ids"]) == 2, record
+        if leg:
+            record["penalized_without_termination"] = True
+        else:
+            assert len(record["contact_env_ids"]) == 2, record
+            record["reset_histories_cleared"] = True
         assert record[support_key], record
         print("GROUND_CONTACT_SMOKE=" + json.dumps(record), flush=True)
     except BaseException:
