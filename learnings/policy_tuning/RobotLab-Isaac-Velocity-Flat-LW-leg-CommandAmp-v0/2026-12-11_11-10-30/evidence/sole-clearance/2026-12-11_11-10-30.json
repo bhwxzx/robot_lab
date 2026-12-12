@@ -1,0 +1,79 @@
+{
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "policy_run": "2026-12-11_11-10-30",
+  "actor": "CommandAmpVelocityActorCritic",
+  "checkpoint": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-11_11-10-30/model_50000.pt",
+    "sha256": "576da9720451b97b0cfa0cd8520dfbe37dd9048b5566243ea87b5c0fa05c195a"
+  },
+  "git": "d57f8ca6ec847b50084f4e3ab5fdc258495b9738",
+  "training_env_sha256": "a4699e98516042c38fb89681a38f3371df6b2e85a731608404fcdc6b783e8c2c",
+  "training_agent_sha256": "fbc2b1070e7d8c6568cfb815de48696144bbc57166cc8564d394d9aa297e69e7",
+  "source_env_run": "2026-12-11_11-10-30",
+  "seed": 42,
+  "reset_seed": 42,
+  "replicas": 32,
+  "control_dt_s": 0.02,
+  "steps": 900,
+  "groups": [
+    [
+      "forward-20",
+      0.2,
+      0.0
+    ],
+    [
+      "forward-35",
+      0.35,
+      0.0
+    ],
+    [
+      "reverse-20",
+      -0.2,
+      0.0
+    ],
+    [
+      "reverse-40",
+      -0.4,
+      0.0
+    ]
+  ],
+  "command_segments_half_open": [
+    [
+      0,
+      100,
+      "zero"
+    ],
+    [
+      100,
+      800,
+      "group command"
+    ],
+    [
+      800,
+      900,
+      "zero"
+    ]
+  ],
+  "conditional_overrides": {
+    "external push/forces": "off",
+    "policy observation corruption": false,
+    "command sampler": "fixed by group; default amplitude, COM, mass, gain, contact material and actuator delay randomizations retained"
+  },
+  "joint_names": [
+    "left_hip_joint",
+    "right_hip_joint",
+    "left_thigh_joint",
+    "right_thigh_joint",
+    "left_shank_joint",
+    "right_shank_joint",
+    "left_foot_joint",
+    "left_wheel_joint",
+    "right_foot_joint",
+    "right_wheel_joint"
+  ],
+  "raw": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/evidence/sole-clearance/2026-12-11_11-10-30.npz",
+    "sha256": "fc71c809cc35e5d0e379e6f3f6a370fc68c7f38fb64ce659df5162931f197bdf"
+  },
+  "sampling": "Post-physics control frames at 50 Hz in new run environment; both deterministic actors are evaluated in separate fresh simulator processes with identical layout, scenario and seeds."
+}
