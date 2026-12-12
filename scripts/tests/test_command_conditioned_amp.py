@@ -337,6 +337,9 @@ class CommandAmpTests(unittest.TestCase):
         env.commands[0] = torch.tensor([.06, 0., .08])
         old = env.commands[:, (0, 2)].clone()
         with torch.inference_mode():
+            # D=1 gives a fixed weighted style reward of 0.3 * 0.02.
+            alg.discriminator.amp_linear.weight.zero_()
+            alg.discriminator.amp_linear.bias.fill_(1.)
             for t in range(5):
                 obs = env.get_observations()
                 alg.act(obs, obs["amp"].flatten(1))
@@ -348,10 +351,13 @@ class CommandAmpTests(unittest.TestCase):
                     env.commands[0] = torch.tensor([-.4, 0., -.25])
                 post = env.get_observations()
                 alg.process_env_step(post, rewards, dones, {"time_outs": dones}, post["amp"].flatten(1), valid)
-                if t < 3 or t == 4:
+                if t < 3:
                     torch.testing.assert_close(alg.storage.rewards[t, :, 0], .7 * rewards)
-                else:
+                elif t == 3:
                     torch.testing.assert_close(alg.storage.rewards[t, 1, 0], .7 + bonus)
+                else:
+                    # The switch earns full style immediately. The two reset environments warm up again.
+                    torch.testing.assert_close(alg.storage.rewards[t, :, 0], torch.tensor([.706, .7, .7]))
         self.assertEqual(alg.amp_storage.num_samples, 2)
         torch.testing.assert_close(alg.amp_storage.commands[:2], old[[0, 2]])
         with patch.object(alg.amp_data, "sample_for_commands", wraps=alg.amp_data.sample_for_commands) as sampler:
@@ -362,6 +368,32 @@ class CommandAmpTests(unittest.TestCase):
             alg._discriminator_losses(policy, expert, query)
             self.assertEqual(len(inputs.call_args_list), 2)
             self.assertTrue(all(call.args[2] is query for call in inputs.call_args_list))
+
+    def test_repeated_switches_score_the_current_command_before_replay_is_ready(self):
+        runner = make_runner(steps=8)
+        alg, env = runner.alg, runner.env
+        with torch.inference_mode():
+            # D = ReLU(vx / 0.4), independent of the random synthetic motion.
+            disc = alg.discriminator
+            disc.trunk[0].weight.zero_()
+            disc.trunk[0].weight[0, -2] = 1.
+            disc.trunk[0].bias.zero_()
+            disc.amp_linear.weight.zero_()
+            disc.amp_linear.weight[0, 0] = 1.
+            disc.amp_linear.bias.zero_()
+            for step, vx in enumerate((.4, -.4, .4, -.4, .4, .4, .4, .4), start=1):
+                env.commands[:, 0] = vx
+                obs = env.get_observations()
+                actions = alg.act(obs, obs["amp"].flatten(1))
+                post, rewards, dones, extras = env.step(actions)
+                mixed = alg.process_env_step(post, rewards, dones, extras, post["amp"].flatten(1))
+                style = 0.0
+                if step > 3:
+                    style = .006 if vx > 0 else .0045
+                torch.testing.assert_close(mixed, .7 * rewards + style)
+                # The first pair of three-frame windows under one command ends on step eight.
+                self.assertEqual(alg.amp_storage.num_samples, env.num_envs if step == 8 else 0)
+        torch.testing.assert_close(alg.amp_storage.commands[:env.num_envs], env.commands[:, (0, 2)])
 
     def test_reward_uses_command_and_penalty_only_uses_motion_gradient(self):
         d = Discriminator(5, 1., [1], "cpu", use_history_window=True, command_scale=[.4, .25])
@@ -496,8 +528,8 @@ class CommandAmpTests(unittest.TestCase):
         for call in runner.writer.add_scalar.call_args_list:
             tag, value, iteration = call.args
             scalars[tag, iteration] = value
-        # First episode ends during warmup. The next two each earn one valid style step.
-        expected_returns = [(4.0, 0.0), ((4.0 + 8.0 - 6.0) / 3, 2 * 0.006 / 3)]
+        # First episode ends during warmup. The next two earn one and three style steps, including the switch.
+        expected_returns = [(4.0, 0.0), ((4.0 + 8.0 - 6.0) / 3, 4 * 0.006 / 3)]
         for it, (task, style) in enumerate(expected_returns):
             self.assertAlmostEqual(scalars["Train/mean_reward", it], task)
             self.assertAlmostEqual(scalars["Train/mean_task_reward", it], task)

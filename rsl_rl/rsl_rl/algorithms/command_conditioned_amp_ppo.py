@@ -47,6 +47,7 @@ class CommandConditionedAMPPPO(AMPPPO):
         super().init_storage(training_type, num_envs, num_transitions_per_env, obs, actions_shape)
         self._step_command = torch.zeros(num_envs, self.amp_command_dim, device=self.device)
         self._command_steps = torch.zeros(num_envs, dtype=torch.long, device=self.device)
+        self._episode_steps = torch.zeros_like(self._command_steps)
         self._valid_transitions = 0
 
     def act(self, obs, amp_obs=None):
@@ -56,25 +57,34 @@ class CommandConditionedAMPPPO(AMPPPO):
             raise ValueError("The environment command must lie in the finite expert vx/wz grid with vy=0.")
         changed = (command != self._step_command).any(dim=1)
         self._command_steps.masked_fill_(changed, 0).add_(1)
+        self._episode_steps.add_(1)
         # Isaac Lab may resample a command or reset the environment during step().
         self._step_command.copy_(command)
         return super().act(obs, amp_obs)
 
     def _record_amp_step(self, rewards, amp_obs, valid, dones):
-        # Both windows span H+1 physical frames. Discard mixed or reset-padded histories.
-        valid = valid & (self._command_steps >= self.amp_data.history_length + 1)
-        self._command_steps.masked_fill_(dones.reshape(-1).bool(), 0)
+        # A switch keeps the physical history intact. Only replay requires one command across both windows.
+        window_steps = self.amp_data.history_length + 1
+        reward_valid = valid & (self._episode_steps >= window_steps)
+        replay_valid = reward_valid & (self._command_steps >= window_steps)
+        reset = dones.reshape(-1).bool()
+        self._episode_steps.masked_fill_(reset, 0)
+        self._command_steps.masked_fill_(reset, 0)
+
+        state = self.amp_transition.observations
         total = rewards * self.discriminator.task_reward_lerp
-        if valid.any():
-            state = self.amp_transition.observations[valid]
-            next_state = amp_obs[valid]
-            command = self._step_command[valid]
-            self.amp_storage.insert(state, next_state, command)
-            self._valid_transitions += len(command)
+        reward_ids = reward_valid.nonzero(as_tuple=True)[0]
+        if reward_ids.numel():
             mixed, _ = self.discriminator.predict_amp_reward(
-                state, next_state, rewards[valid], normalizer=self.amp_normalizer, command=command
+                state[reward_ids], amp_obs[reward_ids], rewards[reward_ids],
+                normalizer=self.amp_normalizer, command=self._step_command[reward_ids],
             )
-            total[valid] = mixed
+            total[reward_ids] = mixed
+
+        replay_ids = replay_valid.nonzero(as_tuple=True)[0]
+        if replay_ids.numel():
+            self.amp_storage.insert(state[replay_ids], amp_obs[replay_ids], self._step_command[replay_ids])
+            self._valid_transitions += replay_ids.numel()
         return total
 
     def _amp_batches(self, count, size):
