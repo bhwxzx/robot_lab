@@ -70,6 +70,7 @@ class LWFlatCommandAmpRunnerCfg(LWFlatAmpRunnerCfg):
     use_velocity_estimation: bool = True  # True 启用基座三轴线速度估计。
     amp_dataset_version: str = "lw_grid153_125hz_tracking_002_heading_velocity"
     amp_stand_threshold: float = 0.1
+    amp_phase_balanced_sampling: bool = True  # 先均匀选步态相位，再均匀选该相位的巡航窗口。
     amp_reward_coef=2.0
     amp_task_reward_lerp=0.3
     amp_num_preload_transitions = 0  # Windows are gathered from the selected clip during each AMP update.

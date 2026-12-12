@@ -465,6 +465,12 @@ class OnPolicyRunnerAmp:
                     f"Checkpoint AMP standing command threshold was {saved_threshold}, "
                     f"the current task uses {expected['stand_threshold']}."
                 )
+            saved_sampling = saved_condition.get("phase_balanced_sampling", False)
+            if saved_sampling != expected["phase_balanced_sampling"]:
+                warnings.warn(
+                    f"Checkpoint AMP phase-balanced sampling was {saved_sampling}, "
+                    f"the current task uses {expected['phase_balanced_sampling']}."
+                )
         elif saved_condition is not None:
             raise ValueError("This checkpoint requires the command-conditioned AMP runner configuration.")
         self._loaded_checkpoint_metadata = {
@@ -663,6 +669,7 @@ class OnPolicyRunnerAmp:
                 **loader_args,
                 stand_threshold=self.cfg.get("amp_stand_threshold", 0.0),
                 frame_dim=obs["amp"].shape[-1],
+                phase_balanced_sampling=self.cfg.get("amp_phase_balanced_sampling", False),
             )
             command_scale = amp_data.command_scale
             self.amp_conditioning = {
@@ -670,6 +677,7 @@ class OnPolicyRunnerAmp:
                 "actor_critic_history": self._command_amp_history_layout(obs),
                 "command_scale": command_scale,
                 "stand_threshold": amp_data.stand_threshold,
+                "phase_balanced_sampling": amp_data.phase_balanced_sampling,
                 "frame_dim": amp_data.frame_dim,
                 "history_length": amp_data.history_length,
                 "step_dt": step_dt,

@@ -36,7 +36,7 @@ def load_reward_terms(*names, **dependencies):
 
 
 @contextmanager
-def expert_files(duplicate=False, *, heading_velocity=False):
+def expert_files(duplicate=False, *, heading_velocity=False, stride_period=None):
     points = list(product((-.4, 0., .3, .4), (-.25, 0., .15, .25)))
     if duplicate:
         points.append((.3, .15))
@@ -49,6 +49,8 @@ def expert_files(duplicate=False, *, heading_velocity=False):
             "CruiseStart": .08, "BrakeStart": .36,
             "Frames": [[i * 100 + (0 if stand else frame)] * 22 for frame in range(24)],
         }
+        if not stand and stride_period is not None:
+            motion["StridePeriod"] = stride_period
         if heading_velocity:
             motion.update(
                 RootVelocityFrame="heading", RootVelocityPoint="base_link",
@@ -115,7 +117,7 @@ class HistoryEnv(SyntheticEnv):
 
 
 def make_runner(steps=6, *, plain=False, history_window=True, env=None, normalize=False, heading_velocity=False,
-                velocity_estimator=None, actor_name="ActorCritic"):
+                velocity_estimator=None, actor_name="ActorCritic", phase_balanced_sampling=None):
     env = SyntheticEnv() if env is None else env
     cfg = {
         "num_steps_per_env": steps, "save_interval": 1000, "amp_history_length": 3,
@@ -136,7 +138,9 @@ def make_runner(steps=6, *, plain=False, history_window=True, env=None, normaliz
             cfg["algorithm"]["class_name"] = "AMPPPO"
             return OnPolicyRunnerAmp(env, cfg)
         cfg["amp_stand_threshold"] = 0.1
-        with expert_files(heading_velocity=heading_velocity):
+        if phase_balanced_sampling is not None:
+            cfg["amp_phase_balanced_sampling"] = phase_balanced_sampling
+        with expert_files(heading_velocity=heading_velocity, stride_period=.12):
             return OnPolicyRunnerAmp(env, cfg)
 
 
@@ -194,6 +198,56 @@ class CommandAmpTests(unittest.TestCase):
             torch.testing.assert_close(points[(values[:, 0] // 100).long()], queries)
             self.assertTrue((values.remainder(100) >= 4).all() and (values.remainder(100) < 18).all())
             torch.testing.assert_close(values.diff(dim=1), torch.full_like(values[:, 1:], dt / .02))
+
+    def test_phase_sampling_balances_partial_strides_and_retains_every_start(self):
+        # The same 120 ms stride spans six or four frames after control-rate resampling.
+        for dt, phases, starts in ((.02, 6, 11), (.03, 4, 6)):
+            with self.subTest(dt=dt), expert_files(stride_period=.12):
+                loader = CommandConditionedAMPLoader("cpu", dt, ["*.txt"], 3, phase_balanced_sampling=True)
+                # Two equally spaced draws per phase cover both complete and partial strides.
+                draws = (torch.arange(2 * phases) + .5) / (2 * phases)
+                with patch("torch.rand", return_value=draws):
+                    curr, nxt = loader.sample_for_commands(torch.tensor([[.3, .15]]).expand(len(draws), -1))
+                curr, nxt = curr.reshape(-1, 3, 22), nxt.reshape(-1, 3, 22)
+                torch.testing.assert_close(curr[:, 1:], nxt[:, :-1])
+                offsets = ((curr[:, 0, 0].remainder(100) - 4) * .02 / dt).round().long()
+                self.assertEqual(offsets.unique().tolist(), list(range(starts)))
+                self.assertEqual(torch.bincount(offsets % phases).tolist(), [2] * phases)
+                self.assertTrue((nxt[:, -1, 0].remainder(100) < 18).all())
+
+    def test_phase_sampling_preserves_standing_and_short_clip_uniformity(self):
+        with expert_files(stride_period=.8):
+            loader = CommandConditionedAMPLoader("cpu", .02, ["*.txt"], 3, phase_balanced_sampling=True)
+        clips = loader.sample_clip_ids(torch.tensor([[0., 0.], [.3, .15]]))
+        self.assertEqual(loader.window_counts[clips].tolist(), [21, 11])
+        for clip, count in zip(clips, (21, 11)):
+            with patch("torch.rand", return_value=(torch.arange(count) + .5) / count):
+                offsets = loader._sample_window_offsets(clip.expand(count))
+            torch.testing.assert_close(offsets, torch.arange(count))
+
+    def test_phase_sampling_validates_moving_stride_only_when_enabled(self):
+        for period in (None, 0., -.1, float("nan"), float("inf"), .07):
+            with self.subTest(period=period), expert_files(stride_period=period):
+                CommandConditionedAMPLoader("cpu", .02, ["*.txt"], 3)
+                with self.assertRaisesRegex(ValueError, "StridePeriod"):
+                    CommandConditionedAMPLoader("cpu", .02, ["*.txt"], 3, phase_balanced_sampling=True)
+
+    def test_phase_sampling_checkpoint_accepts_legacy_uniform_windows(self):
+        runner = make_runner(phase_balanced_sampling=True)
+        self.assertTrue(runner.alg.amp_data.phase_balanced_sampling)
+        self.assertFalse(make_runner().alg.amp_data.phase_balanced_sampling)
+        runner.logger_type = "tensorboard"
+        fp = io.BytesIO()
+        runner.save(fp)
+        fp.seek(0)
+        checkpoint = torch.load(fp, weights_only=False)
+        self.assertIs(checkpoint["amp_conditioning"].pop("phase_balanced_sampling"), True)
+        legacy = io.BytesIO()
+        torch.save(checkpoint, legacy)
+        legacy.seek(0)
+        with self.assertWarnsRegex(UserWarning, "phase-balanced sampling was False"):
+            runner.load(legacy)
+        self.assertTrue(runner.alg.amp_data.phase_balanced_sampling)
 
     def test_standing_radius_selects_only_stand_without_changing_the_query(self):
         loader, points = expert_loader(stand_threshold=0.1)

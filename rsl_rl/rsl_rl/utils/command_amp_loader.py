@@ -29,16 +29,21 @@ class CommandConditionedAMPLoader:
         stand_threshold=0.0,
         *,
         frame_dim: int | None = None,
+        phase_balanced_sampling: bool = False,
     ):
         if history_length < 1 or not math.isfinite(time_between_frames) or time_between_frames <= 0:
             raise ValueError("AMP history length and control timestep must be positive.")
         if not math.isfinite(stand_threshold) or stand_threshold < 0:
             raise ValueError("AMP standing command threshold must be finite and non-negative.")
+        if not isinstance(phase_balanced_sampling, bool):
+            raise ValueError("phase_balanced_sampling must be a boolean.")
         self.stand_threshold = stand_threshold
+        self.phase_balanced_sampling = phase_balanced_sampling
         self.history_length = history_length
         self.motion_files = list(dict.fromkeys(resolve_motion_files(motion_files)))
         groups = defaultdict(list)
         segments = []
+        phase_counts = []
         digest = hashlib.sha256()
         for clip_id, path in enumerate(self.motion_files):
             data = Path(path).read_bytes()
@@ -57,10 +62,22 @@ class CommandConditionedAMPLoader:
                     raise ValueError("expert clips must share the same AMP observation layout")
                 if len(segment) <= history_length:
                     raise ValueError(f"segment needs at least {history_length + 1} control frames")
+                # Standing has one phase, so its window starts stay uniformly distributed.
+                phases = 1
+                if phase_balanced_sampling and not stand:
+                    stride = float(motion["StridePeriod"]) / time_between_frames
+                    if not math.isfinite(stride) or stride <= 0:
+                        raise ValueError("StridePeriod must be finite and positive")
+                    stride_steps = round(stride)
+                    if not math.isclose(stride, stride_steps, rel_tol=1e-6):
+                        raise ValueError("StridePeriod must span a positive integer number of control steps")
+                    # A short clip may have fewer valid window starts than phases in a stride.
+                    phases = min(stride_steps, len(segment) - history_length)
             except (KeyError, ValueError, TypeError) as exc:
                 raise ValueError(f"Invalid command-conditioned AMP expert {path}: {exc}") from exc
             groups[vx, wz].append((clip_id, weight))
             segments.append(segment)
+            phase_counts.append(phases)
 
         vx_axis = sorted({vx for vx, _ in groups})
         wz_axis = sorted({wz for _, wz in groups})
@@ -82,6 +99,7 @@ class CommandConditionedAMPLoader:
         lengths = np.array([len(segment) for segment in segments], dtype=np.int64)
         self.starts = torch.as_tensor(lengths.cumsum() - lengths, device=device)
         self.window_counts = torch.as_tensor(lengths - history_length, device=device)
+        self._phase_counts = torch.as_tensor(phase_counts, dtype=torch.long, device=device)
         self.frames = torch.as_tensor(np.concatenate(segments), device=device)
         self.frame_dim = self.frames.shape[1]
         self.observation_dim = history_length * self.frame_dim
@@ -168,10 +186,25 @@ class CommandConditionedAMPLoader:
             return clips[:, 0]
         return clips.gather(1, torch.multinomial(self.clip_weights[i, j], 1)).squeeze(1)
 
+    def _sample_window_offsets(self, clips):
+        """Sample valid H+1 frame starts within each selected clip."""
+        counts = self.window_counts[clips]
+        draw = torch.rand(len(clips), device=clips.device)
+        if not self.phase_balanced_sampling:
+            return (draw * counts).long()
+
+        # Split [0, 1) into equal phase intervals. Within each interval the fractional
+        # part is uniform over the available repeats, including a partial last stride.
+        phases = self._phase_counts[clips]
+        position = draw * phases
+        phase = position.long()
+        repeats = 1 + (counts - 1 - phase) // phases
+        return phase + (position.frac() * repeats).long() * phases
+
     def sample_for_commands(self, commands):
         """Return two overlapping, oldest-first windows, wholly within one expert segment."""
         clips = self.sample_clip_ids(commands)
-        offsets = (torch.rand(len(clips), device=clips.device) * self.window_counts[clips]).long()
+        offsets = self._sample_window_offsets(clips)
         first = self.starts[clips] + offsets
         frames = self.frames[first[:, None] + self.offsets]
         return frames[:, :-1].flatten(1), frames[:, 1:].flatten(1)
