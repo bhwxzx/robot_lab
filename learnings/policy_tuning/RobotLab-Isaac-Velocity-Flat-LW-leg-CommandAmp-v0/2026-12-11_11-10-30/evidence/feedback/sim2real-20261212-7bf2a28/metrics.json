@@ -1,0 +1,3282 @@
+{
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+  "sim2real_test": "7bf2a286d850d05ef946b4d15ad461195c46deeb",
+  "robot_lab": "b7f83a270bb1a4fc3e6731a0cf6efc90c7ca188d",
+  "fk_urdf": {
+    "path": "source/robot_lab/data/Robots/LW/LW_description/LW.urdf",
+    "sha256": "5d50a3cd6aa3ea50937faa43134f92ed50cb834099e4e16edfd39dfccf2a5e5c"
+  },
+  "policy_reference": "ONNX of each deployment snapshot matched by full SHA256 to robot_lab export. No runtime hash in bag. All tests used prior training assets. The new URDF is used only for the unchanged kinematic chain.",
+  "methods": {
+    "time": "0-based half-open rows, 50 Hz. Fixed to policy and GetDown boundaries from archived metrics, first positive command bout plus second forward bout of 1205-01. No GetDown samples.",
+    "angular_rate": "rad/s. Roll rate is raw IMU x. Left lean is negative roll. IMU yaw is not lateral translation.",
+    "position": "Degrees unless noted. FK spacing = signed left minus right foot link origins projected onto heading-frame y. Not stance/contact or measured load.",
+    "target": "Non-wheel target angles pooled across 8 joints, or two hips. Differences taken within each window at 20 ms. Signal RMS is not the training reward.",
+    "comparison": "Unequal input amplitudes and durations. 1205-01 F1 and F2 are two segments in one recording. Short windows omitted. These observations cannot identify causal parameter effects.",
+    "frequency": "Full 1209-05 zero command after first forward bout, Welch on raw 50 Hz sequence, Hann 128 samples, 50% overlap, demean segments, no resampling.",
+    "sampling": {
+      "current": {
+        "rel_standing_envs": 0.02,
+        "resampling_time_range_s": [
+          10,
+          10
+        ]
+      },
+      "candidate_only": {
+        "rel_standing_envs": 0.15,
+        "resampling_time_range_s": [
+          3,
+          6
+        ]
+      },
+      "distribution": "Exact-zero draw p, otherwise independent uniform vx in [-0.8,0.8], yaw rate in [-0.35,0.35], vy=0. Near-zero command norm <=0.1 probability p+(1-p)*pi*0.01/(1.6*0.7)."
+    },
+    "sim_training_asset": "Historical configs and metrics predate the base_link mass / CoM / inertia update. No simulation or training performed in this study."
+  },
+  "direct_parameter_change_supported": false,
+  "records": {
+    "20261205-171740-biped-walking-rapid-shuffling": {
+      "label": "1205-01",
+      "training_run": "2026-12-04_21-30-18",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/manifest.json",
+        "sha256": "5a548d212b688412e6baa0a86c2f0f64c3f78c45208eb41d7dfac3ab0bd264e4"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/exports/joint_states.csv",
+        "sha256": "d35c71b4239cc453182dd63016730f3b98ebeb69502ff5ab682a1655eed9d4ae"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/analysis/metrics.json",
+        "sha256": "d17a888d1d75068ec67a31f2f41f44b675c75ad357c8766d34f03fb3bfd42065"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "e815b945be52b558a31edd7081a3aebdf97c2bee14ee0c13391a6e90ce89dca3"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261205-171740-biped-walking-rapid-shuffling/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/export/commandamp-50000-20261205-001/receipt.json",
+        "sha256": "a3d6c8a7a8732fb524b41daade9c13d57fb36a281ff50d7e9dc380ce753adf43"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/provenance/config-b653d96f234ef0610e8ec659da074ffab1aa0c6f17c711c2d55387efaaf7565f.json",
+        "sha256": "b653d96f234ef0610e8ec659da074ffab1aa0c6f17c711c2d55387efaaf7565f"
+      },
+      "recorded_frames": 8764,
+      "header_interval_median_ms": 20.005884,
+      "strategy_rows": [
+        2451,
+        7563
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.00991644464652377,
+      "precommand_roll_rate_rms": 0.02216170870316047,
+      "precommand_s": 1.24,
+      "first_cmd_to_getdown": {
+        "rows": [
+          2513,
+          7563
+        ],
+        "seconds": 101.0,
+        "cmd_x_mean": 0.03680038592861135,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.3783184298850702,
+        "roll_min_deg": -6.7238629660287215,
+        "roll_max_deg": 5.579913875585008,
+        "imu_yaw_delta_deg": 65.72110873592057,
+        "hip_velocity_rms": 0.6305208689518191,
+        "left_hip_max_deg": 13.802664840815202,
+        "left_hip_gt5deg_frames": 350,
+        "left_hip_gt5deg_both_outward_frames": 292,
+        "nonwheel_target_increment_rms_deg": 3.6294357080153885,
+        "nonwheel_target_second_difference_rms_deg": 3.6831012588809404,
+        "hip_target_second_difference_rms_deg": 2.578012374725243,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1224849378111763,
+        "ankle_lateral_min_m": 0.2995013795049556,
+        "ankle_lateral_p05_m": 0.3515866609431388,
+        "ankle_lateral_median_m": 0.4133423180935073
+      }
+    },
+    "20261205-215406-biped-walking-left-hip-adduction": {
+      "label": "1205-02",
+      "training_run": "2026-12-04_22-24-06",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/manifest.json",
+        "sha256": "ade309da73dd56ff1bc45023598a30ee64087088d93ea0b05e4c022b0ead05e8"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/exports/joint_states.csv",
+        "sha256": "61ded402e17d806969e7b2ca5860b65236fe3fe677c7342a09086f7efa4c3335"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/analysis/metrics.json",
+        "sha256": "71aa73ad8cf010c50493c654dc8f57a2350800266093dfe9a62f6e830558a89a"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "9fe9f11b50ec1e4022285768969b46236c481b2d218a3b33b908f2a1486c449c"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261205-215406-biped-walking-left-hip-adduction/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/evidence/export/commandamp-50000-20261205-001/receipt.json",
+        "sha256": "0d82e4a2426ead9605ad6eed144f3bec504d31a6a58be546354beedf7af3f2c5"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_22-24-06/provenance/config-15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107.json",
+        "sha256": "15cdd089055b61de556d727bba9b95e72be8900e2a0828181f08a056c5ca7107"
+      },
+      "recorded_frames": 4690,
+      "header_interval_median_ms": 20.004081,
+      "strategy_rows": [
+        1969,
+        3185
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.009618890692961624,
+      "precommand_roll_rate_rms": 0.01937465366278212,
+      "precommand_s": 3.28,
+      "first_cmd_to_getdown": {
+        "rows": [
+          2133,
+          3185
+        ],
+        "seconds": 21.04,
+        "cmd_x_mean": 0.05321402860869133,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.41891558476647717,
+        "roll_min_deg": -8.635531949231275,
+        "roll_max_deg": 4.976686527164817,
+        "imu_yaw_delta_deg": -9.261113547106667,
+        "hip_velocity_rms": 0.9609628410750862,
+        "left_hip_max_deg": 11.070534531296744,
+        "left_hip_gt5deg_frames": 102,
+        "left_hip_gt5deg_both_outward_frames": 98,
+        "nonwheel_target_increment_rms_deg": 5.058864814795139,
+        "nonwheel_target_second_difference_rms_deg": 4.796057721755059,
+        "hip_target_second_difference_rms_deg": 3.9391337994656053,
+        "hip_share_of_nonwheel_second_difference_energy": 0.16864468996217777,
+        "ankle_lateral_min_m": 0.2983585721649332,
+        "ankle_lateral_p05_m": 0.3685769618387548,
+        "ankle_lateral_median_m": 0.4151133163926787
+      }
+    },
+    "20261207-103025-biped-walking-left-drift-oscillation": {
+      "label": "1207-01",
+      "training_run": "2026-12-05_19-21-38",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261207-103025-biped-walking-left-drift-oscillation/manifest.json",
+        "sha256": "41e110577c6a770329db657ddf90511b1983a1c130d0439227f4d1bb7c83e8b9"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261207-103025-biped-walking-left-drift-oscillation/exports/joint_states.csv",
+        "sha256": "244154923d50f23c14745453d455fe719d81ed805619f51834bd7ef69199e874"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261207-103025-biped-walking-left-drift-oscillation/analysis/metrics.json",
+        "sha256": "a8d4f4e91e9ec759721dd9e66452804f32e8f22826b0c86ac9287a853829dfc3"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261207-103025-biped-walking-left-drift-oscillation/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "da144b95497d930d93500d571c342be168fedcc54cc0189084b3cf53c718fab0"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261207-103025-biped-walking-left-drift-oscillation/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_19-21-38/evidence/export/commandamp-50000-20261206-001/receipt.json",
+        "sha256": "e352c891b780ebfde10fe1bef0a667c53ef3278324f669ef2b56b65c585d3b97"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_19-21-38/provenance/config-74eb1cc030ed1716c2dda907728397484217c2657c4fc88f9a067b57e6b380e8.json",
+        "sha256": "74eb1cc030ed1716c2dda907728397484217c2657c4fc88f9a067b57e6b380e8"
+      },
+      "recorded_frames": 4401,
+      "header_interval_median_ms": 19.999575999999998,
+      "strategy_rows": [
+        2746,
+        3463
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.009209883208672368,
+      "precommand_roll_rate_rms": 0.011794817116979522,
+      "precommand_s": 4.66,
+      "first_cmd_to_getdown": {
+        "rows": [
+          2979,
+          3463
+        ],
+        "seconds": 9.68,
+        "cmd_x_mean": 0.20746799220508041,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.9561083761503293,
+        "roll_min_deg": -12.429459025947411,
+        "roll_max_deg": 8.637385333112405,
+        "imu_yaw_delta_deg": 27.930655602675074,
+        "hip_velocity_rms": 1.6474227419006242,
+        "left_hip_max_deg": 22.436133234738044,
+        "left_hip_gt5deg_frames": 219,
+        "left_hip_gt5deg_both_outward_frames": 173,
+        "nonwheel_target_increment_rms_deg": 8.901289045761024,
+        "nonwheel_target_second_difference_rms_deg": 9.67073163337907,
+        "hip_target_second_difference_rms_deg": 7.270064053366636,
+        "hip_share_of_nonwheel_second_difference_energy": 0.14128557386781568,
+        "ankle_lateral_min_m": 0.10585884820885695,
+        "ankle_lateral_p05_m": 0.27888160174475257,
+        "ankle_lateral_median_m": 0.37647384497868536
+      }
+    },
+    "20261207-111102-biped-walking-left-lean-standing-oscillation": {
+      "label": "1207-02",
+      "training_run": "2026-12-05_23-19-49",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261207-111102-biped-walking-left-lean-standing-oscillation/manifest.json",
+        "sha256": "0e30e82a87043e46d43a5020435f327e7bf39d85bdd6a5589329a1ce9f4fbb91"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261207-111102-biped-walking-left-lean-standing-oscillation/exports/joint_states.csv",
+        "sha256": "00828ace517e6d2c42ab8b97ffa7ebd10fc6ce316282fa6ba7ff06cf94379984"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261207-111102-biped-walking-left-lean-standing-oscillation/analysis/metrics.json",
+        "sha256": "62b3a5c3864b724fa486e02bfd4b57ef2390a61d3d786738b8e39d51429f4105"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261207-111102-biped-walking-left-lean-standing-oscillation/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "e9f1aefcd4642640d900ce5bc9f64788b69ca54b48ac109eedf37a680bca261f"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261207-111102-biped-walking-left-lean-standing-oscillation/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/evidence/export/commandamp-50000-20261206-local-001/receipt.json",
+        "sha256": "f3a8e4802a92b15ee9907f3cd56db107f56d44c6f08536109a2d34b2fb9aa2e2"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-05_23-19-49/provenance/config-b1ea66c01cb36475636df70d719595999c0f0c3e5962ee4a3dfbfdbd27cca176.json",
+        "sha256": "b1ea66c01cb36475636df70d719595999c0f0c3e5962ee4a3dfbfdbd27cca176"
+      },
+      "recorded_frames": 5074,
+      "header_interval_median_ms": 19.999511,
+      "strategy_rows": [
+        3811,
+        4428
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.00948857894865957,
+      "precommand_roll_rate_rms": 0.05384169209415012,
+      "precommand_s": 1.82,
+      "first_cmd_to_getdown": {
+        "rows": [
+          3902,
+          4428
+        ],
+        "seconds": 10.52,
+        "cmd_x_mean": 0.04131764114724592,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.5157597533767806,
+        "roll_min_deg": -10.990933001746392,
+        "roll_max_deg": 3.90939527744994,
+        "imu_yaw_delta_deg": -1.1998107048954512,
+        "hip_velocity_rms": 1.2704186274161355,
+        "left_hip_max_deg": 17.715051838911872,
+        "left_hip_gt5deg_frames": 73,
+        "left_hip_gt5deg_both_outward_frames": 70,
+        "nonwheel_target_increment_rms_deg": 6.627545555562009,
+        "nonwheel_target_second_difference_rms_deg": 6.8092396526875865,
+        "hip_target_second_difference_rms_deg": 4.582165047239991,
+        "hip_share_of_nonwheel_second_difference_energy": 0.11320985287558881,
+        "ankle_lateral_min_m": 0.19856132828735898,
+        "ankle_lateral_p05_m": 0.3444478755042417,
+        "ankle_lateral_median_m": 0.4274038915310858
+      }
+    },
+    "20261207-141843-biped-walking-left-turn-and-lean": {
+      "label": "1207-03",
+      "training_run": "2026-12-06_18-00-36",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261207-141843-biped-walking-left-turn-and-lean/manifest.json",
+        "sha256": "b316a5551baeb2df1ef8a05109b748868ffe03c33723cd7745b9140947faf984"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261207-141843-biped-walking-left-turn-and-lean/exports/joint_states.csv",
+        "sha256": "03099d31eb576d57edcc8a6dcca16d41771d29d32a36ad3eb6457341a08a3c79"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261207-141843-biped-walking-left-turn-and-lean/analysis/metrics.json",
+        "sha256": "89116f75f7a919bc9c6ce75fdc70832606bd8ac31dbe38a92eef8940ac1002e5"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261207-141843-biped-walking-left-turn-and-lean/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "b21191f003a08ba2856839e806be04b219d9a9ec15c112da9661b17ff9277adc"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261207-141843-biped-walking-left-turn-and-lean/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_18-00-36/evidence/export/commandamp-50000-20261207-001/receipt.json",
+        "sha256": "66bbec8ecb5c0967f3229ac67053328fd0c224cb81cfb49d5454f863690cdb60"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_18-00-36/provenance/config-803b2d3e7563319fa85919a3c49b2bdffbf51ba83a8af98bdb1fdd8486b40859.json",
+        "sha256": "803b2d3e7563319fa85919a3c49b2bdffbf51ba83a8af98bdb1fdd8486b40859"
+      },
+      "recorded_frames": 3788,
+      "header_interval_median_ms": 20.000608999999997,
+      "strategy_rows": [
+        1651,
+        2118
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.009624147980741462,
+      "precommand_roll_rate_rms": 0.3512107304088306,
+      "precommand_s": 2.44,
+      "first_cmd_to_getdown": {
+        "rows": [
+          1773,
+          2118
+        ],
+        "seconds": 6.9,
+        "cmd_x_mean": 0.054229541014933914,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.490805163083788,
+        "roll_min_deg": -11.035428726589092,
+        "roll_max_deg": 4.477839776659439,
+        "imu_yaw_delta_deg": 12.111828422947834,
+        "hip_velocity_rms": 0.9479943864233389,
+        "left_hip_max_deg": 13.409245944622468,
+        "left_hip_gt5deg_frames": 41,
+        "left_hip_gt5deg_both_outward_frames": 39,
+        "nonwheel_target_increment_rms_deg": 4.679889161254735,
+        "nonwheel_target_second_difference_rms_deg": 4.645043244860827,
+        "hip_target_second_difference_rms_deg": 3.7706431988168903,
+        "hip_share_of_nonwheel_second_difference_energy": 0.16473707972760795,
+        "ankle_lateral_min_m": 0.23128374542840413,
+        "ankle_lateral_p05_m": 0.3587657070016366,
+        "ankle_lateral_median_m": 0.4207123620124926
+      }
+    },
+    "20261208-112233-biped-walking-left-lean-release-02": {
+      "label": "1208-02",
+      "training_run": "2026-12-07_15-00-01",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261208-112233-biped-walking-left-lean-release-02/manifest.json",
+        "sha256": "0ede20e42bf2a829b097e68be04cdf2d291a620285e63993d9b2bad552c4dc8c"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261208-112233-biped-walking-left-lean-release-02/exports/joint_states.csv",
+        "sha256": "ce6ebf80f01c6e27537fe8d1b23aad9270441afa2d13632ea473fb4ed830d52f"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261208-112233-biped-walking-left-lean-release-02/analysis/metrics.json",
+        "sha256": "dae13a79852f8d82817b5832ff960c351b891c4f135c241b062abce532a32a9f"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261208-112233-biped-walking-left-lean-release-02/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "fccd564309036f199b3d574c4716afe2a71a391a855bb73fc2e8816e083da816"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261208-112233-biped-walking-left-lean-release-02/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-07_15-00-01/evidence/export/commandamp-50000-20261208-001/receipt.json",
+        "sha256": "118a1e6d964e3e6006c0b14281aebd696a90a83d9576c8159c70e2be757b7f04"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-07_15-00-01/provenance/config-15edb95b1d8cf5169bd5c1518aea2d0ca089b22bb9c366b1c7191355dfee9397.json",
+        "sha256": "15edb95b1d8cf5169bd5c1518aea2d0ca089b22bb9c366b1c7191355dfee9397"
+      },
+      "recorded_frames": 5041,
+      "header_interval_median_ms": 20.001866,
+      "strategy_rows": [
+        2423,
+        3197
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010023282527342164,
+      "precommand_roll_rate_rms": 0.36778224446759894,
+      "precommand_s": 3.6,
+      "first_cmd_to_getdown": {
+        "rows": [
+          2603,
+          3197
+        ],
+        "seconds": 11.88,
+        "cmd_x_mean": 0.14213998952523024,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.5593474708424484,
+        "roll_min_deg": -10.653216020978887,
+        "roll_max_deg": 4.503288369912592,
+        "imu_yaw_delta_deg": 30.08927018811613,
+        "hip_velocity_rms": 0.9817770853928968,
+        "left_hip_max_deg": 17.496485785471464,
+        "left_hip_gt5deg_frames": 149,
+        "left_hip_gt5deg_both_outward_frames": 143,
+        "nonwheel_target_increment_rms_deg": 6.447321253145845,
+        "nonwheel_target_second_difference_rms_deg": 6.274566486132609,
+        "hip_target_second_difference_rms_deg": 4.270809819410335,
+        "hip_share_of_nonwheel_second_difference_energy": 0.11582252346560587,
+        "ankle_lateral_min_m": 0.18957593697194416,
+        "ankle_lateral_p05_m": 0.31151457366654967,
+        "ankle_lateral_median_m": 0.3884124752225381
+      }
+    },
+    "20261208-113916-biped-walking-left-lean-release-01": {
+      "label": "1208-01",
+      "training_run": "2026-12-06_23-38-37",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261208-113916-biped-walking-left-lean-release-01/manifest.json",
+        "sha256": "88a0156a8fd6d49396b91b09aa1ded43114b7bf3363796acb42f4e64cc6b66eb"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261208-113916-biped-walking-left-lean-release-01/exports/joint_states.csv",
+        "sha256": "7a3b076847fe32381277c0d29993189671cf6129fc43cb4cde3d0b1a1c35ed19"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261208-113916-biped-walking-left-lean-release-01/analysis/metrics.json",
+        "sha256": "4fe6f99340f67a0e4ac0dfca718bdd17a470a7a989ec9a4ecff4afc6ecce7116"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261208-113916-biped-walking-left-lean-release-01/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "e9c2d7c71c327f3c0cedcc30c5240e9ee603f0d25947b0fa78c223c04a97ba66"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261208-113916-biped-walking-left-lean-release-01/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/evidence/export/commandamp-50000-20261207-local-001/receipt.json",
+        "sha256": "b0b6114eafd3b7d0f08ac5a93fe886246a871edc487e0d01035bb345965e77eb"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-06_23-38-37/provenance/config-d5dac448fa6644b561dee5e17d0d64eaab1dcdbc44b03a6954f94da09316a8fc.json",
+        "sha256": "d5dac448fa6644b561dee5e17d0d64eaab1dcdbc44b03a6954f94da09316a8fc"
+      },
+      "recorded_frames": 2972,
+      "header_interval_median_ms": 20.001143,
+      "strategy_rows": [
+        1590,
+        1946
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010187760451518247,
+      "precommand_roll_rate_rms": 0.01846482201475458,
+      "precommand_s": 2.64,
+      "first_cmd_to_getdown": {
+        "rows": [
+          1722,
+          1946
+        ],
+        "seconds": 4.48,
+        "cmd_x_mean": 0.08116731761089925,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.13535050718992,
+        "roll_min_deg": -6.682209633694322,
+        "roll_max_deg": 5.669480191211225,
+        "imu_yaw_delta_deg": 3.754249356756887,
+        "hip_velocity_rms": 1.4566762076283628,
+        "left_hip_max_deg": 14.895495108017247,
+        "left_hip_gt5deg_frames": 78,
+        "left_hip_gt5deg_both_outward_frames": 62,
+        "nonwheel_target_increment_rms_deg": 8.516007012397962,
+        "nonwheel_target_second_difference_rms_deg": 8.725045529342005,
+        "hip_target_second_difference_rms_deg": 8.344955545631798,
+        "hip_share_of_nonwheel_second_difference_energy": 0.2286928885068286,
+        "ankle_lateral_min_m": 0.2551222903490773,
+        "ankle_lateral_p05_m": 0.30941019021688715,
+        "ankle_lateral_median_m": 0.3741949696504602
+      }
+    },
+    "20261212-145143-biped-walking-20261209-05": {
+      "label": "1209-05",
+      "training_run": "2026-12-11_11-10-30",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-145143-biped-walking-20261209-05/manifest.json",
+        "sha256": "1077fe9dc6d8f891cb1dc76e8da487d0a6419b553aa70e51cdc20fd04d708750"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-145143-biped-walking-20261209-05/exports/joint_states.csv",
+        "sha256": "e073d00ca02d92dc584f7b2374031812ee45f73c80a98fd84a5edf9d3170a6cf"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-145143-biped-walking-20261209-05/analysis/metrics.json",
+        "sha256": "14a769c5237e0f70ca3637250b7732f1d9ee0e9cada1b2b8f1fcb614a8f04cd1"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-145143-biped-walking-20261209-05/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "3295f370f8c531526315b907effda693b8d4a52ede6ef7c457132d69269ccf47"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-145143-biped-walking-20261209-05/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/evidence/export/commandamp-50000-20261212-001/receipt.json",
+        "sha256": "f70d6f5dfc64799a7efdc6d7c0a01f6efba2f17fb506dc48f5285d6938c7b9cd"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/provenance/config-fd69e67d2c002a94b55552a8d8860166665cb74719c29c58a8c0e4bd01964048.json",
+        "sha256": "fd69e67d2c002a94b55552a8d8860166665cb74719c29c58a8c0e4bd01964048"
+      },
+      "recorded_frames": 5658,
+      "header_interval_median_ms": 19.993945,
+      "strategy_rows": [
+        4204,
+        4558
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.009607272493134084,
+      "precommand_roll_rate_rms": 0.0253941306289342,
+      "precommand_s": 1.94,
+      "first_cmd_to_getdown": {
+        "rows": [
+          4301,
+          4558
+        ],
+        "seconds": 5.14,
+        "cmd_x_mean": 0.0815592426009447,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8010457816254566,
+        "roll_min_deg": -2.2526681284637258,
+        "roll_max_deg": 6.481000691008991,
+        "imu_yaw_delta_deg": -8.565784897395986,
+        "hip_velocity_rms": 2.158957013241784,
+        "left_hip_max_deg": 9.32200610377348,
+        "left_hip_gt5deg_frames": 20,
+        "left_hip_gt5deg_both_outward_frames": 19,
+        "nonwheel_target_increment_rms_deg": 9.835172826124085,
+        "nonwheel_target_second_difference_rms_deg": 10.439564417160383,
+        "hip_target_second_difference_rms_deg": 8.562582088801673,
+        "hip_share_of_nonwheel_second_difference_energy": 0.16818402735195598,
+        "ankle_lateral_min_m": 0.35370730604084943,
+        "ankle_lateral_p05_m": 0.36759889633185594,
+        "ankle_lateral_median_m": 0.407061443013103
+      }
+    },
+    "20261212-152405-biped-walking-20261209-01": {
+      "label": "1209-01",
+      "training_run": "2026-12-07_21-37-28",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-152405-biped-walking-20261209-01/manifest.json",
+        "sha256": "e271d8ab20a1ac119fc30c9923b96aae7968f45637d51b9a25b103def58b1d5f"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-152405-biped-walking-20261209-01/exports/joint_states.csv",
+        "sha256": "63843c330e349239d0a37dd2b5c9717f7634ae7a74c8b66aa66e338386aa78be"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-152405-biped-walking-20261209-01/analysis/metrics.json",
+        "sha256": "a7c80b9d0d641551ddf9a47da3f727f66895a2e5d160310e233cc11e6599fd6a"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-152405-biped-walking-20261209-01/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "f6741d2d23c4e9bd03037ff85a4bfe76b757f5165fbce5ef04c1f07b5362ae56"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-152405-biped-walking-20261209-01/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-07_21-37-28/evidence/export/commandamp-50000-20261208-local-001/receipt.json",
+        "sha256": "e24909247a197b52c0ae858948b67349e1bb5e0d62e8a9d06537403805343e45"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-07_21-37-28/provenance/config-87290c4e76097e7c91f5d656621ede5c1d856e05d6453cd0f2dc624aa1977f53.json",
+        "sha256": "87290c4e76097e7c91f5d656621ede5c1d856e05d6453cd0f2dc624aa1977f53"
+      },
+      "recorded_frames": 3040,
+      "header_interval_median_ms": 20.002339,
+      "strategy_rows": [
+        1809,
+        2287
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010089950227208513,
+      "precommand_roll_rate_rms": 0.47713139541093097,
+      "precommand_s": 1.4,
+      "first_cmd_to_getdown": {
+        "rows": [
+          1879,
+          2287
+        ],
+        "seconds": 8.16,
+        "cmd_x_mean": 0.15763961922779096,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6922520106812415,
+        "roll_min_deg": -5.3504138438775755,
+        "roll_max_deg": 4.542416055384725,
+        "imu_yaw_delta_deg": 23.627756823071692,
+        "hip_velocity_rms": 1.7112032807122612,
+        "left_hip_max_deg": 19.485436871779175,
+        "left_hip_gt5deg_frames": 162,
+        "left_hip_gt5deg_both_outward_frames": 134,
+        "nonwheel_target_increment_rms_deg": 7.577299656741932,
+        "nonwheel_target_second_difference_rms_deg": 8.378506178697494,
+        "hip_target_second_difference_rms_deg": 6.720079669770228,
+        "hip_share_of_nonwheel_second_difference_energy": 0.16082577905839746,
+        "ankle_lateral_min_m": 0.21538836507347153,
+        "ankle_lateral_p05_m": 0.2752689698721955,
+        "ankle_lateral_median_m": 0.37753999501586155
+      }
+    },
+    "20261212-152927-biped-walking-20261209-02": {
+      "label": "1209-02",
+      "training_run": "2026-12-08_14-35-31",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-152927-biped-walking-20261209-02/manifest.json",
+        "sha256": "8ceb3bc58f7b26a26bf9a1c7ca52de0a1ef8fe666268e74b3b5c2fab987e8e01"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-152927-biped-walking-20261209-02/exports/joint_states.csv",
+        "sha256": "b98eb52ae33292908f86f0a4f643b80d5892e6f1254becd51934f440c687280a"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-152927-biped-walking-20261209-02/analysis/metrics.json",
+        "sha256": "088b442302ebc63428ad9a4bcc32a3a70d6e6a4f4d778821aa131aa17f949ab8"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-152927-biped-walking-20261209-02/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "70e5bfc0092acd60d74a53e274760e9902420f1d5c07639db4b414403cc8773b"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-152927-biped-walking-20261209-02/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-08_14-35-31/evidence/export/commandamp-50000-20261209-001/receipt.json",
+        "sha256": "48d80f4e8a8849f61ec21469e981e03fd21b7d252c4f6c738563e8514c064c43"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-08_14-35-31/provenance/config-a7b370e090b09862719b0be3c90cb4bc86b469a18d575db44409bdb69db55ebc.json",
+        "sha256": "a7b370e090b09862719b0be3c90cb4bc86b469a18d575db44409bdb69db55ebc"
+      },
+      "recorded_frames": 2869,
+      "header_interval_median_ms": 20.002432,
+      "strategy_rows": [
+        2093,
+        2334
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010148160018506398,
+      "precommand_roll_rate_rms": 0.7108402849506337,
+      "precommand_s": 2.28,
+      "first_cmd_to_getdown": {
+        "rows": [
+          2207,
+          2334
+        ],
+        "seconds": 2.54,
+        "cmd_x_mean": 0.08833279243604404,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.0962654967316838,
+        "roll_min_deg": -14.214774221593112,
+        "roll_max_deg": 3.5262150058238726,
+        "imu_yaw_delta_deg": 18.93439044479385,
+        "hip_velocity_rms": 2.090573084352072,
+        "left_hip_max_deg": 11.310957190081194,
+        "left_hip_gt5deg_frames": 36,
+        "left_hip_gt5deg_both_outward_frames": 31,
+        "nonwheel_target_increment_rms_deg": 10.20925541187481,
+        "nonwheel_target_second_difference_rms_deg": 11.950632720186878,
+        "hip_target_second_difference_rms_deg": 9.498466275083311,
+        "hip_share_of_nonwheel_second_difference_energy": 0.15793019806428357,
+        "ankle_lateral_min_m": 0.27028070524635117,
+        "ankle_lateral_p05_m": 0.2896647442571665,
+        "ankle_lateral_median_m": 0.3705097032354504
+      }
+    },
+    "20261212-153516-biped-walking-20261209-02": {
+      "label": "1209-02",
+      "training_run": "2026-12-08_14-35-31",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-153516-biped-walking-20261209-02/manifest.json",
+        "sha256": "b0dacf0aba39ec79c115090e5194b73841513f0e27182bf8912ffa2e9de9d0db"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-153516-biped-walking-20261209-02/exports/joint_states.csv",
+        "sha256": "3a88bb2c58b625f311bef8c626b475bded0c05daff041f104c77df555c06ae0f"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-153516-biped-walking-20261209-02/analysis/metrics.json",
+        "sha256": "b67d64ae1a6fccf2ab89b54aec17481f5cbe1756ef27d46f4a17b5891088a5dc"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-153516-biped-walking-20261209-02/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "70e5bfc0092acd60d74a53e274760e9902420f1d5c07639db4b414403cc8773b"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-153516-biped-walking-20261209-02/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-08_14-35-31/evidence/export/commandamp-50000-20261209-001/receipt.json",
+        "sha256": "48d80f4e8a8849f61ec21469e981e03fd21b7d252c4f6c738563e8514c064c43"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-08_14-35-31/provenance/config-a7b370e090b09862719b0be3c90cb4bc86b469a18d575db44409bdb69db55ebc.json",
+        "sha256": "a7b370e090b09862719b0be3c90cb4bc86b469a18d575db44409bdb69db55ebc"
+      },
+      "recorded_frames": 4934,
+      "header_interval_median_ms": 20.002370499999998,
+      "strategy_rows": [
+        1664,
+        2095
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.01037877469983499,
+      "precommand_roll_rate_rms": 0.030128128109561104,
+      "precommand_s": 0.86,
+      "first_cmd_to_getdown": {
+        "rows": [
+          1707,
+          2095
+        ],
+        "seconds": 7.76,
+        "cmd_x_mean": 0.1286870751280299,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6819079971111556,
+        "roll_min_deg": -8.656625347179155,
+        "roll_max_deg": 6.938616805701807,
+        "imu_yaw_delta_deg": 24.257685244254645,
+        "hip_velocity_rms": 1.2565525894163063,
+        "left_hip_max_deg": 15.594906479026553,
+        "left_hip_gt5deg_frames": 62,
+        "left_hip_gt5deg_both_outward_frames": 53,
+        "nonwheel_target_increment_rms_deg": 6.904653436390225,
+        "nonwheel_target_second_difference_rms_deg": 7.317918670305791,
+        "hip_target_second_difference_rms_deg": 6.236843918357226,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1815911181897232,
+        "ankle_lateral_min_m": 0.25226775919117816,
+        "ankle_lateral_p05_m": 0.32221209701311526,
+        "ankle_lateral_median_m": 0.38504947939155343
+      }
+    },
+    "20261212-154105-biped-walking-20261209-04": {
+      "label": "1209-04",
+      "training_run": "2026-12-10_12-58-44",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-154105-biped-walking-20261209-04/manifest.json",
+        "sha256": "aa76c531a1f628fdc151e940ac028feff38531561b6072ee4cae3859cc5254b9"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-154105-biped-walking-20261209-04/exports/joint_states.csv",
+        "sha256": "3f27759a2d8943977ef1b5882f42c0afb65b83fab0711c7db56705616761a133"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-154105-biped-walking-20261209-04/analysis/metrics.json",
+        "sha256": "009b15c47bfd19ecc039383dc5c9d0659b124dc36f3174549678055dc56d2d4f"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-154105-biped-walking-20261209-04/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "e86ea4317bca28910b1a54ed8fc4be3a74ab60eead08a133ba509427f949a04d"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-154105-biped-walking-20261209-04/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/export/commandamp-50000-20261211-001/receipt.json",
+        "sha256": "70e73c5830a2f8ef52b284ef0c1c05b509b71aec4db0f2eceb8bc3232db1e9fa"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/provenance/config-d11da4a1fe94188ae451cc13a38aa0ee36750fde037dfceb107830f00b461c69.json",
+        "sha256": "d11da4a1fe94188ae451cc13a38aa0ee36750fde037dfceb107830f00b461c69"
+      },
+      "recorded_frames": 1872,
+      "header_interval_median_ms": 20.00226,
+      "strategy_rows": [
+        1216,
+        1399
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010229245580057491,
+      "precommand_roll_rate_rms": 0.5104484027541394,
+      "precommand_s": 1.32,
+      "first_cmd_to_getdown": {
+        "rows": [
+          1282,
+          1399
+        ],
+        "seconds": 2.34,
+        "cmd_x_mean": 0.09261216376072322,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8366030542522184,
+        "roll_min_deg": -3.9740441297643723,
+        "roll_max_deg": 1.8425501027664002,
+        "imu_yaw_delta_deg": -3.8405411089187282,
+        "hip_velocity_rms": 2.7757770341573376,
+        "left_hip_max_deg": 7.944985325585549,
+        "left_hip_gt5deg_frames": 8,
+        "left_hip_gt5deg_both_outward_frames": 6,
+        "nonwheel_target_increment_rms_deg": 10.198555017671586,
+        "nonwheel_target_second_difference_rms_deg": 12.45681704571069,
+        "hip_target_second_difference_rms_deg": 10.24082028219355,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1689644450000509,
+        "ankle_lateral_min_m": 0.35167088657520446,
+        "ankle_lateral_p05_m": 0.376817920051118,
+        "ankle_lateral_median_m": 0.4274259187539133
+      }
+    },
+    "20261212-154636-biped-walking-20261209-06": {
+      "label": "1209-06",
+      "training_run": "2026-12-11_10-48-54",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-154636-biped-walking-20261209-06/manifest.json",
+        "sha256": "9580f07c2947661e1e666a3ec5ed5f206021c383c7260cec788af9daa5124897"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-154636-biped-walking-20261209-06/exports/joint_states.csv",
+        "sha256": "4c7a1bcafdcae4ab934ec2293f2fc1f08e95bb4861bc506ec607f50fafb543f7"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-154636-biped-walking-20261209-06/analysis/metrics.json",
+        "sha256": "5dbb92dda55c6d67459bf1ccf30a1230a961c28d2498211f467d27b64185d192"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-154636-biped-walking-20261209-06/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "9737696c6478d5287f633e66b9e700515ec7640cd2c535f900d5e15a2bf1ea12"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-154636-biped-walking-20261209-06/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_10-48-54/evidence/export/commandamp-50000-20261212-local-001/receipt.json",
+        "sha256": "9a378a2e6023ca26a37ae4466e64a702445001c207b883c4c43efb189a6751b8"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_10-48-54/provenance/config-9e5b2d40af712a0d1839628072c9c739b04d7338c192e9783e812942df4fbf0d.json",
+        "sha256": "9e5b2d40af712a0d1839628072c9c739b04d7338c192e9783e812942df4fbf0d"
+      },
+      "recorded_frames": 2040,
+      "header_interval_median_ms": 20.002235999999996,
+      "strategy_rows": [
+        1424,
+        1595
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010352275008976066,
+      "precommand_roll_rate_rms": 0.029311579706402857,
+      "precommand_s": 0.94,
+      "first_cmd_to_getdown": {
+        "rows": [
+          1471,
+          1595
+        ],
+        "seconds": 2.48,
+        "cmd_x_mean": 0.08313795350371828,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.0226156959437604,
+        "roll_min_deg": -5.29963311860679,
+        "roll_max_deg": 3.9822104884292893,
+        "imu_yaw_delta_deg": -0.32843893752666986,
+        "hip_velocity_rms": 2.3383620398619853,
+        "left_hip_max_deg": 10.567832608383805,
+        "left_hip_gt5deg_frames": 24,
+        "left_hip_gt5deg_both_outward_frames": 21,
+        "nonwheel_target_increment_rms_deg": 11.417525956206452,
+        "nonwheel_target_second_difference_rms_deg": 13.168475082850389,
+        "hip_target_second_difference_rms_deg": 8.438305798181162,
+        "hip_share_of_nonwheel_second_difference_energy": 0.10265486962040356,
+        "ankle_lateral_min_m": 0.3165854762364561,
+        "ankle_lateral_p05_m": 0.32952080212710705,
+        "ankle_lateral_median_m": 0.39554974528440223
+      }
+    },
+    "20261212-155132-biped-walking-20261201-01": {
+      "label": "1201-01",
+      "training_run": "2026-11-30_20-29-01",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-155132-biped-walking-20261201-01/manifest.json",
+        "sha256": "79cdce55328a3d707ca25245817f5305a18843ecfa4d4beb80bf481f1de354df"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-155132-biped-walking-20261201-01/exports/joint_states.csv",
+        "sha256": "29d14ddf60d254bdcdceb3fdab07c013c3117fe30526c3d941b124dda7728690"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-155132-biped-walking-20261201-01/analysis/metrics.json",
+        "sha256": "0176c02e9be02465a82d7d15c3138c555a30448eaee32e1b033ebb817646664b"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-155132-biped-walking-20261201-01/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "0efde9335702b76b1ab5973852bbe3125ddc3ac4e14e0fde7e8b50e4aafb0a78"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-155132-biped-walking-20261201-01/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/evidence/export/commandamp-50000-storage-20261201-001/receipt.json",
+        "sha256": "74e8597b2991b5116855e3e3b4828328b1a78c562ec9b3b7779dd81252584f76"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-30_20-29-01/provenance/config-339bbed73086c788bb82d589f99cc5d8e56a24214ffbf017d89a4516ce2910fa.json",
+        "sha256": "339bbed73086c788bb82d589f99cc5d8e56a24214ffbf017d89a4516ce2910fa"
+      },
+      "recorded_frames": 6325,
+      "header_interval_median_ms": 20.001998999999998,
+      "strategy_rows": [
+        4845,
+        5837
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010495518748778878,
+      "precommand_roll_rate_rms": 0.04022027388796408,
+      "precommand_s": 1.46,
+      "first_cmd_to_getdown": {
+        "rows": [
+          4918,
+          5837
+        ],
+        "seconds": 18.38,
+        "cmd_x_mean": 0.07153457117401736,
+        "cmd_yaw_abs_max": 0.230926513671875,
+        "roll_rate_rms": 0.5071472426735143,
+        "roll_min_deg": -16.898128149254838,
+        "roll_max_deg": 4.719045653596597,
+        "imu_yaw_delta_deg": 11.145351605432126,
+        "hip_velocity_rms": 1.0396448942618715,
+        "left_hip_max_deg": 17.627625417535707,
+        "left_hip_gt5deg_frames": 186,
+        "left_hip_gt5deg_both_outward_frames": 176,
+        "nonwheel_target_increment_rms_deg": 5.3670780902145525,
+        "nonwheel_target_second_difference_rms_deg": 5.361747942291789,
+        "hip_target_second_difference_rms_deg": 4.460091864029404,
+        "hip_share_of_nonwheel_second_difference_energy": 0.17298754246275738,
+        "ankle_lateral_min_m": 0.17181192754250899,
+        "ankle_lateral_p05_m": 0.3283890117968671,
+        "ankle_lateral_median_m": 0.3782130555837203
+      }
+    },
+    "20261212-155608-biped-walking-20261202-01": {
+      "label": "1202-01",
+      "training_run": "2026-12-01_21-04-25",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-155608-biped-walking-20261202-01/manifest.json",
+        "sha256": "052b33622ce32dabeaa68736d91da22ea4c56ace8cd12dc56621e8638c94641c"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-155608-biped-walking-20261202-01/exports/joint_states.csv",
+        "sha256": "8042a4d85ed8af97253c74965557827923d878e1910910eabac596373004fac7"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-155608-biped-walking-20261202-01/analysis/metrics.json",
+        "sha256": "b9e256046e833eac7e54c79c3eb5ac52f1b8936bc2a20ad7a713e03a6395765e"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-155608-biped-walking-20261202-01/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "e80f5ff94e9560288c1cf492bee028faa20d68869a24afb81aa1fed0ce654d13"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-155608-biped-walking-20261202-01/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-01_21-04-25/evidence/export/commandamp-50000-storage-20261202-001/receipt.json",
+        "sha256": "03cf53e7eac81ad6748502985307dbe06430eb8ce4fa8bf1a021045f42563bd1"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-01_21-04-25/provenance/config-219d2c346364f14a2a5550322c7826e444638f8fc140b40b638b8be8cb401fa9.json",
+        "sha256": "219d2c346364f14a2a5550322c7826e444638f8fc140b40b638b8be8cb401fa9"
+      },
+      "recorded_frames": 2110,
+      "header_interval_median_ms": 20.0024905,
+      "strategy_rows": [
+        1204,
+        1601
+      ],
+      "fixed_last_3s_roll_rate_rms": 0.010150163268181078,
+      "precommand_roll_rate_rms": 0.5354732709141642,
+      "precommand_s": 5.02,
+      "first_cmd_to_getdown": {
+        "rows": [
+          1455,
+          1601
+        ],
+        "seconds": 2.92,
+        "cmd_x_mean": 0.04661254786363202,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.7287498939932887,
+        "roll_min_deg": -3.506505631802259,
+        "roll_max_deg": 4.32196734146878,
+        "imu_yaw_delta_deg": -13.005495875465641,
+        "hip_velocity_rms": 1.3528671069250229,
+        "left_hip_max_deg": 8.469543853842529,
+        "left_hip_gt5deg_frames": 14,
+        "left_hip_gt5deg_both_outward_frames": 14,
+        "nonwheel_target_increment_rms_deg": 7.172149656964614,
+        "nonwheel_target_second_difference_rms_deg": 6.791736058604104,
+        "hip_target_second_difference_rms_deg": 5.50086964606109,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1639989683118645,
+        "ankle_lateral_min_m": 0.3580074537506349,
+        "ankle_lateral_p05_m": 0.38107588710479134,
+        "ankle_lateral_median_m": 0.4081949992112328
+      }
+    },
+    "20261212-163855-biped-walking-1130-02-b-hip-plus05": {
+      "label": "1130-02",
+      "training_run": "2026-11-28_00-51-17",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-163855-biped-walking-1130-02-b-hip-plus05/manifest.json",
+        "sha256": "e3b65189f0e6669f363a1b714cf7947229fa96c4a5fac02f217d6a799e87ec74"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-163855-biped-walking-1130-02-b-hip-plus05/exports/joint_states.csv",
+        "sha256": "ea2af1bd3fb6b90d5a7e16999a6dc774dfa0e85223b2672c3bd354457ab278f9"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-163855-biped-walking-1130-02-b-hip-plus05/analysis/metrics.json",
+        "sha256": "3145fef0a4f08eb32618398079fc3a0eccecb7eeb782d6311884b411242b7205"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-163855-biped-walking-1130-02-b-hip-plus05/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "275bd5d96338890004ca8c9dbc9af49f89e3be2b945287af820015265cdfaf71"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-163855-biped-walking-1130-02-b-hip-plus05/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/evidence/export/commandamp-50000-storage-20261128-001/receipt.json",
+        "sha256": "ca70a98cd42770e45dc8872b62cef980345a3703ee1723fbc551fdb4e492b350"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/provenance/config-2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c.json",
+        "sha256": "2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c"
+      },
+      "recorded_frames": 2475,
+      "comparison_only": true,
+      "group": "B"
+    },
+    "20261212-164906-biped-walking-1130-02-a-hip-zero": {
+      "label": "1130-02",
+      "training_run": "2026-11-28_00-51-17",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-164906-biped-walking-1130-02-a-hip-zero/manifest.json",
+        "sha256": "d1882897e59c1cfb50831e3872613c495abdc0b66cb9bd94df403d1f912ed448"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-164906-biped-walking-1130-02-a-hip-zero/exports/joint_states.csv",
+        "sha256": "603288385e094c29322afc51a6f17545325bf6b5babb2ae2d21488b18346eddb"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-164906-biped-walking-1130-02-a-hip-zero/analysis/metrics.json",
+        "sha256": "44cfad6591eb9a229f2d68e1cb2df24b2c0cd5df63e004afcde956c1e308d698"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-164906-biped-walking-1130-02-a-hip-zero/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "275bd5d96338890004ca8c9dbc9af49f89e3be2b945287af820015265cdfaf71"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-164906-biped-walking-1130-02-a-hip-zero/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/evidence/export/commandamp-50000-storage-20261128-001/receipt.json",
+        "sha256": "ca70a98cd42770e45dc8872b62cef980345a3703ee1723fbc551fdb4e492b350"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/provenance/config-2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c.json",
+        "sha256": "2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c"
+      },
+      "recorded_frames": 4115,
+      "comparison_only": true,
+      "group": "A"
+    },
+    "20261212-170452-biped-walking-1130-02-c-hip-plus10": {
+      "label": "1130-02",
+      "training_run": "2026-11-28_00-51-17",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-170452-biped-walking-1130-02-c-hip-plus10/manifest.json",
+        "sha256": "9ebd96879fd2b3ab302b494d2e23ef2dda79c1da06cf9b0da78e62c6d77e303b"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-170452-biped-walking-1130-02-c-hip-plus10/exports/joint_states.csv",
+        "sha256": "5e9606b2113b3314d9f00875854360131f2a77d92612382254f0f79208d2f192"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-170452-biped-walking-1130-02-c-hip-plus10/analysis/metrics.json",
+        "sha256": "82030e3e25a9e68e8573432bfeb365d887b072dc249ebaf5277c5c28c28f0721"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-170452-biped-walking-1130-02-c-hip-plus10/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "275bd5d96338890004ca8c9dbc9af49f89e3be2b945287af820015265cdfaf71"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-170452-biped-walking-1130-02-c-hip-plus10/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/evidence/export/commandamp-50000-storage-20261128-001/receipt.json",
+        "sha256": "ca70a98cd42770e45dc8872b62cef980345a3703ee1723fbc551fdb4e492b350"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/provenance/config-2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c.json",
+        "sha256": "2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c"
+      },
+      "recorded_frames": 2653,
+      "comparison_only": true,
+      "group": "C"
+    },
+    "20261212-172924-biped-walking-1130-02-d-roll-minus05": {
+      "label": "1130-02",
+      "training_run": "2026-11-28_00-51-17",
+      "manifest": {
+        "path": "../sim2real_test/experiments/leg/20261212-172924-biped-walking-1130-02-d-roll-minus05/manifest.json",
+        "sha256": "021d2fbb6ca22d80608339f6525da9407f2c03797c6a47904f37d9aa98700a84"
+      },
+      "csv": {
+        "path": "../sim2real_test/experiments/leg/20261212-172924-biped-walking-1130-02-d-roll-minus05/exports/joint_states.csv",
+        "sha256": "5cda007041b8ae8a509acac8687a4e370c87763ad093e112f0c5188dfd454061"
+      },
+      "metrics": {
+        "path": "../sim2real_test/experiments/leg/20261212-172924-biped-walking-1130-02-d-roll-minus05/analysis/metrics.json",
+        "sha256": "3f8f2b33473970a8b3afcd32a47f50a50d578e5c8b6a12e1075a29ecd19a1518"
+      },
+      "deploy_model": {
+        "path": "../sim2real_test/experiments/leg/20261212-172924-biped-walking-1130-02-d-roll-minus05/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+        "sha256": "275bd5d96338890004ca8c9dbc9af49f89e3be2b945287af820015265cdfaf71"
+      },
+      "deploy_yaml": {
+        "path": "../sim2real_test/experiments/leg/20261212-172924-biped-walking-1130-02-d-roll-minus05/context/policy/LW/robot_lab/leg_loco/config.yaml",
+        "sha256": "e830b23907291fc5eb63da6a16aed4dd93fb09485211a2afd0d235bad8360d49"
+      },
+      "export_receipt": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/evidence/export/commandamp-50000-storage-20261128-001/receipt.json",
+        "sha256": "ca70a98cd42770e45dc8872b62cef980345a3703ee1723fbc551fdb4e492b350"
+      },
+      "effective_config": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-11-28_00-51-17/provenance/config-2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c.json",
+        "sha256": "2b5d32152c9fb6782543e4a77bd75562ddd5f16b33c5b966a530f905b0df874c"
+      },
+      "recorded_frames": 2536,
+      "comparison_only": true,
+      "group": "D"
+    }
+  },
+  "windows": {
+    "1205-01 F1": {
+      "source": "20261205-171740-biped-walking-rapid-shuffling",
+      "push": {
+        "rows": [
+          2513,
+          2996
+        ],
+        "seconds": 9.66,
+        "cmd_x_mean": 0.31331272239702335,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8014499494392737,
+        "roll_min_deg": -4.7233369669038385,
+        "roll_max_deg": 4.3836333655734885,
+        "imu_yaw_delta_deg": 12.883553511290536,
+        "hip_velocity_rms": 1.3020648799281445,
+        "left_hip_max_deg": 10.873825083200376,
+        "left_hip_gt5deg_frames": 178,
+        "left_hip_gt5deg_both_outward_frames": 159,
+        "nonwheel_target_increment_rms_deg": 7.437460873757661,
+        "nonwheel_target_second_difference_rms_deg": 7.8359191727691675,
+        "hip_target_second_difference_rms_deg": 5.558760922111744,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1258102730759649,
+        "ankle_lateral_min_m": 0.2995013795049556,
+        "ankle_lateral_p05_m": 0.32896932396940454,
+        "ankle_lateral_median_m": 0.3711152832913121
+      },
+      "zero_s": 25.94,
+      "release_0_0.8": {
+        "rows": [
+          2996,
+          3036
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6973663854410649,
+        "roll_min_deg": -0.5024785600952686,
+        "roll_max_deg": 3.8964219307316528,
+        "imu_yaw_delta_deg": 5.414698162356579,
+        "hip_velocity_rms": 0.9956777204568539,
+        "left_hip_max_deg": 6.458736162190774,
+        "left_hip_gt5deg_frames": 4,
+        "left_hip_gt5deg_both_outward_frames": 4,
+        "nonwheel_target_increment_rms_deg": 7.927835185936317,
+        "nonwheel_target_second_difference_rms_deg": 8.037342059734305,
+        "hip_target_second_difference_rms_deg": 5.109105222379869,
+        "hip_share_of_nonwheel_second_difference_energy": 0.10101940339645979,
+        "ankle_lateral_min_m": 0.3618951702089364,
+        "ankle_lateral_p05_m": 0.3642730616523017,
+        "ankle_lateral_median_m": 0.387727821141329
+      },
+      "release_1.5_3": {
+        "rows": [
+          3071,
+          3146
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.025350155833042894,
+        "roll_min_deg": 0.7272354736642215,
+        "roll_max_deg": 3.6041826324332944,
+        "imu_yaw_delta_deg": -0.5943202739967859,
+        "hip_velocity_rms": 0.02353920067378836,
+        "left_hip_max_deg": 0.31692077748858877,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.13355641275630192,
+        "nonwheel_target_second_difference_rms_deg": 0.1061654421486101,
+        "hip_target_second_difference_rms_deg": 0.055231548694929945,
+        "hip_share_of_nonwheel_second_difference_energy": 0.06766251013069731,
+        "ankle_lateral_min_m": 0.4171125800180945,
+        "ankle_lateral_p05_m": 0.41730089325944514,
+        "ankle_lateral_median_m": 0.4184965839862317
+      },
+      "release_2_3": {
+        "rows": [
+          3096,
+          3146
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.01857208529255315,
+        "roll_min_deg": 0.7272354736642215,
+        "roll_max_deg": 2.3258601091754962,
+        "imu_yaw_delta_deg": -0.24289443220611417,
+        "hip_velocity_rms": 0.010432192351316589,
+        "left_hip_max_deg": 0.2732075668005072,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.08253599862018961,
+        "nonwheel_target_second_difference_rms_deg": 0.09273949393607549,
+        "hip_target_second_difference_rms_deg": 0.030570829235054078,
+        "hip_share_of_nonwheel_second_difference_energy": 0.027165956664789076,
+        "ankle_lateral_min_m": 0.41827744516142196,
+        "ankle_lateral_p05_m": 0.41836967261782776,
+        "ankle_lateral_median_m": 0.41851584445079715
+      }
+    },
+    "1205-01 F2": {
+      "source": "20261205-171740-biped-walking-rapid-shuffling",
+      "push": {
+        "rows": [
+          4910,
+          5216
+        ],
+        "seconds": 6.12,
+        "cmd_x_mean": 0.34516702850464903,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8182151952980804,
+        "roll_min_deg": -6.7238629660287215,
+        "roll_max_deg": 5.579913875585008,
+        "imu_yaw_delta_deg": 7.0554245124553745,
+        "hip_velocity_rms": 1.0857528827847291,
+        "left_hip_max_deg": 9.933991053406622,
+        "left_hip_gt5deg_frames": 87,
+        "left_hip_gt5deg_both_outward_frames": 74,
+        "nonwheel_target_increment_rms_deg": 6.749649671620684,
+        "nonwheel_target_second_difference_rms_deg": 6.61520980847785,
+        "hip_target_second_difference_rms_deg": 4.638890638291604,
+        "hip_share_of_nonwheel_second_difference_energy": 0.12293655284171855,
+        "ankle_lateral_min_m": 0.3034190205956605,
+        "ankle_lateral_p05_m": 0.3204951729518185,
+        "ankle_lateral_median_m": 0.3654838824503972
+      },
+      "zero_s": 46.94,
+      "release_0_0.8": {
+        "rows": [
+          5216,
+          5256
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.7555186884644591,
+        "roll_min_deg": -4.001882567466473,
+        "roll_max_deg": 3.1454719883926017,
+        "imu_yaw_delta_deg": -2.1599333981427122,
+        "hip_velocity_rms": 1.3087301207231847,
+        "left_hip_max_deg": 6.4368795568467325,
+        "left_hip_gt5deg_frames": 6,
+        "left_hip_gt5deg_both_outward_frames": 5,
+        "nonwheel_target_increment_rms_deg": 7.977129086970152,
+        "nonwheel_target_second_difference_rms_deg": 7.346210461942296,
+        "hip_target_second_difference_rms_deg": 4.39584404389673,
+        "hip_share_of_nonwheel_second_difference_energy": 0.08951541475336643,
+        "ankle_lateral_min_m": 0.339922326630342,
+        "ankle_lateral_p05_m": 0.35002735419711706,
+        "ankle_lateral_median_m": 0.37903547135516963
+      },
+      "release_1.5_3": {
+        "rows": [
+          5291,
+          5366
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.020073068335171206,
+        "roll_min_deg": 0.8553900997369791,
+        "roll_max_deg": 2.052169880321985,
+        "imu_yaw_delta_deg": -1.2598561008037024,
+        "hip_velocity_rms": 0.011344962163759659,
+        "left_hip_max_deg": 0.4262038042087928,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.09245545170868186,
+        "nonwheel_target_second_difference_rms_deg": 0.09735555569703025,
+        "hip_target_second_difference_rms_deg": 0.04912609214270666,
+        "hip_share_of_nonwheel_second_difference_energy": 0.0636565306706668,
+        "ankle_lateral_min_m": 0.4118061569325374,
+        "ankle_lateral_p05_m": 0.41183149934153307,
+        "ankle_lateral_median_m": 0.41335344996066453
+      },
+      "release_2_3": {
+        "rows": [
+          5316,
+          5366
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.01384392957918236,
+        "roll_min_deg": 0.8553900997369791,
+        "roll_max_deg": 1.620832701757078,
+        "imu_yaw_delta_deg": -0.781144536672528,
+        "hip_velocity_rms": 0.01125699550512856,
+        "left_hip_max_deg": 0.40434719886475196,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.06134562907404421,
+        "nonwheel_target_second_difference_rms_deg": 0.0669831944290569,
+        "hip_target_second_difference_rms_deg": 0.026778354261372345,
+        "hip_share_of_nonwheel_second_difference_energy": 0.039955453440893074,
+        "ankle_lateral_min_m": 0.4128941841370673,
+        "ankle_lateral_p05_m": 0.41328848071951385,
+        "ankle_lateral_median_m": 0.4133977106186486
+      }
+    },
+    "1205-02": {
+      "source": "20261205-215406-biped-walking-left-hip-adduction",
+      "push": {
+        "rows": [
+          2133,
+          2220
+        ],
+        "seconds": 1.74,
+        "cmd_x_mean": 0.2516700446862599,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.4908422333279257,
+        "roll_min_deg": -6.69500915906094,
+        "roll_max_deg": 0.8129913289144178,
+        "imu_yaw_delta_deg": 1.7272903160287285,
+        "hip_velocity_rms": 0.9221346653103748,
+        "left_hip_max_deg": 8.972300418268826,
+        "left_hip_gt5deg_frames": 34,
+        "left_hip_gt5deg_both_outward_frames": 31,
+        "nonwheel_target_increment_rms_deg": 5.560976710230336,
+        "nonwheel_target_second_difference_rms_deg": 5.560634549225764,
+        "hip_target_second_difference_rms_deg": 5.3385980057233535,
+        "hip_share_of_nonwheel_second_difference_energy": 0.23043356618024477,
+        "ankle_lateral_min_m": 0.32247208846591163,
+        "ankle_lateral_p05_m": 0.3363642966432696,
+        "ankle_lateral_median_m": 0.39192968013061125
+      },
+      "zero_s": 6.56,
+      "release_0_0.8": {
+        "rows": [
+          2220,
+          2260
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6365730128607164,
+        "roll_min_deg": -8.635531949231275,
+        "roll_max_deg": 1.3203277436092276,
+        "imu_yaw_delta_deg": 2.2754368981790236,
+        "hip_velocity_rms": 1.1866253764879333,
+        "left_hip_max_deg": 11.070534531296744,
+        "left_hip_gt5deg_frames": 16,
+        "left_hip_gt5deg_both_outward_frames": 16,
+        "nonwheel_target_increment_rms_deg": 7.012208701478882,
+        "nonwheel_target_second_difference_rms_deg": 6.640291685363589,
+        "hip_target_second_difference_rms_deg": 4.924350561286545,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1374876281790405,
+        "ankle_lateral_min_m": 0.2983585721649332,
+        "ankle_lateral_p05_m": 0.31488190264971655,
+        "ankle_lateral_median_m": 0.4152681052226929
+      },
+      "release_1.5_3": {
+        "rows": [
+          2295,
+          2370
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.24325341911078088,
+        "roll_min_deg": -0.5806364492203834,
+        "roll_max_deg": 1.6169751621569919,
+        "imu_yaw_delta_deg": 1.9052033736043512,
+        "hip_velocity_rms": 0.6837559187995971,
+        "left_hip_max_deg": 1.5627472820989146,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 2.9551238361993653,
+        "nonwheel_target_second_difference_rms_deg": 3.347395818059858,
+        "hip_target_second_difference_rms_deg": 2.0715035300279716,
+        "hip_share_of_nonwheel_second_difference_energy": 0.09574083826267228,
+        "ankle_lateral_min_m": 0.4064727471001061,
+        "ankle_lateral_p05_m": 0.41805164276751533,
+        "ankle_lateral_median_m": 0.4278401529909254
+      },
+      "release_2_3": {
+        "rows": [
+          2320,
+          2370
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.062315664250588494,
+        "roll_min_deg": 0.8424792698806096,
+        "roll_max_deg": 1.3043911140957563,
+        "imu_yaw_delta_deg": 0.14680282099087094,
+        "hip_velocity_rms": 0.2117125323338973,
+        "left_hip_max_deg": 0.29506417214454794,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.7195704691245703,
+        "nonwheel_target_second_difference_rms_deg": 0.7753247760818655,
+        "hip_target_second_difference_rms_deg": 0.44927699542311206,
+        "hip_share_of_nonwheel_second_difference_energy": 0.083946201100796,
+        "ankle_lateral_min_m": 0.42280632016360764,
+        "ankle_lateral_p05_m": 0.42461128416525484,
+        "ankle_lateral_median_m": 0.42792655096447907
+      }
+    },
+    "1207-01": {
+      "source": "20261207-103025-biped-walking-left-drift-oscillation",
+      "push": {
+        "rows": [
+          2979,
+          3268
+        ],
+        "seconds": 5.78,
+        "cmd_x_mean": 0.347455045769062,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.9011056245491342,
+        "roll_min_deg": -9.10593004290319,
+        "roll_max_deg": 8.637385333112405,
+        "imu_yaw_delta_deg": 3.4957301874672027,
+        "hip_velocity_rms": 1.285134039721247,
+        "left_hip_max_deg": 22.436133234738044,
+        "left_hip_gt5deg_frames": 180,
+        "left_hip_gt5deg_both_outward_frames": 142,
+        "nonwheel_target_increment_rms_deg": 7.415663589110486,
+        "nonwheel_target_second_difference_rms_deg": 7.355848413711778,
+        "hip_target_second_difference_rms_deg": 5.461829493590307,
+        "hip_share_of_nonwheel_second_difference_energy": 0.13783221754531885,
+        "ankle_lateral_min_m": 0.10585884820885695,
+        "ankle_lateral_p05_m": 0.25772098237999685,
+        "ankle_lateral_median_m": 0.3713241214738703
+      },
+      "zero_s": 3.9,
+      "release_0_0.8": {
+        "rows": [
+          3268,
+          3308
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.239124504125518,
+        "roll_min_deg": -12.429459025947411,
+        "roll_max_deg": 0.7149522780913162,
+        "imu_yaw_delta_deg": 1.3854448855940404,
+        "hip_velocity_rms": 1.7437761593344312,
+        "left_hip_max_deg": 15.004778134737451,
+        "left_hip_gt5deg_frames": 13,
+        "left_hip_gt5deg_both_outward_frames": 8,
+        "nonwheel_target_increment_rms_deg": 9.20033308965181,
+        "nonwheel_target_second_difference_rms_deg": 8.321603290483997,
+        "hip_target_second_difference_rms_deg": 5.339776252882438,
+        "hip_share_of_nonwheel_second_difference_energy": 0.10293714330072036,
+        "ankle_lateral_min_m": 0.31128142343326237,
+        "ankle_lateral_p05_m": 0.31508329176256483,
+        "ankle_lateral_median_m": 0.4083209161555585
+      },
+      "release_1.5_3": {
+        "rows": [
+          3343,
+          3418
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8965592347240112,
+        "roll_min_deg": -1.2729170132446297,
+        "roll_max_deg": 2.432302693344516,
+        "imu_yaw_delta_deg": 4.046408795851477,
+        "hip_velocity_rms": 2.5990917421328756,
+        "left_hip_max_deg": 6.786585242351386,
+        "left_hip_gt5deg_frames": 7,
+        "left_hip_gt5deg_both_outward_frames": 7,
+        "nonwheel_target_increment_rms_deg": 11.499237123543566,
+        "nonwheel_target_second_difference_rms_deg": 14.504035578279813,
+        "hip_target_second_difference_rms_deg": 11.683737815535645,
+        "hip_share_of_nonwheel_second_difference_energy": 0.16222803262637678,
+        "ankle_lateral_min_m": 0.3459888857148433,
+        "ankle_lateral_p05_m": 0.3516485250921631,
+        "ankle_lateral_median_m": 0.38759758602617217
+      },
+      "release_2_3": {
+        "rows": [
+          3368,
+          3418
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8601398061965274,
+        "roll_min_deg": -1.1873690702543815,
+        "roll_max_deg": 2.1686368880559224,
+        "imu_yaw_delta_deg": 2.9236762177000912,
+        "hip_velocity_rms": 2.72514097812096,
+        "left_hip_max_deg": 6.786585242351386,
+        "left_hip_gt5deg_frames": 7,
+        "left_hip_gt5deg_both_outward_frames": 7,
+        "nonwheel_target_increment_rms_deg": 11.815834598082654,
+        "nonwheel_target_second_difference_rms_deg": 15.144904013043895,
+        "hip_target_second_difference_rms_deg": 12.826187463643093,
+        "hip_share_of_nonwheel_second_difference_energy": 0.17930901491397067,
+        "ankle_lateral_min_m": 0.3459888857148433,
+        "ankle_lateral_p05_m": 0.35114493840535577,
+        "ankle_lateral_median_m": 0.3762150699736355
+      }
+    },
+    "1207-02": {
+      "source": "20261207-111102-biped-walking-left-lean-standing-oscillation",
+      "push": {
+        "rows": [
+          3902,
+          4026
+        ],
+        "seconds": 2.48,
+        "cmd_x_mean": 0.17526676809234962,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6892118108911177,
+        "roll_min_deg": -7.0214383330624095,
+        "roll_max_deg": 3.90939527744994,
+        "imu_yaw_delta_deg": -4.504749578243751,
+        "hip_velocity_rms": 1.3064423496189517,
+        "left_hip_max_deg": 11.48581003283352,
+        "left_hip_gt5deg_frames": 47,
+        "left_hip_gt5deg_both_outward_frames": 44,
+        "nonwheel_target_increment_rms_deg": 6.421282421631829,
+        "nonwheel_target_second_difference_rms_deg": 6.551798511591934,
+        "hip_target_second_difference_rms_deg": 5.445523290617462,
+        "hip_share_of_nonwheel_second_difference_energy": 0.172702324225945,
+        "ankle_lateral_min_m": 0.3023580104134424,
+        "ankle_lateral_p05_m": 0.3310077332644894,
+        "ankle_lateral_median_m": 0.3941545303710958
+      },
+      "zero_s": 8.04,
+      "release_0_0.8": {
+        "rows": [
+          4026,
+          4066
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.7620556361820608,
+        "roll_min_deg": -10.990933001746392,
+        "roll_max_deg": -2.2292200306599304,
+        "imu_yaw_delta_deg": 6.626052043413177,
+        "hip_velocity_rms": 1.408354852071891,
+        "left_hip_max_deg": 17.715051838911872,
+        "left_hip_gt5deg_frames": 26,
+        "left_hip_gt5deg_both_outward_frames": 26,
+        "nonwheel_target_increment_rms_deg": 7.359231886982866,
+        "nonwheel_target_second_difference_rms_deg": 6.4835608427902995,
+        "hip_target_second_difference_rms_deg": 5.170764043346559,
+        "hip_share_of_nonwheel_second_difference_energy": 0.15900920548294933,
+        "ankle_lateral_min_m": 0.19856132828735898,
+        "ankle_lateral_p05_m": 0.22619058261504443,
+        "ankle_lateral_median_m": 0.3534491300862641
+      },
+      "release_1.5_3": {
+        "rows": [
+          4101,
+          4176
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.5439215562116606,
+        "roll_min_deg": -1.4426485734542402,
+        "roll_max_deg": 3.5199198540205385,
+        "imu_yaw_delta_deg": 0.9199629949312778,
+        "hip_velocity_rms": 1.2929650341130083,
+        "left_hip_max_deg": 4.3167341969614155,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 7.486924478249726,
+        "nonwheel_target_second_difference_rms_deg": 7.264113305179049,
+        "hip_target_second_difference_rms_deg": 5.227133025117615,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1294499522311976,
+        "ankle_lateral_min_m": 0.37410952712227363,
+        "ankle_lateral_p05_m": 0.38337119362714944,
+        "ankle_lateral_median_m": 0.4091139255829907
+      },
+      "release_2_3": {
+        "rows": [
+          4126,
+          4176
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6643638788466187,
+        "roll_min_deg": -1.4426485734542402,
+        "roll_max_deg": 3.5199198540205385,
+        "imu_yaw_delta_deg": -0.3312220275430602,
+        "hip_velocity_rms": 1.5769717272428847,
+        "left_hip_max_deg": 4.3167341969614155,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 9.016963585964458,
+        "nonwheel_target_second_difference_rms_deg": 8.599433677099846,
+        "hip_target_second_difference_rms_deg": 6.3098615272800345,
+        "hip_share_of_nonwheel_second_difference_energy": 0.13459842036613495,
+        "ankle_lateral_min_m": 0.37410952712227363,
+        "ankle_lateral_p05_m": 0.3818876514410384,
+        "ankle_lateral_median_m": 0.4177043715668912
+      }
+    },
+    "1207-03": {
+      "source": "20261207-141843-biped-walking-left-turn-and-lean",
+      "push": {
+        "rows": [
+          1773,
+          1915
+        ],
+        "seconds": 2.84,
+        "cmd_x_mean": 0.13175487077571973,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.5462012512548157,
+        "roll_min_deg": -6.7746602727628265,
+        "roll_max_deg": 4.477839776659439,
+        "imu_yaw_delta_deg": 4.647117799831005,
+        "hip_velocity_rms": 0.9798510846584456,
+        "left_hip_max_deg": 11.857372323682213,
+        "left_hip_gt5deg_frames": 33,
+        "left_hip_gt5deg_both_outward_frames": 31,
+        "nonwheel_target_increment_rms_deg": 5.543075275539659,
+        "nonwheel_target_second_difference_rms_deg": 5.280878455660478,
+        "hip_target_second_difference_rms_deg": 4.503466839834525,
+        "hip_share_of_nonwheel_second_difference_energy": 0.181811606125257,
+        "ankle_lateral_min_m": 0.23128374542840413,
+        "ankle_lateral_p05_m": 0.3360901328140264,
+        "ankle_lateral_median_m": 0.4013537991585663
+      },
+      "zero_s": 4.06,
+      "release_0_0.8": {
+        "rows": [
+          1915,
+          1955
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.9279003666947682,
+        "roll_min_deg": -11.035428726589092,
+        "roll_max_deg": -1.064118683021779,
+        "imu_yaw_delta_deg": 5.1762941754361655,
+        "hip_velocity_rms": 1.8347721704841,
+        "left_hip_max_deg": 13.409245944622468,
+        "left_hip_gt5deg_frames": 8,
+        "left_hip_gt5deg_both_outward_frames": 8,
+        "nonwheel_target_increment_rms_deg": 8.412825839623107,
+        "nonwheel_target_second_difference_rms_deg": 8.59039345948295,
+        "hip_target_second_difference_rms_deg": 6.500267376887736,
+        "hip_share_of_nonwheel_second_difference_energy": 0.14314505133555866,
+        "ankle_lateral_min_m": 0.3002160276849532,
+        "ankle_lateral_p05_m": 0.338405609897879,
+        "ankle_lateral_median_m": 0.40889933480222196
+      },
+      "release_1.5_3": {
+        "rows": [
+          1990,
+          2065
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.03911462462729937,
+        "roll_min_deg": 1.1017559032159359,
+        "roll_max_deg": 2.390533277443253,
+        "imu_yaw_delta_deg": 0.3773645898836442,
+        "hip_velocity_rms": 0.08819148086739086,
+        "left_hip_max_deg": 0.9070491217776906,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.280547491233322,
+        "nonwheel_target_second_difference_rms_deg": 0.26997310398944774,
+        "hip_target_second_difference_rms_deg": 0.31864544522598637,
+        "hip_share_of_nonwheel_second_difference_energy": 0.34826869533159555,
+        "ankle_lateral_min_m": 0.4141839862153737,
+        "ankle_lateral_p05_m": 0.4174713052475025,
+        "ankle_lateral_median_m": 0.4234335033671852
+      },
+      "release_2_3": {
+        "rows": [
+          2015,
+          2065
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.03283423306177808,
+        "roll_min_deg": 1.1017559032159359,
+        "roll_max_deg": 1.874979146267817,
+        "imu_yaw_delta_deg": 0.10825031675511099,
+        "hip_velocity_rms": 0.01722430787895117,
+        "left_hip_max_deg": -0.032784908016058344,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.1687262211709202,
+        "nonwheel_target_second_difference_rms_deg": 0.16561049169142836,
+        "hip_target_second_difference_rms_deg": 0.05991864204436376,
+        "hip_share_of_nonwheel_second_difference_energy": 0.032725646888369445,
+        "ankle_lateral_min_m": 0.4214645164669366,
+        "ankle_lateral_p05_m": 0.4217382596803221,
+        "ankle_lateral_median_m": 0.42363747232701565
+      }
+    },
+    "1208-02": {
+      "source": "20261208-112233-biped-walking-left-lean-release-02",
+      "push": {
+        "rows": [
+          2603,
+          3041
+        ],
+        "seconds": 8.76,
+        "cmd_x_mean": 0.1927651912739424,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.4154077585000634,
+        "roll_min_deg": -7.192391996658869,
+        "roll_max_deg": 4.503288369912592,
+        "imu_yaw_delta_deg": 13.062056485877221,
+        "hip_velocity_rms": 0.766251373516651,
+        "left_hip_max_deg": 13.95566107822349,
+        "left_hip_gt5deg_frames": 52,
+        "left_hip_gt5deg_both_outward_frames": 52,
+        "nonwheel_target_increment_rms_deg": 5.238040437538982,
+        "nonwheel_target_second_difference_rms_deg": 5.280370126959542,
+        "hip_target_second_difference_rms_deg": 3.590146686130402,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1155674856136273,
+        "ankle_lateral_min_m": 0.2726759158336626,
+        "ankle_lateral_p05_m": 0.36550990229825253,
+        "ankle_lateral_median_m": 0.3935057050343823
+      },
+      "zero_s": 3.12,
+      "release_0_0.8": {
+        "rows": [
+          3041,
+          3081
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.9182122250646299,
+        "roll_min_deg": -10.653216020978887,
+        "roll_max_deg": -0.003784086894726461,
+        "imu_yaw_delta_deg": 8.508548215983168,
+        "hip_velocity_rms": 1.6533569985062617,
+        "left_hip_max_deg": 17.496485785471464,
+        "left_hip_gt5deg_frames": 27,
+        "left_hip_gt5deg_both_outward_frames": 26,
+        "nonwheel_target_increment_rms_deg": 10.350132241337352,
+        "nonwheel_target_second_difference_rms_deg": 9.451871728633394,
+        "hip_target_second_difference_rms_deg": 6.513540995579893,
+        "hip_share_of_nonwheel_second_difference_energy": 0.11872404150710783,
+        "ankle_lateral_min_m": 0.18957593697194416,
+        "ankle_lateral_p05_m": 0.19574948028584627,
+        "ankle_lateral_median_m": 0.3606505000132606
+      },
+      "release_1.5_3": {
+        "rows": [
+          3116,
+          3191
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8861469268998909,
+        "roll_min_deg": -6.016399951174799,
+        "roll_max_deg": 3.717706114676882,
+        "imu_yaw_delta_deg": 7.3140230261200685,
+        "hip_velocity_rms": 1.2701157622670822,
+        "left_hip_max_deg": 13.605955392718835,
+        "left_hip_gt5deg_frames": 40,
+        "left_hip_gt5deg_both_outward_frames": 37,
+        "nonwheel_target_increment_rms_deg": 9.096966441318479,
+        "nonwheel_target_second_difference_rms_deg": 8.82153497744708,
+        "hip_target_second_difference_rms_deg": 5.254180550693281,
+        "hip_share_of_nonwheel_second_difference_energy": 0.08868734887112566,
+        "ankle_lateral_min_m": 0.2507032031215569,
+        "ankle_lateral_p05_m": 0.28415430684045256,
+        "ankle_lateral_median_m": 0.34421203785382953
+      },
+      "release_2_3": {
+        "rows": [
+          3141,
+          3191
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.9065721065077619,
+        "roll_min_deg": -6.016399951174799,
+        "roll_max_deg": 2.014144068563836,
+        "imu_yaw_delta_deg": 2.709286763154523,
+        "hip_velocity_rms": 1.3006230468732445,
+        "left_hip_max_deg": 13.605955392718835,
+        "left_hip_gt5deg_frames": 24,
+        "left_hip_gt5deg_both_outward_frames": 23,
+        "nonwheel_target_increment_rms_deg": 9.576026692462708,
+        "nonwheel_target_second_difference_rms_deg": 9.171648538832029,
+        "hip_target_second_difference_rms_deg": 5.552700764903184,
+        "hip_share_of_nonwheel_second_difference_energy": 0.09163338722177608,
+        "ankle_lateral_min_m": 0.2507032031215569,
+        "ankle_lateral_p05_m": 0.2645474408346802,
+        "ankle_lateral_median_m": 0.3411773714805683
+      }
+    },
+    "1208-01": {
+      "source": "20261208-113916-biped-walking-left-lean-release-01",
+      "push": {
+        "rows": [
+          1722,
+          1778
+        ],
+        "seconds": 1.12,
+        "cmd_x_mean": 0.324669270443597,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.5597179045630468,
+        "roll_min_deg": -4.49524923318161,
+        "roll_max_deg": 0.5992114503270624,
+        "imu_yaw_delta_deg": -0.6859131737238826,
+        "hip_velocity_rms": 1.1175199011093684,
+        "left_hip_max_deg": 13.146966680493978,
+        "left_hip_gt5deg_frames": 25,
+        "left_hip_gt5deg_both_outward_frames": 25,
+        "nonwheel_target_increment_rms_deg": 5.824261086816099,
+        "nonwheel_target_second_difference_rms_deg": 5.8328977048597155,
+        "hip_target_second_difference_rms_deg": 5.134308590426092,
+        "hip_share_of_nonwheel_second_difference_energy": 0.19370249923941674,
+        "ankle_lateral_min_m": 0.2551222903490773,
+        "ankle_lateral_p05_m": 0.29260040300241197,
+        "ankle_lateral_median_m": 0.3861737174071269
+      },
+      "zero_s": 3.36,
+      "release_0_0.8": {
+        "rows": [
+          1778,
+          1818
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.0630779622610733,
+        "roll_min_deg": -6.682209633694322,
+        "roll_max_deg": 1.695673920107581,
+        "imu_yaw_delta_deg": 0.7781761684885531,
+        "hip_velocity_rms": 1.1912085340924947,
+        "left_hip_max_deg": 6.61173239959906,
+        "left_hip_gt5deg_frames": 14,
+        "left_hip_gt5deg_both_outward_frames": 10,
+        "nonwheel_target_increment_rms_deg": 7.712874743677495,
+        "nonwheel_target_second_difference_rms_deg": 7.140013457782229,
+        "hip_target_second_difference_rms_deg": 6.199543422596716,
+        "hip_share_of_nonwheel_second_difference_energy": 0.18847830192689316,
+        "ankle_lateral_min_m": 0.3201560804661363,
+        "ankle_lateral_p05_m": 0.3477370740000792,
+        "ankle_lateral_median_m": 0.37670581984509244
+      },
+      "release_1.5_3": {
+        "rows": [
+          1853,
+          1928
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.409258701136148,
+        "roll_min_deg": -3.9860334642311304,
+        "roll_max_deg": 5.669480191211225,
+        "imu_yaw_delta_deg": 0.44822500809540955,
+        "hip_velocity_rms": 1.679376238619381,
+        "left_hip_max_deg": 12.403787457283233,
+        "left_hip_gt5deg_frames": 26,
+        "left_hip_gt5deg_both_outward_frames": 18,
+        "nonwheel_target_increment_rms_deg": 9.769189271529806,
+        "nonwheel_target_second_difference_rms_deg": 10.442942601192565,
+        "hip_target_second_difference_rms_deg": 10.917948705088833,
+        "hip_share_of_nonwheel_second_difference_energy": 0.27326016479558674,
+        "ankle_lateral_min_m": 0.2970751476399866,
+        "ankle_lateral_p05_m": 0.30718963564818635,
+        "ankle_lateral_median_m": 0.36763344304562756
+      },
+      "release_2_3": {
+        "rows": [
+          1878,
+          1928
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.1032580366023768,
+        "roll_min_deg": -3.9860334642311304,
+        "roll_max_deg": 4.811614658183902,
+        "imu_yaw_delta_deg": 1.8880057107346389,
+        "hip_velocity_rms": 1.5278345855473765,
+        "left_hip_max_deg": 7.617136245424937,
+        "left_hip_gt5deg_frames": 11,
+        "left_hip_gt5deg_both_outward_frames": 11,
+        "nonwheel_target_increment_rms_deg": 9.388424585055636,
+        "nonwheel_target_second_difference_rms_deg": 10.231030685643736,
+        "hip_target_second_difference_rms_deg": 9.883303685573948,
+        "hip_share_of_nonwheel_second_difference_energy": 0.23329504487352784,
+        "ankle_lateral_min_m": 0.3264859641021517,
+        "ankle_lateral_p05_m": 0.34094117015720493,
+        "ankle_lateral_median_m": 0.37919851836695406
+      }
+    },
+    "1209-05": {
+      "source": "20261212-145143-biped-walking-20261209-05",
+      "push": {
+        "rows": [
+          4301,
+          4407
+        ],
+        "seconds": 2.12,
+        "cmd_x_mean": 0.1977426919664414,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6127331509716928,
+        "roll_min_deg": -2.2526681284637258,
+        "roll_max_deg": 3.001768441561404,
+        "imu_yaw_delta_deg": 5.253576481274337,
+        "hip_velocity_rms": 1.9840610562236733,
+        "left_hip_max_deg": 9.32200610377348,
+        "left_hip_gt5deg_frames": 6,
+        "left_hip_gt5deg_both_outward_frames": 6,
+        "nonwheel_target_increment_rms_deg": 8.613274896847786,
+        "nonwheel_target_second_difference_rms_deg": 9.163837241680652,
+        "hip_target_second_difference_rms_deg": 8.012931565091016,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1911472884877672,
+        "ankle_lateral_min_m": 0.35647976596219716,
+        "ankle_lateral_p05_m": 0.36484121534910763,
+        "ankle_lateral_median_m": 0.4107765212394783
+      },
+      "zero_s": 3.02,
+      "release_0_0.8": {
+        "rows": [
+          4407,
+          4447
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.130274700951809,
+        "roll_min_deg": -0.3819553371216943,
+        "roll_max_deg": 6.481000691008991,
+        "imu_yaw_delta_deg": 1.796528421672349,
+        "hip_velocity_rms": 2.509663272522403,
+        "left_hip_max_deg": 5.431475711020855,
+        "left_hip_gt5deg_frames": 1,
+        "left_hip_gt5deg_both_outward_frames": 1,
+        "nonwheel_target_increment_rms_deg": 11.138328456152125,
+        "nonwheel_target_second_difference_rms_deg": 11.982387415851033,
+        "hip_target_second_difference_rms_deg": 8.029863754011428,
+        "hip_share_of_nonwheel_second_difference_energy": 0.11227153161926008,
+        "ankle_lateral_min_m": 0.37598759363359313,
+        "ankle_lateral_p05_m": 0.3806299156993944,
+        "ankle_lateral_median_m": 0.41521867085029873
+      },
+      "release_1.5_3": {
+        "rows": [
+          4482,
+          4557
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8627818232339597,
+        "roll_min_deg": -2.078335549550186,
+        "roll_max_deg": 4.746972414713653,
+        "imu_yaw_delta_deg": -8.527563895269125,
+        "hip_velocity_rms": 2.04574165297283,
+        "left_hip_max_deg": 8.032411746961712,
+        "left_hip_gt5deg_frames": 10,
+        "left_hip_gt5deg_both_outward_frames": 9,
+        "nonwheel_target_increment_rms_deg": 10.222223948952408,
+        "nonwheel_target_second_difference_rms_deg": 10.497111349614498,
+        "hip_target_second_difference_rms_deg": 8.157228335549139,
+        "hip_share_of_nonwheel_second_difference_energy": 0.15096825627748256,
+        "ankle_lateral_min_m": 0.35370730604084943,
+        "ankle_lateral_p05_m": 0.3645419342724175,
+        "ankle_lateral_median_m": 0.3995463045545743
+      },
+      "release_2_3": {
+        "rows": [
+          4507,
+          4557
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8474563814729046,
+        "roll_min_deg": -1.0676842063465886,
+        "roll_max_deg": 4.746972414713653,
+        "imu_yaw_delta_deg": -9.537564242927147,
+        "hip_velocity_rms": 2.083613020231632,
+        "left_hip_max_deg": 8.032411746961712,
+        "left_hip_gt5deg_frames": 8,
+        "left_hip_gt5deg_both_outward_frames": 7,
+        "nonwheel_target_increment_rms_deg": 9.978219782138641,
+        "nonwheel_target_second_difference_rms_deg": 10.168866589455513,
+        "hip_target_second_difference_rms_deg": 7.296913287462947,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1287280765589384,
+        "ankle_lateral_min_m": 0.35370730604084943,
+        "ankle_lateral_p05_m": 0.35917578367487235,
+        "ankle_lateral_median_m": 0.39843629287457927
+      }
+    },
+    "1209-01": {
+      "source": "20261212-152405-biped-walking-20261209-01",
+      "push": {
+        "rows": [
+          1879,
+          2141
+        ],
+        "seconds": 5.24,
+        "cmd_x_mean": 0.24548459788144544,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.7069703787781214,
+        "roll_min_deg": -5.246748909844575,
+        "roll_max_deg": 4.542416055384725,
+        "imu_yaw_delta_deg": 8.954058448896532,
+        "hip_velocity_rms": 1.5570594200069996,
+        "left_hip_max_deg": 13.278106312558224,
+        "left_hip_gt5deg_frames": 109,
+        "left_hip_gt5deg_both_outward_frames": 81,
+        "nonwheel_target_increment_rms_deg": 7.376762714937652,
+        "nonwheel_target_second_difference_rms_deg": 7.928039354468163,
+        "hip_target_second_difference_rms_deg": 6.338080021808455,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1597805273747905,
+        "ankle_lateral_min_m": 0.23324256915606678,
+        "ankle_lateral_p05_m": 0.29780722133909876,
+        "ankle_lateral_median_m": 0.36387113307617824
+      },
+      "zero_s": 2.92,
+      "release_0_0.8": {
+        "rows": [
+          2141,
+          2181
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6558221997950013,
+        "roll_min_deg": -5.206506977700774,
+        "roll_max_deg": 2.511391405183202,
+        "imu_yaw_delta_deg": 1.1226176835039894,
+        "hip_velocity_rms": 1.5115494634013813,
+        "left_hip_max_deg": 15.857185743155043,
+        "left_hip_gt5deg_frames": 40,
+        "left_hip_gt5deg_both_outward_frames": 40,
+        "nonwheel_target_increment_rms_deg": 7.008306181847185,
+        "nonwheel_target_second_difference_rms_deg": 7.848179603882074,
+        "hip_target_second_difference_rms_deg": 6.919059785512422,
+        "hip_share_of_nonwheel_second_difference_energy": 0.19431051762127557,
+        "ankle_lateral_min_m": 0.21538836507347153,
+        "ankle_lateral_p05_m": 0.2306976111036073,
+        "ankle_lateral_median_m": 0.3083500489820452
+      }
+    },
+    "1209-02 1529": {
+      "source": "20261212-152927-biped-walking-20261209-02",
+      "push": {
+        "rows": [
+          2207,
+          2261
+        ],
+        "seconds": 1.08,
+        "cmd_x_mean": 0.20774564146995544,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.7720247546783563,
+        "roll_min_deg": -4.3523170694142745,
+        "roll_max_deg": 3.454159180825622,
+        "imu_yaw_delta_deg": 1.7704021914422494,
+        "hip_velocity_rms": 2.0509015109419972,
+        "left_hip_max_deg": 9.58428536790197,
+        "left_hip_gt5deg_frames": 13,
+        "left_hip_gt5deg_both_outward_frames": 10,
+        "nonwheel_target_increment_rms_deg": 11.283032021902747,
+        "nonwheel_target_second_difference_rms_deg": 14.0788312614397,
+        "hip_target_second_difference_rms_deg": 10.653377642514165,
+        "hip_share_of_nonwheel_second_difference_energy": 0.14314673457973934,
+        "ankle_lateral_min_m": 0.31606222383461674,
+        "ankle_lateral_p05_m": 0.32981938288198215,
+        "ankle_lateral_median_m": 0.37806239787011675
+      },
+      "zero_s": 1.46,
+      "release_0_0.8": {
+        "rows": [
+          2261,
+          2301
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.6309430149985005,
+        "roll_min_deg": -14.214774221593112,
+        "roll_max_deg": 3.5262150058238726,
+        "imu_yaw_delta_deg": 9.712134485137105,
+        "hip_velocity_rms": 2.199697362449132,
+        "left_hip_max_deg": 11.310957190081194,
+        "left_hip_gt5deg_frames": 13,
+        "left_hip_gt5deg_both_outward_frames": 11,
+        "nonwheel_target_increment_rms_deg": 10.488159677314938,
+        "nonwheel_target_second_difference_rms_deg": 10.707627285888876,
+        "hip_target_second_difference_rms_deg": 8.06674013383597,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1418893013759662,
+        "ankle_lateral_min_m": 0.27028070524635117,
+        "ankle_lateral_p05_m": 0.2797850373519182,
+        "ankle_lateral_median_m": 0.3469825153163504
+      }
+    },
+    "1209-02 1535": {
+      "source": "20261212-153516-biped-walking-20261209-02",
+      "push": {
+        "rows": [
+          1707,
+          1914
+        ],
+        "seconds": 4.14,
+        "cmd_x_mean": 0.2412105562786261,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.7858213925354908,
+        "roll_min_deg": -8.656625347179155,
+        "roll_max_deg": 3.3834814842999426,
+        "imu_yaw_delta_deg": 15.19447229211099,
+        "hip_velocity_rms": 1.4154721986243604,
+        "left_hip_max_deg": 12.36007424659515,
+        "left_hip_gt5deg_frames": 44,
+        "left_hip_gt5deg_both_outward_frames": 38,
+        "nonwheel_target_increment_rms_deg": 7.579916247163266,
+        "nonwheel_target_second_difference_rms_deg": 8.267854034373704,
+        "hip_target_second_difference_rms_deg": 7.147777777817541,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1868514580630169,
+        "ankle_lateral_min_m": 0.2689433241021363,
+        "ankle_lateral_p05_m": 0.323611040759449,
+        "ankle_lateral_median_m": 0.37519103378433893
+      },
+      "zero_s": 3.62,
+      "release_0_0.8": {
+        "rows": [
+          1914,
+          1954
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.9032158879218096,
+        "roll_min_deg": -6.908917334836855,
+        "roll_max_deg": 1.8163352090689313,
+        "imu_yaw_delta_deg": 8.529062612204749,
+        "hip_velocity_rms": 1.2729032514621101,
+        "left_hip_max_deg": 15.594906479026553,
+        "left_hip_gt5deg_frames": 18,
+        "left_hip_gt5deg_both_outward_frames": 15,
+        "nonwheel_target_increment_rms_deg": 6.9261424776917355,
+        "nonwheel_target_second_difference_rms_deg": 6.560796543240321,
+        "hip_target_second_difference_rms_deg": 6.092576189227009,
+        "hip_share_of_nonwheel_second_difference_energy": 0.21559009616989697,
+        "ankle_lateral_min_m": 0.25226775919117816,
+        "ankle_lateral_p05_m": 0.2580967542767853,
+        "ankle_lateral_median_m": 0.36617905959669367
+      },
+      "release_1.5_3": {
+        "rows": [
+          1989,
+          2064
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.3700453970318212,
+        "roll_min_deg": -0.6996823734012447,
+        "roll_max_deg": 5.859793183841039,
+        "imu_yaw_delta_deg": -0.9879036148729785,
+        "hip_velocity_rms": 1.0768093669205026,
+        "left_hip_max_deg": 4.44787382902566,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 5.810026758114461,
+        "nonwheel_target_second_difference_rms_deg": 6.166225419066388,
+        "hip_target_second_difference_rms_deg": 5.146107693555717,
+        "hip_share_of_nonwheel_second_difference_energy": 0.17412412831677634,
+        "ankle_lateral_min_m": 0.3442579045700255,
+        "ankle_lateral_p05_m": 0.3705544284139953,
+        "ankle_lateral_median_m": 0.4055108103350745
+      },
+      "release_2_3": {
+        "rows": [
+          2014,
+          2064
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.15022067371040898,
+        "roll_min_deg": -0.6996823734012447,
+        "roll_max_deg": 3.3426111881161407,
+        "imu_yaw_delta_deg": -1.1182249676817975,
+        "hip_velocity_rms": 0.33242863067833334,
+        "left_hip_max_deg": 1.9780774251490496,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 2.221522186583924,
+        "nonwheel_target_second_difference_rms_deg": 2.194025357104195,
+        "hip_target_second_difference_rms_deg": 0.9428053402725822,
+        "hip_share_of_nonwheel_second_difference_energy": 0.04616371925185645,
+        "ankle_lateral_min_m": 0.38257140242575893,
+        "ankle_lateral_p05_m": 0.3905421566201342,
+        "ankle_lateral_median_m": 0.4056435891903425
+      }
+    },
+    "1209-04": {
+      "source": "20261212-154105-biped-walking-20261209-04",
+      "push": {
+        "rows": [
+          1282,
+          1339
+        ],
+        "seconds": 1.14,
+        "cmd_x_mean": 0.19009865192990555,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.5593218727608466,
+        "roll_min_deg": -3.156142010697853,
+        "roll_max_deg": 1.8425501027664002,
+        "imu_yaw_delta_deg": -0.30521422240622087,
+        "hip_velocity_rms": 2.394324559030902,
+        "left_hip_max_deg": 6.152743687374202,
+        "left_hip_gt5deg_frames": 1,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 9.5772655169721,
+        "nonwheel_target_second_difference_rms_deg": 11.534509703758625,
+        "hip_target_second_difference_rms_deg": 9.624117245592826,
+        "hip_share_of_nonwheel_second_difference_energy": 0.17404579757752126,
+        "ankle_lateral_min_m": 0.35167088657520446,
+        "ankle_lateral_p05_m": 0.3809839210240394,
+        "ankle_lateral_median_m": 0.43547954725470084
+      },
+      "zero_s": 1.2,
+      "release_0_0.8": {
+        "rows": [
+          1339,
+          1379
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.1927276509551656,
+        "roll_min_deg": -3.9740441297643723,
+        "roll_max_deg": 0.8790321624098831,
+        "imu_yaw_delta_deg": -3.016923885526637,
+        "hip_velocity_rms": 3.1351509713391668,
+        "left_hip_max_deg": 7.944985325585549,
+        "left_hip_gt5deg_frames": 7,
+        "left_hip_gt5deg_both_outward_frames": 6,
+        "nonwheel_target_increment_rms_deg": 10.572933093245515,
+        "nonwheel_target_second_difference_rms_deg": 12.795522401584524,
+        "hip_target_second_difference_rms_deg": 10.436618332313738,
+        "hip_share_of_nonwheel_second_difference_energy": 0.16631965247772304,
+        "ankle_lateral_min_m": 0.3733027902636024,
+        "ankle_lateral_p05_m": 0.3751959519067647,
+        "ankle_lateral_median_m": 0.41583431895766904
+      }
+    },
+    "1209-06": {
+      "source": "20261212-154636-biped-walking-20261209-06",
+      "push": {
+        "rows": [
+          1471,
+          1553
+        ],
+        "seconds": 1.64,
+        "cmd_x_mean": 0.12572080773733008,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.8865022851403228,
+        "roll_min_deg": -3.6231934475395726,
+        "roll_max_deg": 3.9822104884292893,
+        "imu_yaw_delta_deg": -2.0070547862590047,
+        "hip_velocity_rms": 2.135482460893534,
+        "left_hip_max_deg": 9.016013628956909,
+        "left_hip_gt5deg_frames": 4,
+        "left_hip_gt5deg_both_outward_frames": 4,
+        "nonwheel_target_increment_rms_deg": 9.627250611688256,
+        "nonwheel_target_second_difference_rms_deg": 11.21358345959494,
+        "hip_target_second_difference_rms_deg": 8.000322038678778,
+        "hip_share_of_nonwheel_second_difference_energy": 0.1272524367553239,
+        "ankle_lateral_min_m": 0.352334781383555,
+        "ankle_lateral_p05_m": 0.37100800444745363,
+        "ankle_lateral_median_m": 0.4093528824639893
+      },
+      "zero_s": 0.84,
+      "release_0_0.8": {
+        "rows": [
+          1553,
+          1593
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 1.2735436581472839,
+        "roll_min_deg": -5.29963311860679,
+        "roll_max_deg": 2.915503950074838,
+        "imu_yaw_delta_deg": 0.8424495478780614,
+        "hip_velocity_rms": 2.738965835856187,
+        "left_hip_max_deg": 10.567832608383805,
+        "left_hip_gt5deg_frames": 20,
+        "left_hip_gt5deg_both_outward_frames": 17,
+        "nonwheel_target_increment_rms_deg": 14.555852550043594,
+        "nonwheel_target_second_difference_rms_deg": 16.3824746638463,
+        "hip_target_second_difference_rms_deg": 9.158916470544224,
+        "hip_share_of_nonwheel_second_difference_energy": 0.0781392422289047,
+        "ankle_lateral_min_m": 0.3165854762364561,
+        "ankle_lateral_p05_m": 0.320722845687473,
+        "ankle_lateral_median_m": 0.35049328406437397
+      }
+    },
+    "1201-01": {
+      "source": "20261212-155132-biped-walking-20261201-01",
+      "push": {
+        "rows": [
+          4918,
+          4999
+        ],
+        "seconds": 1.62,
+        "cmd_x_mean": 0.12896594533949718,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.4745631026181885,
+        "roll_min_deg": -7.636879434384461,
+        "roll_max_deg": 2.495073334753787,
+        "imu_yaw_delta_deg": 6.263302798022693,
+        "hip_velocity_rms": 1.2712372111663737,
+        "left_hip_max_deg": 9.212723077053276,
+        "left_hip_gt5deg_frames": 28,
+        "left_hip_gt5deg_both_outward_frames": 28,
+        "nonwheel_target_increment_rms_deg": 6.805858602166038,
+        "nonwheel_target_second_difference_rms_deg": 6.663438226291564,
+        "hip_target_second_difference_rms_deg": 6.0194692738469415,
+        "hip_share_of_nonwheel_second_difference_energy": 0.20401385428092536,
+        "ankle_lateral_min_m": 0.270153326606409,
+        "ankle_lateral_p05_m": 0.3085516590859093,
+        "ankle_lateral_median_m": 0.3709151703018352
+      },
+      "zero_s": 6.5,
+      "release_0_0.8": {
+        "rows": [
+          4999,
+          5039
+        ],
+        "seconds": 0.8,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6990740966736753,
+        "roll_min_deg": -11.501038471657163,
+        "roll_max_deg": -3.5897697817907748,
+        "imu_yaw_delta_deg": 9.44819262285202,
+        "hip_velocity_rms": 1.396132266623821,
+        "left_hip_max_deg": 8.491400459186568,
+        "left_hip_gt5deg_frames": 20,
+        "left_hip_gt5deg_both_outward_frames": 20,
+        "nonwheel_target_increment_rms_deg": 6.986666649299393,
+        "nonwheel_target_second_difference_rms_deg": 7.602811445071799,
+        "hip_target_second_difference_rms_deg": 5.934941011994177,
+        "hip_share_of_nonwheel_second_difference_energy": 0.15234365912730727,
+        "ankle_lateral_min_m": 0.33846012828364674,
+        "ankle_lateral_p05_m": 0.342451617988276,
+        "ankle_lateral_median_m": 0.3737653768111943
+      },
+      "release_1.5_3": {
+        "rows": [
+          5074,
+          5149
+        ],
+        "seconds": 1.5,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.03748077021323913,
+        "roll_min_deg": 0.5532619993867461,
+        "roll_max_deg": 1.5035143730935332,
+        "imu_yaw_delta_deg": 1.7090049083661398,
+        "hip_velocity_rms": 0.0713319703252938,
+        "left_hip_max_deg": 3.4206133778557426,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.4210062416369008,
+        "nonwheel_target_second_difference_rms_deg": 0.206546847489344,
+        "hip_target_second_difference_rms_deg": 0.21981445016042206,
+        "hip_share_of_nonwheel_second_difference_energy": 0.28314920363975177,
+        "ankle_lateral_min_m": 0.37354881683132646,
+        "ankle_lateral_p05_m": 0.37631776451683724,
+        "ankle_lateral_median_m": 0.37806818655509306
+      },
+      "release_2_3": {
+        "rows": [
+          5099,
+          5149
+        ],
+        "seconds": 1.0,
+        "cmd_x_mean": 0.0,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.037689766105353385,
+        "roll_min_deg": 0.5532619993867461,
+        "roll_max_deg": 1.3090005183055546,
+        "imu_yaw_delta_deg": 1.413741204982756,
+        "hip_velocity_rms": 0.022414658034750685,
+        "left_hip_max_deg": 3.4206133778557426,
+        "left_hip_gt5deg_frames": 0,
+        "left_hip_gt5deg_both_outward_frames": 0,
+        "nonwheel_target_increment_rms_deg": 0.3586143686667679,
+        "nonwheel_target_second_difference_rms_deg": 0.14912457819922253,
+        "hip_target_second_difference_rms_deg": 0.07250988270563903,
+        "hip_share_of_nonwheel_second_difference_energy": 0.0591065971773077,
+        "ankle_lateral_min_m": 0.376375801492736,
+        "ankle_lateral_p05_m": 0.3764769434168078,
+        "ankle_lateral_median_m": 0.3781702558233173
+      }
+    },
+    "1202-01": {
+      "source": "20261212-155608-biped-walking-20261202-01",
+      "push": {
+        "rows": [
+          1455,
+          1507
+        ],
+        "seconds": 1.04,
+        "cmd_x_mean": 0.13004097299507028,
+        "cmd_yaw_abs_max": 0.0,
+        "roll_rate_rms": 0.6754173518231779,
+        "roll_min_deg": -2.5980348857497124,
+        "roll_max_deg": 4.32196734146878,
+        "imu_yaw_delta_deg": -8.798394109749921,
+        "hip_velocity_rms": 1.0886376849629835,
+        "left_hip_max_deg": 8.469543853842529,
+        "left_hip_gt5deg_frames": 8,
+        "left_hip_gt5deg_both_outward_frames": 8,
+        "nonwheel_target_increment_rms_deg": 5.699134414118413,
+        "nonwheel_target_second_difference_rms_deg": 5.48721555506165,
+        "hip_target_second_difference_rms_deg": 5.284386827808595,
+        "hip_share_of_nonwheel_second_difference_energy": 0.23185964649892207,
+        "ankle_lateral_min_m": 0.3580074537506349,
+        "ankle_lateral_p05_m": 0.37525296408369524,
+        "ankle_lateral_median_m": 0.40675449218278553
+      },
+      "zero_s": 0.68
+    }
+  },
+  "training": {
+    "1205-01": {
+      "source": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-04_21-30-18/evidence/training/reward-windows.json",
+        "sha256": "72930822dec3d8ea0244ac8176ce20a68ba7b478efdc89e581d6f10a73d7e39a"
+      },
+      "weights": {
+        "action_rate_l2": -0.2,
+        "action_smoothness": -0.075,
+        "ang_vel_xy_l2": -0.2,
+        "base_height_l2": -10.0,
+        "bipedal_gait_reward": 2.0,
+        "feet_air_time": 0.25,
+        "feet_air_time_variance": -10.0,
+        "feet_clearance": 1.0,
+        "feet_distance_y_exp": 3.0,
+        "feet_impact_reduction": -0.0025,
+        "feet_landing_vel": -0.25,
+        "feet_lateral_distance_penalty": -50.0,
+        "feet_slide": -0.25,
+        "flat_orientation_l2": -8.0,
+        "is_terminated": -200.0,
+        "joint_acc_l2": -2.5e-07,
+        "joint_acc_wheel_l2": -1.5e-07,
+        "joint_deviation_hip": -1.0,
+        "joint_pos_limits": -2.0,
+        "joint_power": -2e-05,
+        "joint_torques_l2": -1.25e-05,
+        "joint_torques_wheel_l2": -0.00016,
+        "joint_vel_l2": -5e-05,
+        "joint_vel_wheel_l2": -0.005,
+        "keep_alive": 0.15,
+        "lin_vel_z_l2": -2.0,
+        "stand_still": -3.0,
+        "stop_motion": -3.0,
+        "track_ang_vel_z_exp": 6.0,
+        "track_lin_vel_xy_exp": 7.5,
+        "undesired_contacts": -5.0
+      },
+      "feet_distance_y_std": 0.35,
+      "40000-44999": {
+        "Episode_Reward/is_terminated": -0.0004076966007822193,
+        "Episode_Reward/lin_vel_z_l2": -0.037029874773323534,
+        "Episode_Reward/ang_vel_xy_l2": -0.10390317706018687,
+        "Episode_Reward/flat_orientation_l2": -0.05038227868676186,
+        "Episode_Reward/base_height_l2": -0.009894488343875855,
+        "Episode_Reward/joint_torques_l2": -0.03280984211042524,
+        "Episode_Reward/joint_vel_l2": -0.0011167874834267422,
+        "Episode_Reward/joint_acc_l2": -0.041095974569022656,
+        "Episode_Reward/joint_pos_limits": -7.574581654166366e-05,
+        "Episode_Reward/joint_power": -0.0020134721751790493,
+        "Episode_Reward/stand_still": -0.04913365043263184,
+        "Episode_Reward/action_rate_l2": -0.5039195835351944,
+        "Episode_Reward/undesired_contacts": -0.00019130851423979038,
+        "Episode_Reward/track_lin_vel_xy_exp": 5.586990830612183,
+        "Episode_Reward/track_ang_vel_z_exp": 4.567861878490448,
+        "Episode_Reward/feet_air_time": 0.023250590850412846,
+        "Episode_Reward/feet_air_time_variance": -0.4229696842074394,
+        "Episode_Reward/feet_slide": -0.017096236339956522,
+        "Episode_Reward/feet_clearance": 0.4370284242749214,
+        "Episode_Reward/feet_distance_y_exp": 2.9442589695453645,
+        "Episode_Reward/feet_landing_vel": -0.027420930235087872,
+        "Episode_Reward/joint_vel_wheel_l2": -0.0206862532813102,
+        "Episode_Reward/joint_acc_wheel_l2": -0.00041743917926214633,
+        "Episode_Reward/joint_torques_wheel_l2": -4.911105653663981e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.9100560262084008,
+        "Episode_Reward/feet_lateral_distance_penalty": -0.013688753318041563,
+        "Episode_Reward/stop_motion": -0.02124517643726431,
+        "Episode_Reward/action_smoothness": -0.30284659980535505,
+        "Episode_Reward/keep_alive": 0.1498549509078264,
+        "Episode_Reward/joint_deviation_hip": -0.11489207991957665,
+        "Episode_Reward/feet_impact_reduction": -0.00017289782700536307,
+        "Metrics/base_velocity/error_vel_xy": 0.5144536296963692,
+        "Metrics/base_velocity/error_vel_yaw": 0.3091784200429916,
+        "Train/mean_reward": 220.50802624816893,
+        "Train/mean_task_reward": 220.50802624816893,
+        "Train/mean_weighted_style_reward": 5.8024076350212095,
+        "Train/mean_mixed_reward": 71.95481786499023,
+        "Train/mean_episode_length": 999.0510799316406
+      },
+      "45000-49999": {
+        "Episode_Reward/is_terminated": -0.00044967311405343937,
+        "Episode_Reward/lin_vel_z_l2": -0.03671039894707501,
+        "Episode_Reward/ang_vel_xy_l2": -0.10338924412578344,
+        "Episode_Reward/flat_orientation_l2": -0.05120387930870056,
+        "Episode_Reward/base_height_l2": -0.009899078106880187,
+        "Episode_Reward/joint_torques_l2": -0.03318538531921804,
+        "Episode_Reward/joint_vel_l2": -0.0011181592438952066,
+        "Episode_Reward/joint_acc_l2": -0.04135550867170096,
+        "Episode_Reward/joint_pos_limits": -5.4444612770034694e-05,
+        "Episode_Reward/joint_power": -0.0020192105636466294,
+        "Episode_Reward/stand_still": -0.049325306516885756,
+        "Episode_Reward/action_rate_l2": -0.5020945741117001,
+        "Episode_Reward/undesired_contacts": -0.00011440261412171822,
+        "Episode_Reward/track_lin_vel_xy_exp": 5.575697521018982,
+        "Episode_Reward/track_ang_vel_z_exp": 4.575959375762939,
+        "Episode_Reward/feet_air_time": 0.023505954699963333,
+        "Episode_Reward/feet_air_time_variance": -0.42299887634515765,
+        "Episode_Reward/feet_slide": -0.01727699327468872,
+        "Episode_Reward/feet_clearance": 0.4433978090584278,
+        "Episode_Reward/feet_distance_y_exp": 2.94469340133667,
+        "Episode_Reward/feet_landing_vel": -0.02717372915968299,
+        "Episode_Reward/joint_vel_wheel_l2": -0.019967813197337092,
+        "Episode_Reward/joint_acc_wheel_l2": -0.00041082222821423785,
+        "Episode_Reward/joint_torques_wheel_l2": -4.9159468564903364e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.9041695358276367,
+        "Episode_Reward/feet_lateral_distance_penalty": -0.012993195503205062,
+        "Episode_Reward/stop_motion": -0.021307891302299684,
+        "Episode_Reward/action_smoothness": -0.3001484581530094,
+        "Episode_Reward/keep_alive": 0.14984997298717498,
+        "Episode_Reward/joint_deviation_hip": -0.1142053584098816,
+        "Episode_Reward/feet_impact_reduction": -0.00017046798173105343,
+        "Metrics/base_velocity/error_vel_xy": 0.5164727396845817,
+        "Metrics/base_velocity/error_vel_yaw": 0.30772807725667956,
+        "Train/mean_reward": 220.82063880004884,
+        "Train/mean_task_reward": 220.82063880004884,
+        "Train/mean_weighted_style_reward": 5.796032726764679,
+        "Train/mean_mixed_reward": 72.04222709503173,
+        "Train/mean_episode_length": 998.985522265625
+      }
+    },
+    "1208-02": {
+      "source": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-07_15-00-01/evidence/training/reward-windows.json",
+        "sha256": "17e78f21ba6839202aebe0f4f379efbda52c7b538fc4fc9fc3fcad1404c4fcca"
+      },
+      "weights": {
+        "action_rate_l2": -0.2,
+        "action_smoothness": -0.075,
+        "ang_vel_xy_l2": -0.2,
+        "base_height_l2": -10.0,
+        "bipedal_gait_reward": 3.0,
+        "feet_air_time": 0.25,
+        "feet_air_time_variance": -10.0,
+        "feet_clearance": 1.0,
+        "feet_distance_y_exp": 3.0,
+        "feet_impact_reduction": -0.0025,
+        "feet_landing_vel": -0.25,
+        "feet_lateral_distance_penalty": -50.0,
+        "feet_slide": -0.25,
+        "flat_orientation_l2": -8.0,
+        "is_terminated": -200.0,
+        "joint_acc_l2": -2.5e-07,
+        "joint_acc_wheel_l2": -1.5e-07,
+        "joint_deviation_hip": -1.0,
+        "joint_pos_limits": -2.0,
+        "joint_power": -2e-05,
+        "joint_torques_l2": -1.25e-05,
+        "joint_torques_wheel_l2": -0.00016,
+        "joint_vel_l2": -5e-05,
+        "joint_vel_wheel_l2": -0.005,
+        "keep_alive": 0.15,
+        "lin_vel_z_l2": -2.0,
+        "stand_still": -3.0,
+        "stop_motion": -3.0,
+        "track_ang_vel_z_exp": 6.0,
+        "track_lin_vel_xy_exp": 7.5,
+        "undesired_contacts": -5.0
+      },
+      "feet_distance_y_std": 0.35,
+      "40000-44999": {
+        "Episode_Reward/is_terminated": -0.0005604810832766816,
+        "Episode_Reward/lin_vel_z_l2": -0.04502746040970087,
+        "Episode_Reward/ang_vel_xy_l2": -0.14127658221572637,
+        "Episode_Reward/flat_orientation_l2": -0.07492630543932319,
+        "Episode_Reward/base_height_l2": -0.011082335834763944,
+        "Episode_Reward/joint_torques_l2": -0.03755159353464842,
+        "Episode_Reward/joint_vel_l2": -0.0011481640396872536,
+        "Episode_Reward/joint_acc_l2": -0.04021112776175141,
+        "Episode_Reward/joint_pos_limits": -5.4444069179966716e-05,
+        "Episode_Reward/joint_power": -0.0021017621376318856,
+        "Episode_Reward/stand_still": -0.05197368538118899,
+        "Episode_Reward/action_rate_l2": -0.5101958100557328,
+        "Episode_Reward/undesired_contacts": -7.304293596062053e-05,
+        "Episode_Reward/track_lin_vel_xy_exp": 5.17989353351593,
+        "Episode_Reward/track_ang_vel_z_exp": 4.600071143913269,
+        "Episode_Reward/feet_air_time": 0.03597084129825234,
+        "Episode_Reward/feet_air_time_variance": -0.41609206373095514,
+        "Episode_Reward/feet_slide": -0.014232800149545073,
+        "Episode_Reward/feet_clearance": 0.6549811361074448,
+        "Episode_Reward/feet_distance_y_exp": 2.896907512617111,
+        "Episode_Reward/feet_landing_vel": -0.032666834674403074,
+        "Episode_Reward/joint_vel_wheel_l2": -0.019467427265271543,
+        "Episode_Reward/joint_acc_wheel_l2": -0.00040447397144162097,
+        "Episode_Reward/joint_torques_wheel_l2": -4.945777537068352e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.8342620963454247,
+        "Episode_Reward/feet_lateral_distance_penalty": -0.08019694076701998,
+        "Episode_Reward/stop_motion": -0.024022911608498544,
+        "Episode_Reward/action_smoothness": -0.31737158172130586,
+        "Episode_Reward/keep_alive": 0.14980653672516345,
+        "Episode_Reward/joint_deviation_hip": -0.16027339318096637,
+        "Episode_Reward/feet_impact_reduction": -0.0001742969359853305,
+        "Metrics/base_velocity/error_vel_xy": 0.5933229132652282,
+        "Metrics/base_velocity/error_vel_yaw": 0.327853444057703,
+        "Train/mean_reward": 214.08853934631347,
+        "Train/mean_task_reward": 214.08853934631347,
+        "Train/mean_weighted_style_reward": 5.823612493991852,
+        "Train/mean_mixed_reward": 70.05017681274414,
+        "Train/mean_episode_length": 998.6732740722656
+      },
+      "45000-49999": {
+        "Episode_Reward/is_terminated": -0.0005208513539400883,
+        "Episode_Reward/lin_vel_z_l2": -0.04464982989802956,
+        "Episode_Reward/ang_vel_xy_l2": -0.14271610940396787,
+        "Episode_Reward/flat_orientation_l2": -0.07460636459961534,
+        "Episode_Reward/base_height_l2": -0.009191797249671072,
+        "Episode_Reward/joint_torques_l2": -0.03727876258119941,
+        "Episode_Reward/joint_vel_l2": -0.001150395002332516,
+        "Episode_Reward/joint_acc_l2": -0.040195468775182965,
+        "Episode_Reward/joint_pos_limits": -4.470387162479287e-05,
+        "Episode_Reward/joint_power": -0.0021084086492192,
+        "Episode_Reward/stand_still": -0.05063290791570035,
+        "Episode_Reward/action_rate_l2": -0.5101313699781894,
+        "Episode_Reward/undesired_contacts": -0.00011119247720998828,
+        "Episode_Reward/track_lin_vel_xy_exp": 5.182015418815613,
+        "Episode_Reward/track_ang_vel_z_exp": 4.603172005748749,
+        "Episode_Reward/feet_air_time": 0.035997170627862216,
+        "Episode_Reward/feet_air_time_variance": -0.4151849732577801,
+        "Episode_Reward/feet_slide": -0.014036626094579696,
+        "Episode_Reward/feet_clearance": 0.6577258267760276,
+        "Episode_Reward/feet_distance_y_exp": 2.8982227551937103,
+        "Episode_Reward/feet_landing_vel": -0.033220233588293194,
+        "Episode_Reward/joint_vel_wheel_l2": -0.01901212385427207,
+        "Episode_Reward/joint_acc_wheel_l2": -0.00041225047565530986,
+        "Episode_Reward/joint_torques_wheel_l2": -4.940310609235894e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.8326787495851516,
+        "Episode_Reward/feet_lateral_distance_penalty": -0.0780756441257894,
+        "Episode_Reward/stop_motion": -0.02323200838362318,
+        "Episode_Reward/action_smoothness": -0.31785952236056325,
+        "Episode_Reward/keep_alive": 0.14981734647452832,
+        "Episode_Reward/joint_deviation_hip": -0.15813736507296564,
+        "Episode_Reward/feet_impact_reduction": -0.00017726512183144222,
+        "Metrics/base_velocity/error_vel_xy": 0.5930978637218476,
+        "Metrics/base_velocity/error_vel_yaw": 0.32828699454665183,
+        "Train/mean_reward": 214.4996536468506,
+        "Train/mean_task_reward": 214.4996536468506,
+        "Train/mean_weighted_style_reward": 5.891325322818756,
+        "Train/mean_mixed_reward": 70.24122393798828,
+        "Train/mean_episode_length": 998.8155921386718
+      }
+    },
+    "1209-02": {
+      "source": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-08_14-35-31/evidence/training/reward-windows.json",
+        "sha256": "5d8b0a5ab305345edf6dd7c11ed876e9074be3a01caf8a2d7f0228f351fb9475"
+      },
+      "weights": {
+        "action_rate_l2": -0.2,
+        "action_smoothness": -0.075,
+        "ang_vel_xy_l2": -0.1,
+        "base_height_l2": -10.0,
+        "bipedal_gait_reward": 2.0,
+        "feet_air_time": 0.25,
+        "feet_air_time_variance": -10.0,
+        "feet_clearance": 1.0,
+        "feet_distance_y_exp": 3.0,
+        "feet_impact_reduction": -0.0025,
+        "feet_landing_vel": -0.25,
+        "feet_slide": -0.25,
+        "flat_orientation_l2": -5.0,
+        "is_terminated": -200.0,
+        "joint_acc_l2": -2.5e-07,
+        "joint_acc_wheel_l2": -1.5e-07,
+        "joint_deviation_hip": -1.0,
+        "joint_pos_limits": -2.0,
+        "joint_power": -2e-05,
+        "joint_torques_l2": -1.25e-05,
+        "joint_torques_wheel_l2": -0.00016,
+        "joint_vel_l2": -5e-05,
+        "joint_vel_wheel_l2": -0.005,
+        "keep_alive": 0.15,
+        "lin_vel_z_l2": -2.0,
+        "stand_still": -3.0,
+        "stop_motion": -3.0,
+        "track_ang_vel_z_exp": 6.0,
+        "track_lin_vel_xy_exp": 7.5,
+        "undesired_contacts": -5.0
+      },
+      "feet_distance_y_std": 0.35,
+      "40000-44999": {
+        "Episode_Reward/is_terminated": -0.0006727768113953061,
+        "Episode_Reward/lin_vel_z_l2": -0.05014540229439735,
+        "Episode_Reward/ang_vel_xy_l2": -0.08090419220477342,
+        "Episode_Reward/flat_orientation_l2": -0.054550520297884944,
+        "Episode_Reward/base_height_l2": -0.010302200050838291,
+        "Episode_Reward/joint_torques_l2": -0.036387655493617055,
+        "Episode_Reward/joint_vel_l2": -0.0010948819014127366,
+        "Episode_Reward/joint_acc_l2": -0.04062886910364032,
+        "Episode_Reward/joint_pos_limits": -5.901581031664076e-05,
+        "Episode_Reward/joint_power": -0.0020891468092333527,
+        "Episode_Reward/stand_still": -0.05219384147049859,
+        "Episode_Reward/action_rate_l2": -0.5012731384158134,
+        "Episode_Reward/undesired_contacts": -0.00015370266752288443,
+        "Episode_Reward/track_lin_vel_xy_exp": 5.6588986759185795,
+        "Episode_Reward/track_ang_vel_z_exp": 4.739122530555725,
+        "Episode_Reward/feet_air_time": 0.032093257547914984,
+        "Episode_Reward/feet_air_time_variance": -0.39717163979411124,
+        "Episode_Reward/feet_slide": -0.013926783552020788,
+        "Episode_Reward/feet_clearance": 0.5851176515221596,
+        "Episode_Reward/feet_distance_y_exp": 2.827735394191742,
+        "Episode_Reward/feet_landing_vel": -0.0299206758774817,
+        "Episode_Reward/joint_vel_wheel_l2": -0.01769299185182899,
+        "Episode_Reward/joint_acc_wheel_l2": -0.0004046183567668777,
+        "Episode_Reward/joint_torques_wheel_l2": -4.577806102533941e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.6947188027977943,
+        "Episode_Reward/stop_motion": -0.022857874169689603,
+        "Episode_Reward/action_smoothness": -0.3198501502096653,
+        "Episode_Reward/keep_alive": 0.14978046061098577,
+        "Episode_Reward/joint_deviation_hip": -0.2057237556755543,
+        "Episode_Reward/feet_impact_reduction": -0.00017019052558171096,
+        "Metrics/base_velocity/error_vel_xy": 0.5019995968222618,
+        "Metrics/base_velocity/error_vel_yaw": 0.30727272942662237,
+        "Train/mean_reward": 229.22287116699218,
+        "Train/mean_task_reward": 229.22287116699218,
+        "Train/mean_weighted_style_reward": 5.155922756576538,
+        "Train/mean_mixed_reward": 73.92278677978516,
+        "Train/mean_episode_length": 998.5068401855468
+      },
+      "45000-49999": {
+        "Episode_Reward/is_terminated": -0.0006410662261187099,
+        "Episode_Reward/lin_vel_z_l2": -0.05014386723265052,
+        "Episode_Reward/ang_vel_xy_l2": -0.08109873969107867,
+        "Episode_Reward/flat_orientation_l2": -0.05447556634098291,
+        "Episode_Reward/base_height_l2": -0.009025857078097761,
+        "Episode_Reward/joint_torques_l2": -0.03620896825641394,
+        "Episode_Reward/joint_vel_l2": -0.001094741104368586,
+        "Episode_Reward/joint_acc_l2": -0.040207651440799234,
+        "Episode_Reward/joint_pos_limits": -5.201764984514812e-05,
+        "Episode_Reward/joint_power": -0.0020856016309699042,
+        "Episode_Reward/stand_still": -0.0526449835428677,
+        "Episode_Reward/action_rate_l2": -0.4956577588438988,
+        "Episode_Reward/undesired_contacts": -0.00012877223159703135,
+        "Episode_Reward/track_lin_vel_xy_exp": 5.656448045349121,
+        "Episode_Reward/track_ang_vel_z_exp": 4.750926595687866,
+        "Episode_Reward/feet_air_time": 0.032323827328905465,
+        "Episode_Reward/feet_air_time_variance": -0.39515975027680394,
+        "Episode_Reward/feet_slide": -0.013873095059022308,
+        "Episode_Reward/feet_clearance": 0.5921490939438343,
+        "Episode_Reward/feet_distance_y_exp": 2.8273145784854887,
+        "Episode_Reward/feet_landing_vel": -0.02993312946110964,
+        "Episode_Reward/joint_vel_wheel_l2": -0.017528468264453114,
+        "Episode_Reward/joint_acc_wheel_l2": -0.00039952124875271695,
+        "Episode_Reward/joint_torques_wheel_l2": -4.5589773578103633e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.6861099144935608,
+        "Episode_Reward/stop_motion": -0.02297042675045668,
+        "Episode_Reward/action_smoothness": -0.31602469616532325,
+        "Episode_Reward/keep_alive": 0.14977277928888796,
+        "Episode_Reward/joint_deviation_hip": -0.2050112037718296,
+        "Episode_Reward/feet_impact_reduction": -0.0001682008331263205,
+        "Metrics/base_velocity/error_vel_xy": 0.501978723692894,
+        "Metrics/base_velocity/error_vel_yaw": 0.30594510021805765,
+        "Train/mean_reward": 229.93002242736816,
+        "Train/mean_task_reward": 229.93002242736816,
+        "Train/mean_weighted_style_reward": 5.187413532924652,
+        "Train/mean_mixed_reward": 74.16642304840087,
+        "Train/mean_episode_length": 998.4847380371094
+      }
+    },
+    "1209-04": {
+      "source": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-10_12-58-44/evidence/training/reward-windows.json",
+        "sha256": "764760bb917e1b0494e39d5e20945c2f9ff3995d9aac162284ed3c142b593d64"
+      },
+      "weights": {
+        "action_rate_l2": -0.2,
+        "action_smoothness": -0.075,
+        "ang_vel_xy_l2": -0.2,
+        "base_height_l2": -10.0,
+        "bipedal_gait_reward": 2.0,
+        "feet_air_time": 0.25,
+        "feet_air_time_variance": -10.0,
+        "feet_clearance": 0.5,
+        "feet_distance_y_exp": 3.0,
+        "feet_impact_reduction": -0.0025,
+        "feet_landing_vel": -0.25,
+        "feet_slide": -0.25,
+        "flat_orientation_l2": -8.0,
+        "is_terminated": -200.0,
+        "joint_acc_l2": -2.5e-07,
+        "joint_acc_wheel_l2": -1.5e-07,
+        "joint_deviation_hip": -1.0,
+        "joint_pos_limits": -2.0,
+        "joint_power": -2e-05,
+        "joint_torques_l2": -1.25e-05,
+        "joint_torques_wheel_l2": -0.00016,
+        "joint_vel_l2": -5e-05,
+        "joint_vel_wheel_l2": -0.005,
+        "keep_alive": 0.15,
+        "lin_vel_z_l2": -2.0,
+        "stand_still": -3.0,
+        "stop_motion": -3.0,
+        "track_ang_vel_z_exp": 6.0,
+        "track_lin_vel_xy_exp": 7.5,
+        "undesired_contacts": -5.0
+      },
+      "feet_distance_y_std": 0.15,
+      "40000-44999": {
+        "Episode_Reward/is_terminated": -0.0005109449065406807,
+        "Episode_Reward/lin_vel_z_l2": -0.06447418775483967,
+        "Episode_Reward/ang_vel_xy_l2": -0.1016123845309019,
+        "Episode_Reward/flat_orientation_l2": -0.05014137320816517,
+        "Episode_Reward/base_height_l2": -0.019081078997440635,
+        "Episode_Reward/joint_torques_l2": -0.030952137319371104,
+        "Episode_Reward/joint_vel_l2": -0.0010649866207735612,
+        "Episode_Reward/joint_acc_l2": -0.04365921474844217,
+        "Episode_Reward/joint_pos_limits": -3.201278189302422e-05,
+        "Episode_Reward/joint_power": -0.0020046160912839694,
+        "Episode_Reward/stand_still": -0.05170629707286134,
+        "Episode_Reward/action_rate_l2": -0.5359354457437993,
+        "Episode_Reward/undesired_contacts": -5.6635605230621875e-05,
+        "Episode_Reward/track_lin_vel_xy_exp": 6.071297901916504,
+        "Episode_Reward/track_ang_vel_z_exp": 4.619232971382141,
+        "Episode_Reward/feet_air_time": 0.013480058205872773,
+        "Episode_Reward/feet_air_time_variance": -0.37843291704058646,
+        "Episode_Reward/feet_slide": -0.019650605512782932,
+        "Episode_Reward/feet_clearance": 0.12355071381926537,
+        "Episode_Reward/feet_distance_y_exp": 2.857662267255783,
+        "Episode_Reward/feet_landing_vel": -0.019197896523959933,
+        "Episode_Reward/joint_vel_wheel_l2": -0.01766045204978436,
+        "Episode_Reward/joint_acc_wheel_l2": -0.0004293273948947899,
+        "Episode_Reward/joint_torques_wheel_l2": -4.653051478017005e-05,
+        "Episode_Reward/bipedal_gait_reward": -1.1595903182029723,
+        "Episode_Reward/stop_motion": -0.02203449999941513,
+        "Episode_Reward/action_smoothness": -0.33044102669358255,
+        "Episode_Reward/keep_alive": 0.14981820668578147,
+        "Episode_Reward/joint_deviation_hip": -0.07928292104005813,
+        "Episode_Reward/feet_impact_reduction": -0.00016064683768199757,
+        "Metrics/base_velocity/error_vel_xy": 0.42627541233301164,
+        "Metrics/base_velocity/error_vel_yaw": 0.2979969880819321,
+        "Train/mean_reward": 218.14290740661622,
+        "Train/mean_task_reward": 218.14290740661622,
+        "Train/mean_weighted_style_reward": 5.0230979204177855,
+        "Train/mean_mixed_reward": 70.46597276000976,
+        "Train/mean_episode_length": 998.8225757934571
+      },
+      "45000-49999": {
+        "Episode_Reward/is_terminated": -0.0005018924361444078,
+        "Episode_Reward/lin_vel_z_l2": -0.06511769026592373,
+        "Episode_Reward/ang_vel_xy_l2": -0.1018313024237752,
+        "Episode_Reward/flat_orientation_l2": -0.05125628727301955,
+        "Episode_Reward/base_height_l2": -0.0203419971274212,
+        "Episode_Reward/joint_torques_l2": -0.030894708405807613,
+        "Episode_Reward/joint_vel_l2": -0.0010683725726907142,
+        "Episode_Reward/joint_acc_l2": -0.04377400320470333,
+        "Episode_Reward/joint_pos_limits": -3.583169113658755e-05,
+        "Episode_Reward/joint_power": -0.00200462462764699,
+        "Episode_Reward/stand_still": -0.05111985147586092,
+        "Episode_Reward/action_rate_l2": -0.5325215669035912,
+        "Episode_Reward/undesired_contacts": -8.113123449875275e-05,
+        "Episode_Reward/track_lin_vel_xy_exp": 6.076507992362976,
+        "Episode_Reward/track_ang_vel_z_exp": 4.638802814006805,
+        "Episode_Reward/feet_air_time": 0.013641280027292669,
+        "Episode_Reward/feet_air_time_variance": -0.3799811352193356,
+        "Episode_Reward/feet_slide": -0.019425140235945583,
+        "Episode_Reward/feet_clearance": 0.12411643101274968,
+        "Episode_Reward/feet_distance_y_exp": 2.861893426322937,
+        "Episode_Reward/feet_landing_vel": -0.01945128422025591,
+        "Episode_Reward/joint_vel_wheel_l2": -0.017055512339435516,
+        "Episode_Reward/joint_acc_wheel_l2": -0.0004288976336771157,
+        "Episode_Reward/joint_torques_wheel_l2": -4.660644399627927e-05,
+        "Episode_Reward/bipedal_gait_reward": -1.1595051810979844,
+        "Episode_Reward/stop_motion": -0.0214821891102707,
+        "Episode_Reward/action_smoothness": -0.3292090047001839,
+        "Episode_Reward/keep_alive": 0.14982501977980137,
+        "Episode_Reward/joint_deviation_hip": -0.07805576314628124,
+        "Episode_Reward/feet_impact_reduction": -0.00016205558609217407,
+        "Metrics/base_velocity/error_vel_xy": 0.42478100017905235,
+        "Metrics/base_velocity/error_vel_yaw": 0.2955794901430607,
+        "Train/mean_reward": 218.80124531860352,
+        "Train/mean_task_reward": 218.80124531860352,
+        "Train/mean_weighted_style_reward": 4.953146527814865,
+        "Train/mean_mixed_reward": 70.59352274627686,
+        "Train/mean_episode_length": 998.8035200805664
+      }
+    },
+    "1209-05": {
+      "source": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/evidence/training/reward-windows.json",
+        "sha256": "135fe50c6f9272d48042ac600b3caab9126c70b5db154ec7f477d7fdde7871a4"
+      },
+      "weights": {
+        "action_rate_l2": -0.2,
+        "action_smoothness": -0.075,
+        "ang_vel_xy_l2": -0.2,
+        "base_height_l2": -10.0,
+        "bipedal_gait_reward": 2.0,
+        "feet_air_time": 0.25,
+        "feet_air_time_variance": -10.0,
+        "feet_clearance": 0.5,
+        "feet_distance_y_exp": 3.0,
+        "feet_impact_reduction": -0.0025,
+        "feet_landing_vel": -0.25,
+        "feet_slide": -0.25,
+        "flat_orientation_l2": -8.0,
+        "is_terminated": -200.0,
+        "joint_acc_l2": -2.5e-07,
+        "joint_acc_wheel_l2": -1.5e-07,
+        "joint_deviation_hip": -1.0,
+        "joint_pos_limits": -2.0,
+        "joint_power": -2e-05,
+        "joint_torques_l2": -1.25e-05,
+        "joint_torques_wheel_l2": -0.00016,
+        "joint_vel_l2": -5e-05,
+        "joint_vel_wheel_l2": -0.005,
+        "keep_alive": 0.15,
+        "lin_vel_z_l2": -2.0,
+        "stand_still": -3.0,
+        "stop_motion": -3.0,
+        "track_ang_vel_z_exp": 5.0,
+        "track_lin_vel_xy_exp": 6.0,
+        "undesired_contacts": -5.0
+      },
+      "feet_distance_y_std": 0.15,
+      "40000-44999": {
+        "Episode_Reward/is_terminated": -0.0006083987568039447,
+        "Episode_Reward/lin_vel_z_l2": -0.03210002181082964,
+        "Episode_Reward/ang_vel_xy_l2": -0.08693631423860788,
+        "Episode_Reward/flat_orientation_l2": -0.04535579373613,
+        "Episode_Reward/base_height_l2": -0.008093148728925735,
+        "Episode_Reward/joint_torques_l2": -0.03249377005025744,
+        "Episode_Reward/joint_vel_l2": -0.0010815095252008178,
+        "Episode_Reward/joint_acc_l2": -0.03619059651866555,
+        "Episode_Reward/joint_pos_limits": -4.1297097769946545e-05,
+        "Episode_Reward/joint_power": -0.0019455099425045774,
+        "Episode_Reward/stand_still": -0.0470083073776681,
+        "Episode_Reward/action_rate_l2": -0.4493943861603737,
+        "Episode_Reward/undesired_contacts": -0.00011558658357425884,
+        "Episode_Reward/track_lin_vel_xy_exp": 4.272191701412201,
+        "Episode_Reward/track_ang_vel_z_exp": 3.7322057423591612,
+        "Episode_Reward/feet_air_time": 0.023589502258226275,
+        "Episode_Reward/feet_air_time_variance": -0.4411534783363342,
+        "Episode_Reward/feet_slide": -0.016355728361941876,
+        "Episode_Reward/feet_clearance": 0.2053670441478491,
+        "Episode_Reward/feet_distance_y_exp": 2.829062154388428,
+        "Episode_Reward/feet_landing_vel": -0.025659569818899036,
+        "Episode_Reward/joint_vel_wheel_l2": -0.015409754147008061,
+        "Episode_Reward/joint_acc_wheel_l2": -0.00034537539450684563,
+        "Episode_Reward/joint_torques_wheel_l2": -4.4159828519332224e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.9087738842010498,
+        "Episode_Reward/stop_motion": -0.021030138900177554,
+        "Episode_Reward/action_smoothness": -0.27032203105688096,
+        "Episode_Reward/keep_alive": 0.1497903477907181,
+        "Episode_Reward/joint_deviation_hip": -0.08941313534080982,
+        "Episode_Reward/feet_impact_reduction": -0.0001515618491335772,
+        "Metrics/base_velocity/error_vel_xy": 0.5609732471704483,
+        "Metrics/base_velocity/error_vel_yaw": 0.3186616584122181,
+        "Train/mean_reward": 173.56037369995119,
+        "Train/mean_task_reward": 173.56037369995119,
+        "Train/mean_weighted_style_reward": 6.557420989990234,
+        "Train/mean_mixed_reward": 58.62553532028198,
+        "Train/mean_episode_length": 998.5860981079102
+      },
+      "45000-49999": {
+        "Episode_Reward/is_terminated": -0.00050834229135653,
+        "Episode_Reward/lin_vel_z_l2": -0.03213069804981351,
+        "Episode_Reward/ang_vel_xy_l2": -0.08679623021632434,
+        "Episode_Reward/flat_orientation_l2": -0.04487381336465478,
+        "Episode_Reward/base_height_l2": -0.008450846407748758,
+        "Episode_Reward/joint_torques_l2": -0.03245905578322709,
+        "Episode_Reward/joint_vel_l2": -0.0010913901956169866,
+        "Episode_Reward/joint_acc_l2": -0.03667362218014896,
+        "Episode_Reward/joint_pos_limits": -3.1790379883994825e-05,
+        "Episode_Reward/joint_power": -0.0019523862751666457,
+        "Episode_Reward/stand_still": -0.04660679884133861,
+        "Episode_Reward/action_rate_l2": -0.4521015749514103,
+        "Episode_Reward/undesired_contacts": -7.543150566234544e-05,
+        "Episode_Reward/track_lin_vel_xy_exp": 4.283742715168,
+        "Episode_Reward/track_ang_vel_z_exp": 3.7404297078609465,
+        "Episode_Reward/feet_air_time": 0.02358430555164814,
+        "Episode_Reward/feet_air_time_variance": -0.44105539692640305,
+        "Episode_Reward/feet_slide": -0.016282849019020797,
+        "Episode_Reward/feet_clearance": 0.20647238736152648,
+        "Episode_Reward/feet_distance_y_exp": 2.8321050453186034,
+        "Episode_Reward/feet_landing_vel": -0.026197236474603414,
+        "Episode_Reward/joint_vel_wheel_l2": -0.015064637382887304,
+        "Episode_Reward/joint_acc_wheel_l2": -0.0003510049482341856,
+        "Episode_Reward/joint_torques_wheel_l2": -4.47055543649185e-05,
+        "Episode_Reward/bipedal_gait_reward": -0.909407017326355,
+        "Episode_Reward/stop_motion": -0.020898951605358162,
+        "Episode_Reward/action_smoothness": -0.26946597477793693,
+        "Episode_Reward/keep_alive": 0.14982441854178905,
+        "Episode_Reward/joint_deviation_hip": -0.08873676645457744,
+        "Episode_Reward/feet_impact_reduction": -0.00015637313613842707,
+        "Metrics/base_velocity/error_vel_xy": 0.5583248903453351,
+        "Metrics/base_velocity/error_vel_yaw": 0.31737377106547354,
+        "Train/mean_reward": 174.0545209564209,
+        "Train/mean_task_reward": 174.0545209564209,
+        "Train/mean_weighted_style_reward": 6.508788948726654,
+        "Train/mean_mixed_reward": 58.72514736099243,
+        "Train/mean_episode_length": 998.8021119995117
+      }
+    },
+    "1209-06": {
+      "source": {
+        "path": "learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_10-48-54/evidence/training/training-windows.json",
+        "sha256": "d43264b6131560274143bd7aae6e7ab893a0c5cf053b00e4b5ef380722dda691"
+      },
+      "weights": {
+        "action_rate_l2": -0.2,
+        "action_smoothness": -0.075,
+        "ang_vel_xy_l2": -0.2,
+        "base_height_l2": -10.0,
+        "bipedal_gait_reward": 2.0,
+        "feet_air_time": 0.25,
+        "feet_air_time_variance": -10.0,
+        "feet_distance_y_exp": 3.0,
+        "feet_impact_reduction": -0.0025,
+        "feet_landing_vel": -0.25,
+        "feet_slide": -0.25,
+        "flat_orientation_l2": -8.0,
+        "is_terminated": -200.0,
+        "joint_acc_l2": -2.5e-07,
+        "joint_acc_wheel_l2": -1.5e-07,
+        "joint_deviation_hip": -1.0,
+        "joint_pos_limits": -2.0,
+        "joint_power": -2e-05,
+        "joint_torques_l2": -1.25e-05,
+        "joint_torques_wheel_l2": -0.00016,
+        "joint_vel_l2": -5e-05,
+        "joint_vel_wheel_l2": -0.005,
+        "keep_alive": 0.15,
+        "lin_vel_z_l2": -2.0,
+        "stand_still": -3.0,
+        "stop_motion": -3.0,
+        "track_ang_vel_z_exp": 5.0,
+        "track_lin_vel_xy_exp": 6.0,
+        "undesired_contacts": -5.0
+      },
+      "feet_distance_y_std": 0.15,
+      "40000-44999": {
+        "Episode_Reward/is_terminated": -0.0005173900141264312,
+        "Episode_Reward/lin_vel_z_l2": -0.033082930232584476,
+        "Episode_Reward/ang_vel_xy_l2": -0.08567318080812693,
+        "Episode_Reward/flat_orientation_l2": -0.041782340350747106,
+        "Episode_Reward/base_height_l2": -0.008487617664970458,
+        "Episode_Reward/joint_torques_l2": -0.030855659506842496,
+        "Episode_Reward/joint_vel_l2": -0.001086258870223537,
+        "Episode_Reward/joint_acc_l2": -0.03849918275102973,
+        "Episode_Reward/joint_pos_limits": -5.835710312720846e-05,
+        "Episode_Reward/joint_power": -0.001934844119893387,
+        "Episode_Reward/stand_still": -0.04846582149546593,
+        "Episode_Reward/action_rate_l2": -0.46234369653463364,
+        "Episode_Reward/undesired_contacts": -0.00021361271710411528,
+        "Episode_Reward/track_lin_vel_xy_exp": 4.502458181476593,
+        "Episode_Reward/track_ang_vel_z_exp": 3.786191028738022,
+        "Episode_Reward/feet_air_time": 0.01800557508226484,
+        "Episode_Reward/feet_air_time_variance": -0.4257939360737801,
+        "Episode_Reward/feet_slide": -0.017947166572511195,
+        "Episode_Reward/feet_distance_y_exp": 2.8453109876155853,
+        "Episode_Reward/feet_landing_vel": -0.02238953858613968,
+        "Episode_Reward/joint_vel_wheel_l2": -0.01586000349074602,
+        "Episode_Reward/joint_acc_wheel_l2": -0.0003712020291713998,
+        "Episode_Reward/joint_torques_wheel_l2": -4.4890115050657185e-05,
+        "Episode_Reward/bipedal_gait_reward": -1.0357917908787728,
+        "Episode_Reward/stop_motion": -0.020878094207448884,
+        "Episode_Reward/action_smoothness": -0.27609448401331904,
+        "Episode_Reward/keep_alive": 0.14980731796324254,
+        "Episode_Reward/joint_deviation_hip": -0.08370046543776989,
+        "Episode_Reward/feet_impact_reduction": -0.00015100362485682126,
+        "Metrics/base_velocity/error_vel_xy": 0.5087525723695755,
+        "Metrics/base_velocity/error_vel_yaw": 0.3076424085795879,
+        "Train/mean_reward": 173.0060439025879,
+        "Train/mean_task_reward": 173.0060439025879,
+        "Train/mean_weighted_style_reward": 5.8021161739349365,
+        "Train/mean_mixed_reward": 57.703931449890135,
+        "Train/mean_episode_length": 998.7160559570312
+      },
+      "45000-49999": {
+        "Episode_Reward/is_terminated": -0.0005097353111370467,
+        "Episode_Reward/lin_vel_z_l2": -0.033115120224654675,
+        "Episode_Reward/ang_vel_xy_l2": -0.08519683343321086,
+        "Episode_Reward/flat_orientation_l2": -0.04205756125375629,
+        "Episode_Reward/base_height_l2": -0.009075197513774037,
+        "Episode_Reward/joint_torques_l2": -0.03100211387425661,
+        "Episode_Reward/joint_vel_l2": -0.0010899968756712041,
+        "Episode_Reward/joint_acc_l2": -0.038638669615983966,
+        "Episode_Reward/joint_pos_limits": -6.0882427269526215e-05,
+        "Episode_Reward/joint_power": -0.0019349838836817072,
+        "Episode_Reward/stand_still": -0.048609658828840475,
+        "Episode_Reward/action_rate_l2": -0.45973997527360916,
+        "Episode_Reward/undesired_contacts": -0.0001456228127117356,
+        "Episode_Reward/track_lin_vel_xy_exp": 4.508550947475434,
+        "Episode_Reward/track_ang_vel_z_exp": 3.803638929605484,
+        "Episode_Reward/feet_air_time": 0.01796675660274923,
+        "Episode_Reward/feet_air_time_variance": -0.4280888313770294,
+        "Episode_Reward/feet_slide": -0.01763341848459095,
+        "Episode_Reward/feet_distance_y_exp": 2.846383244895935,
+        "Episode_Reward/feet_landing_vel": -0.022090138746052982,
+        "Episode_Reward/joint_vel_wheel_l2": -0.01579337551817298,
+        "Episode_Reward/joint_acc_wheel_l2": -0.00036710996082401834,
+        "Episode_Reward/joint_torques_wheel_l2": -4.372811828943668e-05,
+        "Episode_Reward/bipedal_gait_reward": -1.0369401700735092,
+        "Episode_Reward/stop_motion": -0.020682446465927932,
+        "Episode_Reward/action_smoothness": -0.2751565891087055,
+        "Episode_Reward/keep_alive": 0.14981265246272088,
+        "Episode_Reward/joint_deviation_hip": -0.08357019993513823,
+        "Episode_Reward/feet_impact_reduction": -0.00014999607455101795,
+        "Metrics/base_velocity/error_vel_xy": 0.506900064176321,
+        "Metrics/base_velocity/error_vel_yaw": 0.3044191975831985,
+        "Train/mean_reward": 173.4559375,
+        "Train/mean_task_reward": 173.4559375,
+        "Train/mean_weighted_style_reward": 5.8090260508537295,
+        "Train/mean_mixed_reward": 57.84580947570801,
+        "Train/mean_episode_length": 998.7517681152344
+      }
+    }
+  },
+  "1209-05_replay": {
+    "method": "ONNX CPU, complete policy window, fixed recorded sensors and commands. For target t use sensor and command row t-1, phase 2*pi*1.25*(t-start)/50 if command norm >0.1 else [0,0]. Ten 41-value frames, left padded by first frame. Seed previous actions from final fixed row then recursively feed all 10 predictions. No physics rollout or causal attribution. Timing fit only for this record.",
+    "rows": [
+      4204,
+      4558
+    ],
+    "samples": 354,
+    "onnxruntime": "1.26.0",
+    "rmse_nonwheel_target_deg": 0.000461971923315979,
+    "peak_nonwheel_target_error_deg": 0.007015608315410273,
+    "wheel_target_rmse_rad_s": 1.9319719301778943e-05,
+    "teacher_forced_rmse_nonwheel_target_deg": 1.3593083157187023e-05
+  },
+  "1209-05_release_peak_hz": {
+    "roll_rate": 9.375,
+    "left_hip_velocity": 9.375,
+    "right_hip_velocity": 9.375,
+    "left_hip_target": 9.375,
+    "right_hip_target": 9.375
+  },
+  "1209-05_release_total": {
+    "rows": [
+      4407,
+      4558
+    ],
+    "seconds": 3.02,
+    "cmd_x_mean": 0.0,
+    "cmd_yaw_abs_max": 0.0,
+    "roll_rate_rms": 0.9102559990654697,
+    "roll_min_deg": -2.078335549550186,
+    "roll_max_deg": 6.481000691008991,
+    "imu_yaw_delta_deg": -12.697492672096743,
+    "hip_velocity_rms": 2.273709075294223,
+    "left_hip_max_deg": 8.032411746961712,
+    "left_hip_gt5deg_frames": 14,
+    "left_hip_gt5deg_both_outward_frames": 13,
+    "nonwheel_target_increment_rms_deg": 10.629033266349616,
+    "nonwheel_target_second_difference_rms_deg": 11.201819954941422,
+    "hip_target_second_difference_rms_deg": 8.977652173674464,
+    "hip_share_of_nonwheel_second_difference_energy": 0.16057886470753485,
+    "ankle_lateral_min_m": 0.35370730604084943,
+    "ankle_lateral_p05_m": 0.3704850284377482,
+    "ankle_lateral_median_m": 0.4043581071235528
+  },
+  "1209-05_release_after_1.5": {
+    "rows": [
+      4482,
+      4558
+    ],
+    "seconds": 1.52,
+    "cmd_x_mean": 0.0,
+    "cmd_yaw_abs_max": 0.0,
+    "roll_rate_rms": 0.865055566831069,
+    "roll_min_deg": -2.078335549550186,
+    "roll_max_deg": 4.746972414713653,
+    "imu_yaw_delta_deg": -8.79027580074768,
+    "hip_velocity_rms": 2.0348650847564165,
+    "left_hip_max_deg": 8.032411746961712,
+    "left_hip_gt5deg_frames": 10,
+    "left_hip_gt5deg_both_outward_frames": 9,
+    "nonwheel_target_increment_rms_deg": 10.264764485990707,
+    "nonwheel_target_second_difference_rms_deg": 10.456049844713833,
+    "hip_target_second_difference_rms_deg": 8.144802426270216,
+    "hip_share_of_nonwheel_second_difference_energy": 0.1516930999471337,
+    "ankle_lateral_min_m": 0.35370730604084943,
+    "ankle_lateral_p05_m": 0.3646987715405213,
+    "ankle_lateral_median_m": 0.3996694019551189
+  },
+  "chart": {
+    "file": "release-comparison.png",
+    "sha256": "2f1bb9cd27357f33dda7d5d0f9e4f990623eab49f359a591c2e3cd5dfc58e881",
+    "bin_ms": 200,
+    "increment": "The plot uses all 10 increments ending within each 10-frame bin. The per-window JSON uses differences strictly within each window."
+  },
+  "model_reference_limit": "Only the 1209-05 recording is used for the full recursive target reconstruction. The row alignment did not reproduce all other recordings to this precision. None of the four 1130-02 compensation sessions enters the uncompensated window analysis.",
+  "compensation_reference": {
+    "path": "../sim2real_test/docs/reports/20261212-1130-02-hip-roll/README.md",
+    "sha256": "57c6ed91522a6ce6872f99bbb9a327f57fe4a98309ce765369e91751c09f41ae"
+  },
+  "eight_run_reference": {
+    "path": "../sim2real_test/docs/reports/20261212-biped-walking/README.md",
+    "sha256": "7aa1aab86e3b58b419b233011a1deb7c3343ef61b4d7ec4cc83d2ecc36ce4a20"
+  }
+}
