@@ -120,15 +120,16 @@ _FLAT_AMP_OBS_MIRROR = (
     _LW_JOINT_MIRROR,           # joint position
     _LW_JOINT_MIRROR,           # joint velocity
     _LW_JOINT_MIRROR,           # last action
-    ((0, 1), (-1, -1)),         # half-stride shift of the sine/cosine clock
 )
 _FLAT_AMP_FRAME_WIDTH = sum(len(order) for order, _ in _FLAT_AMP_OBS_MIRROR)
+_LEGACY_GAIT_PHASE_MIRROR = ((0, 1), (-1, -1))  # half-stride shift of the sine/cosine clock
+_LEGACY_FLAT_AMP_FRAME_WIDTH = _FLAT_AMP_FRAME_WIDTH + len(_LEGACY_GAIT_PHASE_MIRROR[0])
 _LINEAR_VELOCITY_MIRROR = ((0, 1, 2), (1, -1, 1))
 _FEET_POSITION_MIRROR = ((3, 4, 5, 0, 1, 2), (1, -1, 1, 1, -1, 1))
-_FLAT_AMP_CRITIC_MIRRORS = {
-    _FLAT_AMP_FRAME_WIDTH + 3: (*_FLAT_AMP_OBS_MIRROR, _LINEAR_VELOCITY_MIRROR),
-    _FLAT_AMP_FRAME_WIDTH + 6: (*_FLAT_AMP_OBS_MIRROR, _FEET_POSITION_MIRROR),
-    _FLAT_AMP_FRAME_WIDTH + 9: (*_FLAT_AMP_OBS_MIRROR, _LINEAR_VELOCITY_MIRROR, _FEET_POSITION_MIRROR),
+_FLAT_AMP_CRITIC_EXTRAS = {
+    3: (_LINEAR_VELOCITY_MIRROR,),
+    6: (_FEET_POSITION_MIRROR,),
+    9: (_LINEAR_VELOCITY_MIRROR, _FEET_POSITION_MIRROR),
 }
 
 
@@ -155,16 +156,23 @@ def compute_flat_amp_symmetric_states(env, obs: TensorDict | None = None, action
     """Mirror each frame of Flat CommandAMP observations, including legacy flattened histories."""
     obs_aug = None
     if obs is not None:
+        policy_terms, policy_width = _FLAT_AMP_OBS_MIRROR, _FLAT_AMP_FRAME_WIDTH
+        # Older policies include two clock columns per frame, also in term-packed histories.
+        if obs["policy"].shape[-1] % _LEGACY_FLAT_AMP_FRAME_WIDTH == 0:
+            policy_terms = (*policy_terms, _LEGACY_GAIT_PHASE_MIRROR)
+            policy_width = _LEGACY_FLAT_AMP_FRAME_WIDTH
+
         groups = {}
         for key in ("policy", "critic"):
             values = obs[key]
-            terms, frame_width = _FLAT_AMP_OBS_MIRROR, _FLAT_AMP_FRAME_WIDTH
+            terms, frame_width = policy_terms, policy_width
             if key == "critic":
                 # Legacy flat histories pack all frames of each privileged term together.
                 packed_frames = policy_history if values.ndim == 2 else 1
                 critic_width, remainder = divmod(values.shape[-1], packed_frames)
-                if remainder == 0 and critic_width in _FLAT_AMP_CRITIC_MIRRORS:
-                    terms, frame_width = _FLAT_AMP_CRITIC_MIRRORS[critic_width], critic_width
+                extras = _FLAT_AMP_CRITIC_EXTRAS.get(critic_width - policy_width)
+                if remainder == 0 and extras:
+                    terms, frame_width = (*policy_terms, *extras), critic_width
             if values.ndim == 3 and values.shape[1] > 0 and values.shape[2] == frame_width:
                 frames_per_term = 1
             elif values.ndim == 2 and values.shape[1] > 0 and values.shape[1] % frame_width == 0:

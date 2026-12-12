@@ -2315,9 +2315,9 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         
 
         # Rewards
-        self.rewards.upward.weight = 0.0
-        self.rewards.is_terminated.weight = -200.0
-        self.rewards.keep_alive.weight = 0.15
+        self.rewards.upward.weight = 1.0
+        # self.rewards.is_terminated.weight = -200.0
+        # self.rewards.keep_alive.weight = 0.15
 
         # Root penalties
         self.rewards.lin_vel_z_l2.weight = -1.0
@@ -2328,12 +2328,12 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.base_height_l2.params["asset_cfg"].body_names = [self.base_link_name]
 
         # Joint penalties
-        self.rewards.joint_torques_l2.weight = -1.25e-5
+        self.rewards.joint_torques_l2.weight = -8e-5
         self.rewards.joint_torques_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
         self.rewards.joint_torques_wheel_l2.weight = -1.6e-4
         self.rewards.joint_torques_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
 
-        self.rewards.joint_acc_l2.weight = -2.5e-7
+        self.rewards.joint_acc_l2.weight = -1e-6
         self.rewards.joint_acc_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
         self.rewards.joint_acc_wheel_l2.weight = -1.5e-7
         self.rewards.joint_acc_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
