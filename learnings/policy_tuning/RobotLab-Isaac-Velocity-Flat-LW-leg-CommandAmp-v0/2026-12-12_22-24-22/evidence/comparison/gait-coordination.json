@@ -1,0 +1,666 @@
+{
+  "checkpoint": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-12_22-24-22/model_50000.pt",
+    "sha256": "b9418c91eaa0fb3faca1c96e1c0d1dc970918252311b18956a75223cdcc76735"
+  },
+  "dataset": "5bc49a2256b4d09796409880dc5bea5278681888398a293604892b263f012c44",
+  "sources": [
+    {
+      "scenario": "grid",
+      "seed": 42,
+      "ref": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/grid-42-a03/result.json",
+        "sha256": "01f489c49cdc36f6b6b93187ef15a7b29b7829ddfe1b24fbd986e9e2a4b5139a"
+      },
+      "data": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/grid-42-a03/samples.npz",
+        "sha256": "d1053f05a4f9e538f73d5e8a0778d80e4d3ce882b48594a8f79a4f8f5c674bc4"
+      }
+    },
+    {
+      "scenario": "grid",
+      "seed": 137,
+      "ref": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/grid-137-a01/result.json",
+        "sha256": "158f66d2997dbdf655d470accdbe17a1ee5c66f5b8654c70d7743f86c0fe9575"
+      },
+      "data": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/grid-137-a01/samples.npz",
+        "sha256": "0a3c198ced46b932053caf338f48338479903d708adb6019aa00de8f47aaeae8"
+      }
+    },
+    {
+      "scenario": "old",
+      "seed": 42,
+      "ref": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/evidence/paired-controls/2026-12-11_11-10-30.json",
+        "sha256": "50a172fbc5974e9d9cfed5aa0c635ccd6641e4bec5f9bad9109ee3701e3632fa"
+      },
+      "data": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/evidence/paired-controls/2026-12-11_11-10-30.npz",
+        "sha256": "058aebd04298979bcbd64ed23e11b455176e222389856e9419315d262c75432d"
+      }
+    },
+    {
+      "scenario": "old",
+      "seed": 137,
+      "ref": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/evidence/paired-controls/seed137/2026-12-11_11-10-30.json",
+        "sha256": "7c160243ab3aaef33db944191f55ecbf94586152beaa5e464b44fc8cef8bcc3d"
+      },
+      "data": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-11_11-10-30/evidence/paired-controls/seed137/2026-12-11_11-10-30.npz",
+        "sha256": "d829c8fdaeaf9f2eac1151b6a3376654b0ce251491558a45f4c7c1779d34c4e0"
+      }
+    },
+    {
+      "scenario": "play",
+      "seed": 42,
+      "ref": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/play-42-a01/result.json",
+        "sha256": "3570e38487d3a16679bc35f896808a3d680f176f1032b078007f10f85b2b1240"
+      },
+      "data": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/play-42-a01/samples.npz",
+        "sha256": "80f5ac9a6ae2bc529cfbca416d31b8d775577d9ef997c4f49ec920c57c2f861b"
+      }
+    }
+  ],
+  "figure": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/comparison/gait-coordination.png",
+    "sha256": "5b0d9a1d78abf1d7549dc371b4914f0b37dab0b82a32fec659f56b4631679853"
+  },
+  "protocol": "No new simulation or training. Same cases and exclusions as velocity-gait.json. For each direction take 40 chronological control frames of L minus R foot link position in the robot body frame [x,z], stride 5, during 12 s steady interval. Use mean expert cruise cycle over all but the first cycle of the same command. Subtract the temporal mean of each sequence, divide axes by full reference cycle standard deviations. Maximum of 2*dot/(sum squared norms) over 40 starting offsets and tempo multipliers .8,1,1.2, circular linear interpolation. Average over windows and replicas. Held-out cycle is the first 40 samples of the SAME clip, not independent. Abrupt synthetic left half-cycle shift of 20 frames tests coordination sensitivity, not a realizable robot rollout. Frozen D scores over expert next windows, unchanged or opposite commands. D shift uses entire left leg feature group and foot, drops first 20 frames. Contact slices use 10-frame post-step windows across the steady interval with 5 N threshold in each foot-ground channel. any_no_load overlaps with at_least_half_single. Descriptive score in weighted style reward per second, ceiling 1.4. These are dependent samples, not trials.",
+  "records": [
+    {
+      "condition": [
+        -0.8,
+        0.0
+      ],
+      "previous": {
+        "mean": 0.9209553599357605,
+        "seeds": {
+          "42": {
+            "mean": 0.9110834002494812,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.9308273196220398,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.38149529364373946,
+        "seeds": {
+          "42": {
+            "mean": 0.3762364089488983,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.38692381978034973,
+            "valid": 31
+          }
+        }
+      },
+      "play": {
+        "mean": 0.3880279064178467,
+        "seeds": {
+          "42": {
+            "mean": 0.3880279064178467,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.0006965016655158252,
+        "seeds": {
+          "42": {
+            "mean": 0.001014088629744947,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.00037891470128670335,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9998153448104858,
+      "shifted_left": 0.010190337896347046,
+      "expert_correct": 1.3993659019470215,
+      "expert_opposite_query": 1.128347396850586,
+      "expert_shift_one_leg": 0.09947855025529861,
+      "applied_to_forward_or_reverse_40": 0.45595018565654755,
+      "contact_subsets": {
+        "all_double": {
+          "count": 669,
+          "mean": 0.4856812357902527
+        },
+        "at_least_half_single": {
+          "count": 30890,
+          "mean": 0.08382066339254379
+        },
+        "any_no_load": {
+          "count": 855,
+          "mean": 0.01867794431746006
+        }
+      }
+    },
+    {
+      "condition": [
+        -0.4,
+        0.0
+      ],
+      "previous": {
+        "mean": 0.944028377532959,
+        "seeds": {
+          "42": {
+            "mean": 0.9464868903160095,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.9415698647499084,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.5798661410808563,
+        "seeds": {
+          "42": {
+            "mean": 0.587874174118042,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.5718581080436707,
+            "valid": 32
+          }
+        }
+      },
+      "play": {
+        "mean": 0.5702521204948425,
+        "seeds": {
+          "42": {
+            "mean": 0.5702521204948425,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.000762981639127247,
+        "seeds": {
+          "42": {
+            "mean": 0.001096872496418655,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.00042909078183583915,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9999051094055176,
+      "shifted_left": 0.0013763124588876963,
+      "expert_correct": 1.3915362358093262,
+      "expert_opposite_query": 1.2484402656555176,
+      "expert_shift_one_leg": 0.14948619902133942,
+      "applied_to_forward_or_reverse_40": 0.5798661410808563,
+      "contact_subsets": {
+        "all_double": {
+          "count": 10913,
+          "mean": 0.7152210474014282
+        },
+        "at_least_half_single": {
+          "count": 13346,
+          "mean": 0.17247667908668518
+        },
+        "any_no_load": {
+          "count": 108,
+          "mean": 0.04176149144768715
+        }
+      }
+    },
+    {
+      "condition": [
+        -0.2,
+        0.0
+      ],
+      "previous": {
+        "mean": 0.5083119869232178,
+        "seeds": {
+          "42": {
+            "mean": 0.4943862557411194,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.5222377181053162,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.013726875466841554,
+        "seeds": {
+          "42": {
+            "mean": 0.012119990773499012,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.01538559515029192,
+            "valid": 31
+          }
+        }
+      },
+      "play": {
+        "mean": 0.030437536537647247,
+        "seeds": {
+          "42": {
+            "mean": 0.030437536537647247,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.0009100019233301282,
+        "seeds": {
+          "42": {
+            "mean": 0.0013047287939116359,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.0005152750527486205,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9995983242988586,
+      "shifted_left": 0.002627415582537651,
+      "expert_correct": 1.369217038154602,
+      "expert_opposite_query": 1.3131650686264038,
+      "expert_shift_one_leg": 0.2489059418439865,
+      "applied_to_forward_or_reverse_40": 0.6599697768688202,
+      "contact_subsets": {
+        "all_double": {
+          "count": 37487,
+          "mean": 1.0182983875274658
+        },
+        "at_least_half_single": {
+          "count": 28,
+          "mean": 0.20765766501426697
+        },
+        "any_no_load": {
+          "count": 10,
+          "mean": 0.03708062320947647
+        }
+      }
+    },
+    {
+      "condition": [
+        0.2,
+        0.0
+      ],
+      "previous": {
+        "mean": 0.8601022958755493,
+        "seeds": {
+          "42": {
+            "mean": 0.8697178959846497,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.850486695766449,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.024620437528938055,
+        "seeds": {
+          "42": {
+            "mean": 0.038964658975601196,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.010276216082274914,
+            "valid": 32
+          }
+        }
+      },
+      "play": {
+        "mean": 0.08671711385250092,
+        "seeds": {
+          "42": {
+            "mean": 0.08671711385250092,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.0008788671402726322,
+        "seeds": {
+          "42": {
+            "mean": 0.0012789434986189008,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.0004787907819263637,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9975670576095581,
+      "shifted_left": 0.006566700525581837,
+      "expert_correct": 1.389755368232727,
+      "expert_opposite_query": 1.3568384647369385,
+      "expert_shift_one_leg": 0.1330268234014511,
+      "applied_to_forward_or_reverse_40": 0.5016937255859375,
+      "contact_subsets": {
+        "all_double": {
+          "count": 38357,
+          "mean": 0.8509390354156494
+        },
+        "at_least_half_single": {
+          "count": 9,
+          "mean": 0.18892887234687805
+        },
+        "any_no_load": {
+          "count": 28,
+          "mean": 0.1799049824476242
+        }
+      }
+    },
+    {
+      "condition": [
+        0.4,
+        0.0
+      ],
+      "previous": {
+        "mean": 0.9743317365646362,
+        "seeds": {
+          "42": {
+            "mean": 0.9761807322502136,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.9724827408790588,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.43788689374923706,
+        "seeds": {
+          "42": {
+            "mean": 0.4358694553375244,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.4399043321609497,
+            "valid": 32
+          }
+        }
+      },
+      "play": {
+        "mean": 0.3915168344974518,
+        "seeds": {
+          "42": {
+            "mean": 0.3915168344974518,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.0007081236690282822,
+        "seeds": {
+          "42": {
+            "mean": 0.0010327743366360664,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.0003834730014204979,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9975745677947998,
+      "shifted_left": 0.00683559151366353,
+      "expert_correct": 1.395710825920105,
+      "expert_opposite_query": 1.284376621246338,
+      "expert_shift_one_leg": 0.09745117276906967,
+      "applied_to_forward_or_reverse_40": 0.43788689374923706,
+      "contact_subsets": {
+        "all_double": {
+          "count": 24479,
+          "mean": 0.6349117159843445
+        },
+        "at_least_half_single": {
+          "count": 4267,
+          "mean": 0.0033050731290131807
+        },
+        "any_no_load": {
+          "count": 8662,
+          "mean": 0.0035113792400807142
+        }
+      }
+    },
+    {
+      "condition": [
+        0.8,
+        0.0
+      ],
+      "previous": {
+        "mean": 0.9741309583187103,
+        "seeds": {
+          "42": {
+            "mean": 0.9733585715293884,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.9749033451080322,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.506609171628952,
+        "seeds": {
+          "42": {
+            "mean": 0.5061704516410828,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.5070478916168213,
+            "valid": 32
+          }
+        }
+      },
+      "play": {
+        "mean": 0.4874611794948578,
+        "seeds": {
+          "42": {
+            "mean": 0.4874611794948578,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.0007164912531152368,
+        "seeds": {
+          "42": {
+            "mean": 0.001054115011356771,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.0003788674948737025,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9924197793006897,
+      "shifted_left": 0.013172023929655552,
+      "expert_correct": 1.3989564180374146,
+      "expert_opposite_query": 1.111299991607666,
+      "expert_shift_one_leg": 0.16371098160743713,
+      "applied_to_forward_or_reverse_40": 0.42407165467739105,
+      "contact_subsets": {
+        "all_double": {
+          "count": 12188,
+          "mean": 0.3879290819168091
+        },
+        "at_least_half_single": {
+          "count": 12954,
+          "mean": 0.010975572280585766
+        },
+        "any_no_load": {
+          "count": 15087,
+          "mean": 0.0115774255245924
+        }
+      }
+    },
+    {
+      "condition": [
+        0.0,
+        0.35
+      ],
+      "previous": {
+        "mean": 0.5388419032096863,
+        "seeds": {
+          "42": {
+            "mean": 0.5383173227310181,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.5393664836883545,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.5165156424045563,
+        "seeds": {
+          "42": {
+            "mean": 0.5223907232284546,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.510640561580658,
+            "valid": 32
+          }
+        }
+      },
+      "play": {
+        "mean": 0.5040819048881531,
+        "seeds": {
+          "42": {
+            "mean": 0.5040819048881531,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.0010011736303567886,
+        "seeds": {
+          "42": {
+            "mean": 0.001459241029806435,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.0005431062309071422,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9990947842597961,
+      "shifted_left": 0.3261660039424896,
+      "expert_correct": 1.3631912469863892,
+      "expert_opposite_query": 1.3430622816085815,
+      "expert_shift_one_leg": 0.23085466027259827,
+      "contact_subsets": {
+        "all_double": {
+          "count": 27628,
+          "mean": 0.6766419410705566
+        },
+        "at_least_half_single": {
+          "count": 2594,
+          "mean": 0.11463816463947296
+        },
+        "any_no_load": {
+          "count": 207,
+          "mean": 0.05605388432741165
+        }
+      }
+    },
+    {
+      "condition": [
+        0.0,
+        -0.35
+      ],
+      "previous": {
+        "mean": 0.5328893065452576,
+        "seeds": {
+          "42": {
+            "mean": 0.5427624583244324,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.5230161547660828,
+            "valid": 32
+          }
+        }
+      },
+      "current": {
+        "mean": 0.5357473194599152,
+        "seeds": {
+          "42": {
+            "mean": 0.5393662452697754,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.5321283936500549,
+            "valid": 32
+          }
+        }
+      },
+      "play": {
+        "mean": 0.5159791707992554,
+        "seeds": {
+          "42": {
+            "mean": 0.5159791707992554,
+            "valid": 8
+          }
+        }
+      },
+      "zero_command_stand": {
+        "mean": 0.0009943920886144042,
+        "seeds": {
+          "42": {
+            "mean": 0.0014421897940337658,
+            "valid": 32
+          },
+          "137": {
+            "mean": 0.0005465943831950426,
+            "valid": 32
+          }
+        }
+      },
+      "heldout_expert": 0.9992942214012146,
+      "shifted_left": 0.32651689648628235,
+      "expert_correct": 1.3633027076721191,
+      "expert_opposite_query": 1.3434698581695557,
+      "expert_shift_one_leg": 0.23752591013908386,
+      "contact_subsets": {
+        "all_double": {
+          "count": 26935,
+          "mean": 0.6847623586654663
+        },
+        "at_least_half_single": {
+          "count": 2736,
+          "mean": 0.1129077672958374
+        },
+        "any_no_load": {
+          "count": 427,
+          "mean": 0.029838981106877327
+        }
+      }
+    }
+  ]
+}

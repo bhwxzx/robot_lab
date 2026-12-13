@@ -1,0 +1,462 @@
+{
+  "checkpoint": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-12_22-24-22/model_50000.pt",
+    "sha256": "b9418c91eaa0fb3faca1c96e1c0d1dc970918252311b18956a75223cdcc76735"
+  },
+  "env": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-12_22-24-22/params/env.yaml",
+    "sha256": "aa14483cae4e8c0d42e777dbadb629286b76102a8b558c02a2be57af5baa3fae"
+  },
+  "metric": "Return per second, means over steps 200 through 799, all never-reset replicas. Re-score actual windows from +/−0.2, 0.4 and 0.8 m/s straight commands as if each physical trajectory were evaluated under other targets of the same sign. All targets exceed the standing radius 0.1 so stand and stop terms remain off. No action or dynamics regenerated. Replicas differ across speeds, no causal effect or policy return under the alternative command is implied.",
+  "method": "Starting from recorded task reward, replace the planar tracking term 5*exp(-squared_error/0.25) using heading-frame COM velocity from link velocity plus the cross product of angular velocity and rotated root COM. Re-score each next 10-frame window with the checkpoint normalizer and discriminator under (target,0). Compute 0.3*task + weighted style. Same-target reproduction checked against recorded samples. Exclude initial transients, command changes and reset histories. All units per second.",
+  "by_seed": {
+    "42": {
+      "source": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/grid-42-a03/result.json",
+        "sha256": "01f489c49cdc36f6b6b93187ef15a7b29b7829ddfe1b24fbd986e9e2a4b5139a"
+      },
+      "rows": [
+        {
+          "observed_command": 0.2,
+          "test_target": 0.2,
+          "body_vx_mean": 0.0006703310064040124,
+          "valid": 32,
+          "weighted_tracking": 1.2758352756500244,
+          "other_weighted_task": 3.2367862701416015,
+          "weighted_task": 4.5126214027404785,
+          "weighted_style": 0.8800960183143616,
+          "mixed": 5.392718315124512,
+          "mixed_across_replica_sd": 0.14076057076454163
+        },
+        {
+          "observed_command": 0.2,
+          "test_target": 0.4,
+          "body_vx_mean": 0.0006703310064040124,
+          "valid": 32,
+          "weighted_tracking": 0.7914478540420532,
+          "other_weighted_task": 3.2367862701416015,
+          "weighted_task": 4.028234481811523,
+          "weighted_style": 0.8315989375114441,
+          "mixed": 4.859833240509033,
+          "mixed_across_replica_sd": 0.12998434901237488
+        },
+        {
+          "observed_command": 0.2,
+          "test_target": 0.8,
+          "body_vx_mean": 0.0006703310064040124,
+          "valid": 32,
+          "weighted_tracking": 0.11698677241802215,
+          "other_weighted_task": 3.2367862701416015,
+          "weighted_task": 3.3537731170654297,
+          "weighted_style": 0.8659458160400391,
+          "mixed": 4.219719409942627,
+          "mixed_across_replica_sd": 0.132063090801239
+        },
+        {
+          "observed_command": -0.2,
+          "test_target": -0.2,
+          "body_vx_mean": -0.000817223044577986,
+          "valid": 32,
+          "weighted_tracking": 1.277652883529663,
+          "other_weighted_task": 3.2485556602478027,
+          "weighted_task": 4.526208400726318,
+          "weighted_style": 1.0106842517852783,
+          "mixed": 5.536892890930176,
+          "mixed_across_replica_sd": 0.15237818658351898
+        },
+        {
+          "observed_command": -0.2,
+          "test_target": -0.4,
+          "body_vx_mean": -0.000817223044577986,
+          "valid": 32,
+          "weighted_tracking": 0.7920465946197509,
+          "other_weighted_task": 3.2485556602478027,
+          "weighted_task": 4.040602207183838,
+          "weighted_style": 0.9808752536773682,
+          "mixed": 5.021477699279785,
+          "mixed_across_replica_sd": 0.14545045793056488
+        },
+        {
+          "observed_command": -0.2,
+          "test_target": -0.8,
+          "body_vx_mean": -0.000817223044577986,
+          "valid": 32,
+          "weighted_tracking": 0.11682708263397217,
+          "other_weighted_task": 3.2485556602478027,
+          "weighted_task": 3.3653831481933594,
+          "weighted_style": 0.9034183025360107,
+          "mixed": 4.268801689147949,
+          "mixed_across_replica_sd": 0.11418125033378601
+        },
+        {
+          "observed_command": 0.4,
+          "test_target": 0.2,
+          "body_vx_mean": 0.24545860290527344,
+          "valid": 32,
+          "weighted_tracking": 1.397784948348999,
+          "other_weighted_task": 3.0160483360290526,
+          "weighted_task": 4.4138336181640625,
+          "weighted_style": 0.42180511355400085,
+          "mixed": 4.835638523101807,
+          "mixed_across_replica_sd": 0.11706531792879105
+        },
+        {
+          "observed_command": 0.4,
+          "test_target": 0.4,
+          "body_vx_mean": 0.24545860290527344,
+          "valid": 32,
+          "weighted_tracking": 1.283719539642334,
+          "other_weighted_task": 3.0160483360290526,
+          "weighted_task": 4.299767971038818,
+          "weighted_style": 0.41466426849365234,
+          "mixed": 4.714432716369629,
+          "mixed_across_replica_sd": 0.05965922772884369
+        },
+        {
+          "observed_command": 0.4,
+          "test_target": 0.8,
+          "body_vx_mean": 0.24545860290527344,
+          "valid": 32,
+          "weighted_tracking": 0.43888685703277586,
+          "other_weighted_task": 3.0160483360290526,
+          "weighted_task": 3.4549357891082764,
+          "weighted_style": 0.40881145000457764,
+          "mixed": 3.8637466430664062,
+          "mixed_across_replica_sd": 0.06423362344503403
+        },
+        {
+          "observed_command": -0.4,
+          "test_target": -0.2,
+          "body_vx_mean": -0.2685384154319763,
+          "valid": 32,
+          "weighted_tracking": 1.365393877029419,
+          "other_weighted_task": 3.0125484466552734,
+          "weighted_task": 4.3779425621032715,
+          "weighted_style": 0.42174243927001953,
+          "mixed": 4.799685001373291,
+          "mixed_across_replica_sd": 0.1373317390680313
+        },
+        {
+          "observed_command": -0.4,
+          "test_target": -0.4,
+          "body_vx_mean": -0.2685384154319763,
+          "valid": 32,
+          "weighted_tracking": 1.2998939037322998,
+          "other_weighted_task": 3.0125484466552734,
+          "weighted_task": 4.312442779541016,
+          "weighted_style": 0.41502711176872253,
+          "mixed": 4.7274699211120605,
+          "mixed_across_replica_sd": 0.09124905616044998
+        },
+        {
+          "observed_command": -0.4,
+          "test_target": -0.8,
+          "body_vx_mean": -0.2685384154319763,
+          "valid": 32,
+          "weighted_tracking": 0.4705482959747314,
+          "other_weighted_task": 3.0125484466552734,
+          "weighted_task": 3.4830968379974365,
+          "weighted_style": 0.39991772174835205,
+          "mixed": 3.883014678955078,
+          "mixed_across_replica_sd": 0.0765049085021019
+        },
+        {
+          "observed_command": 0.8,
+          "test_target": 0.2,
+          "body_vx_mean": 0.6730924844741821,
+          "valid": 32,
+          "weighted_tracking": 0.590467894077301,
+          "other_weighted_task": 2.8419113159179688,
+          "weighted_task": 3.4323792457580566,
+          "weighted_style": 0.05651284381747246,
+          "mixed": 3.4888916015625,
+          "mixed_across_replica_sd": 0.13880236446857452
+        },
+        {
+          "observed_command": 0.8,
+          "test_target": 0.4,
+          "body_vx_mean": 0.6730924844741821,
+          "valid": 32,
+          "weighted_tracking": 1.0285618543624877,
+          "other_weighted_task": 2.8419113159179688,
+          "weighted_task": 3.8704731464385986,
+          "weighted_style": 0.0740901455283165,
+          "mixed": 3.944563388824463,
+          "mixed_across_replica_sd": 0.14245115220546722
+        },
+        {
+          "observed_command": 0.8,
+          "test_target": 0.8,
+          "body_vx_mean": 0.6730924844741821,
+          "valid": 32,
+          "weighted_tracking": 1.27204213142395,
+          "other_weighted_task": 2.8419113159179688,
+          "weighted_task": 4.113953590393066,
+          "weighted_style": 0.1349986344575882,
+          "mixed": 4.2489519119262695,
+          "mixed_across_replica_sd": 0.061292070895433426
+        },
+        {
+          "observed_command": -0.8,
+          "test_target": -0.2,
+          "body_vx_mean": -0.6910489201545715,
+          "valid": 32,
+          "weighted_tracking": 0.5251360416412353,
+          "other_weighted_task": 2.7427745819091798,
+          "weighted_task": 3.267910957336426,
+          "weighted_style": 0.08972721546888351,
+          "mixed": 3.357637882232666,
+          "mixed_across_replica_sd": 0.14391647279262543
+        },
+        {
+          "observed_command": -0.8,
+          "test_target": -0.4,
+          "body_vx_mean": -0.6910489201545715,
+          "valid": 32,
+          "weighted_tracking": 0.9506518363952636,
+          "other_weighted_task": 2.7427745819091798,
+          "weighted_task": 3.6934268474578857,
+          "weighted_style": 0.09725680202245712,
+          "mixed": 3.7906835079193115,
+          "mixed_across_replica_sd": 0.14546580612659454
+        },
+        {
+          "observed_command": -0.8,
+          "test_target": -0.8,
+          "body_vx_mean": -0.6910489201545715,
+          "valid": 32,
+          "weighted_tracking": 1.2545888900756836,
+          "other_weighted_task": 2.7427745819091798,
+          "weighted_task": 3.997363805770874,
+          "weighted_style": 0.11895732581615448,
+          "mixed": 4.116321086883545,
+          "mixed_across_replica_sd": 0.12660156190395355
+        }
+      ]
+    },
+    "137": {
+      "source": {
+        "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-12_22-24-22/evidence/paired-controls/grid-137-a01/result.json",
+        "sha256": "158f66d2997dbdf655d470accdbe17a1ee5c66f5b8654c70d7743f86c0fe9575"
+      },
+      "rows": [
+        {
+          "observed_command": 0.2,
+          "test_target": 0.2,
+          "body_vx_mean": 1.4075211765884887e-05,
+          "valid": 32,
+          "weighted_tracking": 1.277433443069458,
+          "other_weighted_task": 3.250557804107666,
+          "weighted_task": 4.527991771697998,
+          "weighted_style": 0.8203689455986023,
+          "mixed": 5.348360538482666,
+          "mixed_across_replica_sd": 0.2038942277431488
+        },
+        {
+          "observed_command": 0.2,
+          "test_target": 0.4,
+          "body_vx_mean": 1.4075211765884887e-05,
+          "valid": 32,
+          "weighted_tracking": 0.7906851768493652,
+          "other_weighted_task": 3.250557804107666,
+          "weighted_task": 4.041244029998779,
+          "weighted_style": 0.7660201787948608,
+          "mixed": 4.807263374328613,
+          "mixed_across_replica_sd": 0.20435501635074615
+        },
+        {
+          "observed_command": 0.2,
+          "test_target": 0.8,
+          "body_vx_mean": 1.4075211765884887e-05,
+          "valid": 32,
+          "weighted_tracking": 0.11607429385185242,
+          "other_weighted_task": 3.250557804107666,
+          "weighted_task": 3.3666324615478516,
+          "weighted_style": 0.8399770259857178,
+          "mixed": 4.20660924911499,
+          "mixed_across_replica_sd": 0.16126129031181335
+        },
+        {
+          "observed_command": -0.2,
+          "test_target": -0.2,
+          "body_vx_mean": -0.0013375908602029085,
+          "valid": 31,
+          "weighted_tracking": 1.2792463302612305,
+          "other_weighted_task": 3.2503360748291015,
+          "weighted_task": 4.529582500457764,
+          "weighted_style": 1.0172981023788452,
+          "mixed": 5.54688024520874,
+          "mixed_across_replica_sd": 0.1581469476222992
+        },
+        {
+          "observed_command": -0.2,
+          "test_target": -0.4,
+          "body_vx_mean": -0.0013375908602029085,
+          "valid": 31,
+          "weighted_tracking": 0.7936713695526123,
+          "other_weighted_task": 3.2503360748291015,
+          "weighted_task": 4.044007301330566,
+          "weighted_style": 0.9859743714332581,
+          "mixed": 5.029982089996338,
+          "mixed_across_replica_sd": 0.15213976800441742
+        },
+        {
+          "observed_command": -0.2,
+          "test_target": -0.8,
+          "body_vx_mean": -0.0013375908602029085,
+          "valid": 31,
+          "weighted_tracking": 0.117173632979393,
+          "other_weighted_task": 3.2503360748291015,
+          "weighted_task": 3.367509603500366,
+          "weighted_style": 0.9005773067474365,
+          "mixed": 4.268086910247803,
+          "mixed_across_replica_sd": 0.12590394914150238
+        },
+        {
+          "observed_command": 0.4,
+          "test_target": 0.2,
+          "body_vx_mean": 0.2594181001186371,
+          "valid": 32,
+          "weighted_tracking": 1.3872469425201415,
+          "other_weighted_task": 3.0141497611999513,
+          "weighted_task": 4.401396751403809,
+          "weighted_style": 0.41299325227737427,
+          "mixed": 4.814390182495117,
+          "mixed_across_replica_sd": 0.11045432835817337
+        },
+        {
+          "observed_command": 0.4,
+          "test_target": 0.4,
+          "body_vx_mean": 0.2594181001186371,
+          "valid": 32,
+          "weighted_tracking": 1.3013617515563964,
+          "other_weighted_task": 3.0141497611999513,
+          "weighted_task": 4.315511703491211,
+          "weighted_style": 0.40712034702301025,
+          "mixed": 4.722631931304932,
+          "mixed_across_replica_sd": 0.053726676851511
+        },
+        {
+          "observed_command": 0.4,
+          "test_target": 0.8,
+          "body_vx_mean": 0.2594181001186371,
+          "valid": 32,
+          "weighted_tracking": 0.46515752077102657,
+          "other_weighted_task": 3.0141497611999513,
+          "weighted_task": 3.4793074131011963,
+          "weighted_style": 0.39797770977020264,
+          "mixed": 3.8772852420806885,
+          "mixed_across_replica_sd": 0.06044764444231987
+        },
+        {
+          "observed_command": -0.4,
+          "test_target": -0.2,
+          "body_vx_mean": -0.26322856545448303,
+          "valid": 32,
+          "weighted_tracking": 1.3672220706939697,
+          "other_weighted_task": 3.017917442321777,
+          "weighted_task": 4.385139465332031,
+          "weighted_style": 0.4222024381160736,
+          "mixed": 4.807342529296875,
+          "mixed_across_replica_sd": 0.16037608683109283
+        },
+        {
+          "observed_command": -0.4,
+          "test_target": -0.4,
+          "body_vx_mean": -0.26322856545448303,
+          "valid": 32,
+          "weighted_tracking": 1.2925015926361083,
+          "other_weighted_task": 3.017917442321777,
+          "weighted_task": 4.310419082641602,
+          "weighted_style": 0.41540104150772095,
+          "mixed": 4.725820541381836,
+          "mixed_across_replica_sd": 0.11868074536323547
+        },
+        {
+          "observed_command": -0.4,
+          "test_target": -0.8,
+          "body_vx_mean": -0.26322856545448303,
+          "valid": 32,
+          "weighted_tracking": 0.46310795545578,
+          "other_weighted_task": 3.017917442321777,
+          "weighted_task": 3.4810256958007812,
+          "weighted_style": 0.4017966091632843,
+          "mixed": 3.882822275161743,
+          "mixed_across_replica_sd": 0.10808373242616653
+        },
+        {
+          "observed_command": 0.8,
+          "test_target": 0.2,
+          "body_vx_mean": 0.6666972637176514,
+          "valid": 32,
+          "weighted_tracking": 0.6050015687942505,
+          "other_weighted_task": 2.83562650680542,
+          "weighted_task": 3.4406282901763916,
+          "weighted_style": 0.05994701385498047,
+          "mixed": 3.500575304031372,
+          "mixed_across_replica_sd": 0.1447371542453766
+        },
+        {
+          "observed_command": 0.8,
+          "test_target": 0.4,
+          "body_vx_mean": 0.6666972637176514,
+          "valid": 32,
+          "weighted_tracking": 1.042511200904846,
+          "other_weighted_task": 2.83562650680542,
+          "weighted_task": 3.8781375885009766,
+          "weighted_style": 0.0805278941988945,
+          "mixed": 3.9586658477783203,
+          "mixed_across_replica_sd": 0.1504066288471222
+        },
+        {
+          "observed_command": 0.8,
+          "test_target": 0.8,
+          "body_vx_mean": 0.6666972637176514,
+          "valid": 32,
+          "weighted_tracking": 1.263826847076416,
+          "other_weighted_task": 2.83562650680542,
+          "weighted_task": 4.099453926086426,
+          "weighted_style": 0.1369042992591858,
+          "mixed": 4.236357688903809,
+          "mixed_across_replica_sd": 0.07074342668056488
+        },
+        {
+          "observed_command": -0.8,
+          "test_target": -0.2,
+          "body_vx_mean": -0.6917791366577148,
+          "valid": 31,
+          "weighted_tracking": 0.5240294694900512,
+          "other_weighted_task": 2.7578009605407714,
+          "weighted_task": 3.2818307876586914,
+          "weighted_style": 0.0924823060631752,
+          "mixed": 3.3743133544921875,
+          "mixed_across_replica_sd": 0.1416819840669632
+        },
+        {
+          "observed_command": -0.8,
+          "test_target": -0.4,
+          "body_vx_mean": -0.6917791366577148,
+          "valid": 31,
+          "weighted_tracking": 0.9482227563858032,
+          "other_weighted_task": 2.7578009605407714,
+          "weighted_task": 3.706023931503296,
+          "weighted_style": 0.09996706247329712,
+          "mixed": 3.8059911727905273,
+          "mixed_across_replica_sd": 0.1496790498495102
+        },
+        {
+          "observed_command": -0.8,
+          "test_target": -0.8,
+          "body_vx_mean": -0.6917791366577148,
+          "valid": 31,
+          "weighted_tracking": 1.2525508403778076,
+          "other_weighted_task": 2.7578009605407714,
+          "weighted_task": 4.01035213470459,
+          "weighted_style": 0.12137054651975632,
+          "mixed": 4.131722450256348,
+          "mixed_across_replica_sd": 0.09157086163759232
+        }
+      ]
+    }
+  }
+}
