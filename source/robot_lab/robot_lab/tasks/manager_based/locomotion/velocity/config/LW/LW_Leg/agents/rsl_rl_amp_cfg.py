@@ -71,6 +71,15 @@ class LWFlatCommandAmpRunnerCfg(LWFlatAmpRunnerCfg):
     amp_dataset_version: str = "lw_grid153_125hz_tracking_002_heading_velocity"
     amp_stand_threshold: float = 0.1
     amp_phase_balanced_sampling: bool = True  # 先均匀选步态相位，再均匀选该相位的巡航窗口。
+    # Only train.py enables these resets. A probability of zero needs no RSI data.
+    amp_rsi_probability: float = 0.5
+    amp_rsi_dataset_version: str = "lw_grid153_125hz_tracking_002_heading_velocity_rsi_v1"
+    amp_rsi_path: str = ""  # Override the package directory in the sibling LW_datasets checkout.
+    amp_rsi_phase_balanced_sampling: bool = True
+    amp_rsi_cruise_only: bool = True
+    amp_rsi_ground_clearance: float = 0.001
+    amp_rsi_max_support_gap: float = 0.005
+    amp_rsi_max_resample_attempts: int = 3
     amp_reward_coef=2.0
     amp_task_reward_lerp=0.3
     amp_num_preload_transitions = 0  # Windows are gathered from the selected clip during each AMP update.

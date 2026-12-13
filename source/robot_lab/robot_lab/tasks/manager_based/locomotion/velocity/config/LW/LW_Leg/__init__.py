@@ -171,7 +171,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    entry_point=f"{__name__}.command_amp_env:LWLegCommandAmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:LWLegFlatCommandAmpEnvCfg",

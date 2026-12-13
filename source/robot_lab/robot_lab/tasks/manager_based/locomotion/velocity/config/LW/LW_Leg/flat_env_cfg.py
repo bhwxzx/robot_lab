@@ -1,6 +1,8 @@
 # Copyright (c) 2024-2025 Ziqi Fan
 # SPDX-License-Identifier: Apache-2.0
 import math
+from pathlib import Path
+
 from isaaclab.utils import configclass
 
 from .rough_env_cfg import (
@@ -262,6 +264,29 @@ class LWLegFlatAmpEnvCfg_Play(LWLegFlatAmpEnvCfg):
 
 @configclass
 class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
+    command_amp_rsi: dict | None = None
+
+    def configure_command_amp_rsi(self, agent_cfg, repo_root: Path):
+        """Bind the effective training settings after Hydra overrides. Evaluation uses ordinary resets."""
+        self.command_amp_rsi = None
+        if type(self) is not LWLegFlatCommandAmpEnvCfg or agent_cfg.amp_rsi_probability == 0:
+            return
+        package = repo_root.parent / "LW_datasets" / "amp" / "LW_Leg" / agent_cfg.amp_rsi_dataset_version
+        if agent_cfg.amp_rsi_path:
+            package = Path(agent_cfg.amp_rsi_path).expanduser()
+        self.command_amp_rsi = {
+            "package": str(package.resolve()),
+            "motion_files": list(agent_cfg.amp_motion_files),
+            "dataset_version": agent_cfg.amp_dataset_version,
+            "stand_threshold": agent_cfg.amp_stand_threshold,
+            "probability": agent_cfg.amp_rsi_probability,
+            "phase_balanced_sampling": agent_cfg.amp_rsi_phase_balanced_sampling,
+            "cruise_only": agent_cfg.amp_rsi_cruise_only,
+            "ground_clearance": agent_cfg.amp_rsi_ground_clearance,
+            "max_support_gap": agent_cfg.amp_rsi_max_support_gap,
+            "max_resample_attempts": agent_cfg.amp_rsi_max_resample_attempts,
+        }
+
     def __post_init__(self):
         super().__post_init__()
 

@@ -13,72 +13,13 @@ import torch
 from .motion_loader import AMPLoader, resolve_motion_files
 
 
-class CommandConditionedAMPLoader:
-    """Match the online AMP frame width, or keep the full expert layout if no width is requested."""
+class CommandGridSampler:
+    """Shared vx/wz grid and weighted clip selection for AMP windows and single-frame resets."""
 
-    _joint_foot_dim = AMPLoader.END_POS_END_IDX
-    _joint_foot_layout = ["joint_position_offset", "joint_velocity", "foot_position_base"]
-    _heading_velocity_layout = ["base_linear_velocity_heading", "base_angular_velocity_heading", *_joint_foot_layout]
-
-    def __init__(
-        self,
-        device,
-        time_between_frames,
-        motion_files,
-        history_length,
-        stand_threshold=0.0,
-        *,
-        frame_dim: int | None = None,
-        phase_balanced_sampling: bool = False,
-    ):
-        if history_length < 1 or not math.isfinite(time_between_frames) or time_between_frames <= 0:
-            raise ValueError("AMP history length and control timestep must be positive.")
+    def __init__(self, groups, device, stand_threshold):
         if not math.isfinite(stand_threshold) or stand_threshold < 0:
             raise ValueError("AMP standing command threshold must be finite and non-negative.")
-        if not isinstance(phase_balanced_sampling, bool):
-            raise ValueError("phase_balanced_sampling must be a boolean.")
         self.stand_threshold = stand_threshold
-        self.phase_balanced_sampling = phase_balanced_sampling
-        self.history_length = history_length
-        self.motion_files = list(dict.fromkeys(resolve_motion_files(motion_files)))
-        groups = defaultdict(list)
-        segments = []
-        phase_counts = []
-        digest = hashlib.sha256()
-        for clip_id, path in enumerate(self.motion_files):
-            data = Path(path).read_bytes()
-            digest.update(hashlib.sha256(data).digest())
-            try:
-                motion = json.loads(data)
-                vx, vy, wz = motion["Command"]
-                weight = float(motion["MotionWeight"])
-                if vy != 0 or not all(map(math.isfinite, (vx, wz, weight))) or weight <= 0:
-                    raise ValueError("expected finite (vx, 0, wz) and a positive MotionWeight")
-                stand = (vx, wz) == (0, 0)
-                if motion["ClipType"] != ("stand" if stand else "episode"):
-                    raise ValueError("zero command must denote a stand, moving commands an episode")
-                segment = self._sampled_segment(motion, stand, time_between_frames, frame_dim)
-                if segments and segment.shape[1] != segments[0].shape[1]:
-                    raise ValueError("expert clips must share the same AMP observation layout")
-                if len(segment) <= history_length:
-                    raise ValueError(f"segment needs at least {history_length + 1} control frames")
-                # Standing has one phase, so its window starts stay uniformly distributed.
-                phases = 1
-                if phase_balanced_sampling and not stand:
-                    stride = float(motion["StridePeriod"]) / time_between_frames
-                    if not math.isfinite(stride) or stride <= 0:
-                        raise ValueError("StridePeriod must be finite and positive")
-                    stride_steps = round(stride)
-                    if not math.isclose(stride, stride_steps, rel_tol=1e-6):
-                        raise ValueError("StridePeriod must span a positive integer number of control steps")
-                    # A short clip may have fewer valid window starts than phases in a stride.
-                    phases = min(stride_steps, len(segment) - history_length)
-            except (KeyError, ValueError, TypeError) as exc:
-                raise ValueError(f"Invalid command-conditioned AMP expert {path}: {exc}") from exc
-            groups[vx, wz].append((clip_id, weight))
-            segments.append(segment)
-            phase_counts.append(phases)
-
         vx_axis = sorted({vx for vx, _ in groups})
         wz_axis = sorted({wz for _, wz in groups})
         if (0, 0) not in groups or len(groups) != len(vx_axis) * len(wz_axis):
@@ -96,50 +37,6 @@ class CommandConditionedAMPLoader:
                     weights[i, j, k] = weight
         self.clip_ids = torch.as_tensor(clip_ids, device=device)
         self.clip_weights = torch.as_tensor(weights, device=device)
-        lengths = np.array([len(segment) for segment in segments], dtype=np.int64)
-        self.starts = torch.as_tensor(lengths.cumsum() - lengths, device=device)
-        self.window_counts = torch.as_tensor(lengths - history_length, device=device)
-        self._phase_counts = torch.as_tensor(phase_counts, dtype=torch.long, device=device)
-        self.frames = torch.as_tensor(np.concatenate(segments), device=device)
-        self.frame_dim = self.frames.shape[1]
-        self.observation_dim = history_length * self.frame_dim
-        self.offsets = torch.arange(history_length + 1, device=device)
-        self.dataset_sha256 = digest.hexdigest()
-
-    @classmethod
-    def _sampled_segment(cls, motion, stand, step_dt, frame_dim=None):
-        frames = np.asarray(motion["Frames"], dtype=np.float32)
-        frame_dt = float(motion["FrameDuration"])
-        layout = motion.get("FrameLayout")
-        source_width = cls._joint_foot_dim  # Legacy joint and foot frames have no layout header.
-        if layout == cls._heading_velocity_layout:
-            if motion.get("RootVelocityFrame") != "heading" or motion.get("RootVelocityPoint") != "base_link":
-                raise ValueError("expected heading-frame velocities at the base_link origin")
-            source_width += 6
-        elif layout is not None and layout != cls._joint_foot_layout:
-            raise ValueError(f"unsupported AMP FrameLayout: {layout!r}")
-        if frames.ndim != 2 or frames.shape[1] != source_width or not np.isfinite(frames).all():
-            raise ValueError(f"expected finite frames of width {source_width} for this AMP layout")
-        if frame_dim == cls._joint_foot_dim:
-            # Legacy online observations contain only the trailing joint and foot features.
-            frames = frames[:, -frame_dim:]
-        elif frame_dim is not None and frame_dim != source_width:
-            raise ValueError(f"online AMP requests {frame_dim} features per frame, expert provides {source_width}")
-        if not math.isfinite(frame_dt) or frame_dt <= 0:
-            raise ValueError("FrameDuration must be positive and finite")
-        if not stand:
-            start, stop = motion["CruiseStart"], motion["BrakeStart"]
-            if not 0 <= start < stop <= (len(frames) - 1) * frame_dt + 1e-8:
-                raise ValueError("cruise interval outside trajectory")
-            # Include CruiseStart and exclude BrakeStart, allowing for decimal timestamp roundoff.
-            frames = frames[math.ceil(start / frame_dt - 1e-8) : math.ceil(stop / frame_dt - 1e-8)]
-        if len(frames) < 2 or math.isclose(step_dt, frame_dt):
-            return frames
-        count = math.floor((len(frames) - 1) * frame_dt / step_dt + 1e-8) + 1
-        position = np.minimum(np.arange(count) * step_dt / frame_dt, len(frames) - 1)
-        low = position.astype(np.int64)
-        fraction = (position - low).astype(np.float32)[:, None]
-        return frames[low] + fraction * (frames[np.minimum(low + 1, len(frames) - 1)] - frames[low])
 
     @staticmethod
     def _bracket(axis, values):
@@ -186,20 +83,133 @@ class CommandConditionedAMPLoader:
             return clips[:, 0]
         return clips.gather(1, torch.multinomial(self.clip_weights[i, j], 1)).squeeze(1)
 
-    def _sample_window_offsets(self, clips):
-        """Sample valid H+1 frame starts within each selected clip."""
-        counts = self.window_counts[clips]
-        draw = torch.rand(len(clips), device=clips.device)
-        if not self.phase_balanced_sampling:
+    @staticmethod
+    def sample_offsets(counts, phases=None):
+        """Balance phase first, then choose a repeat among the valid starts for that phase."""
+        draw = torch.rand(len(counts), device=counts.device)
+        if phases is None:
             return (draw * counts).long()
-
         # Split [0, 1) into equal phase intervals. Within each interval the fractional
         # part is uniform over the available repeats, including a partial last stride.
-        phases = self._phase_counts[clips]
         position = draw * phases
         phase = position.long()
         repeats = 1 + (counts - 1 - phase) // phases
         return phase + (position.frac() * repeats).long() * phases
+
+
+class CommandConditionedAMPLoader(CommandGridSampler):
+    """Match the online AMP frame width, or keep the full expert layout if no width is requested."""
+
+    _joint_foot_dim = AMPLoader.END_POS_END_IDX
+    _joint_foot_layout = ["joint_position_offset", "joint_velocity", "foot_position_base"]
+    _heading_velocity_layout = ["base_linear_velocity_heading", "base_angular_velocity_heading", *_joint_foot_layout]
+
+    def __init__(
+        self,
+        device,
+        time_between_frames,
+        motion_files,
+        history_length,
+        stand_threshold=0.0,
+        *,
+        frame_dim: int | None = None,
+        phase_balanced_sampling: bool = False,
+    ):
+        if history_length < 1 or not math.isfinite(time_between_frames) or time_between_frames <= 0:
+            raise ValueError("AMP history length and control timestep must be positive.")
+        if not isinstance(phase_balanced_sampling, bool):
+            raise ValueError("phase_balanced_sampling must be a boolean.")
+        self.phase_balanced_sampling = phase_balanced_sampling
+        self.history_length = history_length
+        self.motion_files = list(dict.fromkeys(resolve_motion_files(motion_files)))
+        groups = defaultdict(list)
+        segments = []
+        phase_counts = []
+        digest = hashlib.sha256()
+        for clip_id, path in enumerate(self.motion_files):
+            data = Path(path).read_bytes()
+            digest.update(hashlib.sha256(data).digest())
+            try:
+                motion = json.loads(data)
+                vx, vy, wz = motion["Command"]
+                weight = float(motion["MotionWeight"])
+                if vy != 0 or not all(map(math.isfinite, (vx, wz, weight))) or weight <= 0:
+                    raise ValueError("expected finite (vx, 0, wz) and a positive MotionWeight")
+                stand = (vx, wz) == (0, 0)
+                if motion["ClipType"] != ("stand" if stand else "episode"):
+                    raise ValueError("zero command must denote a stand, moving commands an episode")
+                segment = self._sampled_segment(motion, stand, time_between_frames, frame_dim)
+                if segments and segment.shape[1] != segments[0].shape[1]:
+                    raise ValueError("expert clips must share the same AMP observation layout")
+                if len(segment) <= history_length:
+                    raise ValueError(f"segment needs at least {history_length + 1} control frames")
+                # Standing has one phase, so its window starts stay uniformly distributed.
+                phases = 1
+                if phase_balanced_sampling and not stand:
+                    stride = float(motion["StridePeriod"]) / time_between_frames
+                    if not math.isfinite(stride) or stride <= 0:
+                        raise ValueError("StridePeriod must be finite and positive")
+                    stride_steps = round(stride)
+                    if not math.isclose(stride, stride_steps, rel_tol=1e-6):
+                        raise ValueError("StridePeriod must span a positive integer number of control steps")
+                    # A short clip may have fewer valid window starts than phases in a stride.
+                    phases = min(stride_steps, len(segment) - history_length)
+            except (KeyError, ValueError, TypeError) as exc:
+                raise ValueError(f"Invalid command-conditioned AMP expert {path}: {exc}") from exc
+            groups[vx, wz].append((clip_id, weight))
+            segments.append(segment)
+            phase_counts.append(phases)
+
+        super().__init__(groups, device, stand_threshold)
+        lengths = np.array([len(segment) for segment in segments], dtype=np.int64)
+        self.starts = torch.as_tensor(lengths.cumsum() - lengths, device=device)
+        self.window_counts = torch.as_tensor(lengths - history_length, device=device)
+        self._phase_counts = torch.as_tensor(phase_counts, dtype=torch.long, device=device)
+        self.frames = torch.as_tensor(np.concatenate(segments), device=device)
+        self.frame_dim = self.frames.shape[1]
+        self.observation_dim = history_length * self.frame_dim
+        self.offsets = torch.arange(history_length + 1, device=device)
+        self.dataset_sha256 = digest.hexdigest()
+
+    @classmethod
+    def _sampled_segment(cls, motion, stand, step_dt, frame_dim=None):
+        frames = np.asarray(motion["Frames"], dtype=np.float32)
+        frame_dt = float(motion["FrameDuration"])
+        layout = motion.get("FrameLayout")
+        source_width = cls._joint_foot_dim  # Legacy joint and foot frames have no layout header.
+        if layout == cls._heading_velocity_layout:
+            if motion.get("RootVelocityFrame") != "heading" or motion.get("RootVelocityPoint") != "base_link":
+                raise ValueError("expected heading-frame velocities at the base_link origin")
+            source_width += 6
+        elif layout is not None and layout != cls._joint_foot_layout:
+            raise ValueError(f"unsupported AMP FrameLayout: {layout!r}")
+        if frames.ndim != 2 or frames.shape[1] != source_width or not np.isfinite(frames).all():
+            raise ValueError(f"expected finite frames of width {source_width} for this AMP layout")
+        if frame_dim == cls._joint_foot_dim:
+            # Legacy online observations contain only the trailing joint and foot features.
+            frames = frames[:, -frame_dim:]
+        elif frame_dim is not None and frame_dim != source_width:
+            raise ValueError(f"online AMP requests {frame_dim} features per frame, expert provides {source_width}")
+        if not math.isfinite(frame_dt) or frame_dt <= 0:
+            raise ValueError("FrameDuration must be positive and finite")
+        if not stand:
+            start, stop = motion["CruiseStart"], motion["BrakeStart"]
+            if not 0 <= start < stop <= (len(frames) - 1) * frame_dt + 1e-8:
+                raise ValueError("cruise interval outside trajectory")
+            # Include CruiseStart and exclude BrakeStart, allowing for decimal timestamp roundoff.
+            frames = frames[math.ceil(start / frame_dt - 1e-8) : math.ceil(stop / frame_dt - 1e-8)]
+        if len(frames) < 2 or math.isclose(step_dt, frame_dt):
+            return frames
+        count = math.floor((len(frames) - 1) * frame_dt / step_dt + 1e-8) + 1
+        position = np.minimum(np.arange(count) * step_dt / frame_dt, len(frames) - 1)
+        low = position.astype(np.int64)
+        fraction = (position - low).astype(np.float32)[:, None]
+        return frames[low] + fraction * (frames[np.minimum(low + 1, len(frames) - 1)] - frames[low])
+
+    def _sample_window_offsets(self, clips):
+        """Sample valid H+1 frame starts within each selected clip."""
+        phases = self._phase_counts[clips] if self.phase_balanced_sampling else None
+        return self.sample_offsets(self.window_counts[clips], phases)
 
     def sample_for_commands(self, commands):
         """Return two overlapping, oldest-first windows, wholly within one expert segment."""
