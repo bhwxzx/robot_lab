@@ -2,6 +2,7 @@
 import ast
 import io
 import json
+import math
 import unittest
 from contextlib import contextmanager, redirect_stdout
 from itertools import product
@@ -19,12 +20,12 @@ from rsl_rl.utils.command_amp_loader import CommandConditionedAMPLoader
 
 
 def load_reward_terms(*names, **dependencies):
-    """Load the requested reward functions without starting Isaac Sim for the CPU tests."""
+    """Load the requested reward terms without starting Isaac Sim for the CPU tests."""
     path = Path(__file__).resolve().parents[2] / (
         "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/rewards.py"
     )
     tree = ast.parse(path.read_text(), filename=str(path))
-    terms = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    terms = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in names]
     namespace = {
         "torch": torch,
         "ManagerBasedRLEnv": SimpleNamespace,
@@ -142,6 +143,92 @@ def make_runner(steps=6, *, plain=False, history_window=True, env=None, normaliz
             cfg["amp_phase_balanced_sampling"] = phase_balanced_sampling
         with expert_files(heading_velocity=heading_velocity, stride_period=.12):
             return OnPolicyRunnerAmp(env, cfg)
+
+
+class WindowedTrackingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        class TermBase:
+            def __init__(self, cfg, env):
+                self.cfg, self._env = cfg, env
+
+        def inverse_heading(quat, velocity):
+            # The fixtures face either world +X or world +Y.
+            x, y, z = velocity.unbind(dim=1)
+            return torch.where(quat[:, 3:] != 0, torch.stack((y, -x, z), dim=1), velocity)
+
+        terms = load_reward_terms(
+            "_velocity_tracking_target", "WindowedLinearVelocityTracking",
+            ManagerTermBase=TermBase, RewardTermCfg=SimpleNamespace,
+            yaw_quat=lambda q: q, quat_apply_inverse=inverse_heading,
+        )
+        cls.term_type = terms["WindowedLinearVelocityTracking"]
+
+    def setUp(self):
+        self.params = dict(command_name="base_velocity", std=.5, average_std=.18, window_s=.8,
+                           average_ratio=.8, transition_s=.4)
+        self.commands = torch.tensor([[.2, 0., 0.]]).repeat(3, 1)
+        self.velocity = torch.zeros(3, 3)
+        self.quat = torch.tensor([[1., 0., 0., 0.]]).repeat(3, 1)
+        data = SimpleNamespace(root_quat_w=self.quat, root_lin_vel_w=self.velocity)
+        self.env = SimpleNamespace(num_envs=3, device="cpu", step_dt=.02, scene={"robot": SimpleNamespace(data=data)},
+                                   command_manager=SimpleNamespace(get_command=lambda name: self.commands))
+        self.term = self.term_type(SimpleNamespace(params=self.params), self.env)
+
+    def test_heading_frame_mean_ramp_and_repeated_wraps(self):
+        # Alternate lateral sway and heading. Every 40-frame mean in the heading frame is (0.3, 0).
+        instant = math.exp(-(.1**2 + .2**2) / .5**2)
+        average = math.exp(-.1**2 / .18**2)
+        self.velocity[1, 0] = .2
+        for step in range(1, 131):
+            if step % 2:
+                self.quat[0] = torch.tensor([1., 0., 0., 0.])
+                self.velocity[0] = torch.tensor([.3, .2, 1.])
+            else:
+                self.quat[0] = torch.tensor([1., 0., 0., 1.]) / math.sqrt(2)
+                self.velocity[0] = torch.tensor([.2, .3, -1.])
+            alpha = .8 * min(1., max(0., (step * .02 - .8) / .4))
+            expected = torch.tensor([
+                (1 - alpha) * instant + alpha * average,
+                1.,
+                (1 - alpha) * math.exp(-.2**2 / .5**2) + alpha * math.exp(-.2**2 / .18**2),
+            ])
+            torch.testing.assert_close(self.term(self.env, **self.params), expected)
+
+    def test_yaw_switch_and_same_command_reset_leave_other_windows_intact(self):
+        self.velocity[:, 0] = .3
+        for _ in range(67):
+            self.term(self.env, **self.params)
+        self.commands[0, 2] = .3
+        self.term.reset(env_ids=torch.tensor([1]))
+        self.velocity[:, 0] = .1
+        instant = math.exp(-.1**2 / .5**2)
+        for step in range(1, 61):
+            alpha = .8 * min(1., max(0., (step - 40) / 20))
+            fresh = (1 - alpha) * instant + alpha * math.exp(-.1**2 / .18**2)
+            # Only the third environment retains the old samples, dropping one on every step.
+            error = .1 - .2 * min(step, 40) / 40
+            continuous = .2 * instant + .8 * math.exp(-error**2 / .18**2)
+            torch.testing.assert_close(self.term(self.env, **self.params), torch.tensor([fresh, fresh, continuous]))
+
+        self.commands[0, 0] = -.2
+        self.assertAlmostEqual(self.term(self.env, **self.params)[0].item(), math.exp(-.3**2 / .5**2), places=6)
+        self.term.reset()
+        torch.testing.assert_close(self.term(self.env, **self.params),
+                                   torch.tensor([math.exp(-.3**2 / .5**2), instant, instant]))
+
+    def test_stand_and_pure_yaw_stay_instantaneous_at_a_different_control_rate(self):
+        self.env.step_dt = .04
+        term = self.term_type(SimpleNamespace(params=self.params), self.env)
+        self.commands[:] = torch.tensor([[.1, 0., 0.], [0., 0., -.3], [.08, 0., .08]])
+        original = self.commands.clone()
+        self.velocity[:, 0] = .15
+        for _ in range(30):
+            reward = term(self.env, **self.params)
+        rest = math.exp(-.15**2 / .5**2)
+        moving = .2 * math.exp(-.07**2 / .5**2) + .8 * math.exp(-.07**2 / .18**2)
+        torch.testing.assert_close(reward, torch.tensor([rest, rest, moving]))
+        torch.testing.assert_close(self.commands, original)
 
 
 class CommandAmpTests(unittest.TestCase):

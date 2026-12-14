@@ -76,6 +76,72 @@ def track_lin_vel_xy_yaw_frame_exp(
     return reward
 
 
+class WindowedLinearVelocityTracking(ManagerTermBase):
+    """Blend instantaneous and rolling mean XY tracking within each constant command."""
+
+    def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRLEnv):
+        super().__init__(cfg, env)
+        self._window_steps = round(cfg.params["window_s"] / env.step_dt)
+        self._transition_steps = round(cfg.params["transition_s"] / env.step_dt)
+        if self._window_steps < 1 or self._transition_steps < 1:
+            raise ValueError("window_s and transition_s must each span at least one control step.")
+        if cfg.params["std"] <= 0 or cfg.params["average_std"] <= 0:
+            raise ValueError("Both velocity tracking standard deviations must be positive.")
+        if not 0.0 <= cfg.params["average_ratio"] <= 1.0:
+            raise ValueError("average_ratio must be in [0, 1].")
+
+        self._history = torch.zeros(self._window_steps, env.num_envs, 2, device=env.device)
+        self._velocity_sum = torch.zeros(env.num_envs, 2, device=env.device)
+        self._last_command = torch.zeros(env.num_envs, 3, device=env.device)
+        self._samples = torch.zeros(env.num_envs, dtype=torch.int32, device=env.device)
+        self._index = 0
+
+    def reset(self, env_ids=None) -> None:
+        """Invalidate only the reset environments, even when the new command is unchanged."""
+        if env_ids is None:
+            env_ids = slice(None)
+        self._samples[env_ids] = 0
+        self._velocity_sum[env_ids] = 0.0
+
+    def __call__(
+        self,
+        env: ManagerBasedRLEnv,
+        command_name: str,
+        std: float,
+        average_std: float,
+        window_s: float,
+        average_ratio: float,
+        transition_s: float,
+        asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    ) -> torch.Tensor:
+        command = env.command_manager.get_command(command_name)[:, :3]
+        changed = (command != self._last_command).any(dim=1)
+        self._samples.masked_fill_(changed, 0)
+        self._velocity_sum.masked_fill_(changed[:, None], 0.0)
+        self._last_command.copy_(command)
+
+        # Express each sample in its own heading frame before averaging through turns.
+        data = env.scene[asset_cfg.name].data
+        velocity = quat_apply_inverse(yaw_quat(data.root_quat_w), data.root_lin_vel_w[:, :3])[:, :2]
+        # All environments advance together. Ignore stale slots until this command fills the ring.
+        slot = self._history[self._index]
+        outgoing = torch.where(self._samples[:, None] >= self._window_steps, slot, 0.0)
+        self._velocity_sum.add_(velocity - outgoing)
+        slot.copy_(velocity)
+        self._index = (self._index + 1) % self._window_steps
+        self._samples.add_(1)
+
+        target = _velocity_tracking_target(env, command_name)[:, :2]
+        instant = torch.exp(-(velocity - target).square().sum(dim=1) / std**2)
+        # The mean contributes only after a full window, and never for standing or pure yaw.
+        mean_velocity = self._velocity_sum / self._window_steps
+        average = torch.exp(-(mean_velocity - target).square().sum(dim=1) / average_std**2)
+        ramp = (self._samples - self._window_steps).clamp(0, self._transition_steps)
+        alpha = ramp * (average_ratio / self._transition_steps)
+        alpha.masked_fill_((target == 0.0).all(dim=1), 0.0)
+        return torch.lerp(instant, average, alpha)
+
+
 def track_ang_vel_z_world_exp(
     env, command_name: str, std: float, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:

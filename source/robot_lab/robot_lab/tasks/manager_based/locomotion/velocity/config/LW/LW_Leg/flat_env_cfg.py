@@ -5,6 +5,8 @@ from pathlib import Path
 
 from isaaclab.utils import configclass
 
+import robot_lab.tasks.manager_based.locomotion.velocity.mdp as mdp
+
 from .rough_env_cfg import (
     LWLegCommandAmpObservationsCfg as LWLegCommandAmpObservationsCfg,
     LWLegRoughAmpDwaqEnvCfg,
@@ -321,8 +323,11 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
 
         # Rewards
         self.rewards.base_height_l2.weight = -10.0
+        self.rewards.track_lin_vel_xy_exp.func = mdp.WindowedLinearVelocityTracking
         self.rewards.track_lin_vel_xy_exp.weight = 5.0
-        self.rewards.track_lin_vel_xy_exp.params["std"] = math.sqrt(0.25)
+        self.rewards.track_lin_vel_xy_exp.params.update(
+            std=0.5, average_std=0.18, window_s=0.8, average_ratio=0.8, transition_s=0.4
+        )
         self.rewards.track_ang_vel_z_exp.weight = 4.0
         self.rewards.track_ang_vel_z_exp.params["std"] = 0.3
         self.rewards.lin_vel_z_l2.weight = -2.0
