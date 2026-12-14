@@ -1,0 +1,116 @@
+{
+  "before": {
+    "unix": 1797176536.7022245,
+    "pid": 227534,
+    "iteration": 14458,
+    "fps": [
+      69449.0,
+      67879.0,
+      66870.0,
+      68227.0,
+      67753.0,
+      67342.0,
+      67562.0,
+      67733.0,
+      66014.0,
+      68519.0,
+      67482.0,
+      67547.0,
+      67854.0,
+      67486.0,
+      68013.0,
+      69199.0,
+      67753.0,
+      67973.0,
+      68036.0,
+      67212.0,
+      67533.0,
+      68286.0,
+      70116.0,
+      68456.0,
+      68719.0
+    ],
+    "median_fps": 67854.0,
+    "gpu_busy_used_free": "87, 7410, 24692"
+  },
+  "argv": [
+    "/home/server/liufengrong/robot_lab/scripts/reinforcement_learning/rsl_rl/evaluate_policy.py",
+    "--task",
+    "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+    "--headless",
+    "--device",
+    "cuda:0",
+    "--artifact_kind",
+    "native",
+    "--checkpoint",
+    "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-13_18-24-32/model_14000.pt",
+    "--checkpoint_sha256",
+    "c08870866ca535bbdaac59e88445ad3fd7a8b01dea369e71ef93d5f16779c61e",
+    "--artifact_path",
+    "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-13_18-24-32/model_14000.pt",
+    "--artifact_sha256",
+    "c08870866ca535bbdaac59e88445ad3fd7a8b01dea369e71ef93d5f16779c61e",
+    "--candidate_id",
+    "model-14000",
+    "--scenario_id",
+    "ordinary-start-speed-sweep",
+    "--scenario_overrides_json",
+    "{\"events.randomize_push_robot\":null,\"events.randomize_actuator_gains\":null,\"scene.replicate_physics\":true}",
+    "--command_schedule_json",
+    "[{\"start_step\":0,\"end_step\":99,\"command\":[0,0,0]},{\"start_step\":100,\"end_step\":249,\"command\":[0.2,0,0]},{\"start_step\":250,\"end_step\":399,\"command\":[0.4,0,0]},{\"start_step\":400,\"end_step\":549,\"command\":[0.8,0,0]},{\"start_step\":550,\"end_step\":699,\"command\":[-0.8,0,0]},{\"start_step\":700,\"end_step\":799,\"command\":[0,0,0]},{\"start_step\":800,\"end_step\":989,\"command\":[0,0,0.35]},{\"start_step\":990,\"end_step\":1099,\"command\":[0,0,0]},{\"start_step\":1100,\"end_step\":1409,\"command\":[0.4,0,0]},{\"start_step\":1410,\"end_step\":1634,\"command\":[0.2,0,0]},{\"start_step\":1635,\"end_step\":1709,\"command\":[0,0,0]},{\"start_step\":1710,\"end_step\":1929,\"command\":[-0.4,0,0]},{\"start_step\":1930,\"end_step\":1989,\"command\":[0,0,0]}]",
+    "--duration_steps",
+    "1990",
+    "--num_envs",
+    "1",
+    "--seed",
+    "42",
+    "--allow_training_overlap",
+    "--no_video",
+    "--run_id",
+    "2026-12-13_18-24-32",
+    "--evaluation_id",
+    "rsi-gait-14000-42-a01",
+    "--run_identity_path",
+    "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/source/identity-rsi-14000-pre.json",
+    "--run_identity_file_sha256",
+    "3d6dcfa075e9fdbb0a98964a0e792fc4540ff6b567b58a963c11c90c22e2fc77",
+    "--result_path",
+    "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/play/rsi-gait-14000-42-a01/result.json",
+    "--telemetry_path",
+    "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/play/rsi-gait-14000-42-a01/telemetry.json",
+    "--telemetry_stride",
+    "1"
+  ],
+  "script": {
+    "path": "/home/server/liufengrong/robot_lab/scripts/reinforcement_learning/rsl_rl/evaluate_policy.py",
+    "sha256": "6a80ff609aeea4c369edbcb34e1715213082dfcc39e4106abea8a13cf254da55"
+  },
+  "sources": [
+    {
+      "path": "/home/server/liufengrong/robot_lab/scripts/reinforcement_learning/rsl_rl/policy_evaluation_evidence.py",
+      "sha256": "ceacdc0dfbcc75b1950e78207be4f310f45c7c3c039cc4369b5bb51529caf103"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/scripts/reinforcement_learning/rsl_rl/policy_evaluation_telemetry.py",
+      "sha256": "45e1264602468007fda1c0930319929c783dc22eb4d32bbcdcfb443a2f1a79f1"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/scripts/reinforcement_learning/rsl_rl/cli_args.py",
+      "sha256": "2157a09501d793778420a9b1e934851b6622cdf165f1e4549cb134dd081d7640"
+    }
+  ],
+  "observer": "# Read the evaluation frame's existing tensors. The evaluator, commands and physics loop are unchanged.\nimport sys, runpy, time, os, json, hashlib\nfrom pathlib import Path\nscript=Path(sys.argv[1]).resolve()\nsys.argv=sys.argv[1:]\nsys.path.insert(0,str(script.parent))\nout=Path(sys.argv[sys.argv.index('--result_path')+1]).parent\nlines=script.read_text().splitlines()\ndef locate(statement):\n hits=[i+1 for i,v in enumerate(lines) if v.strip()==statement]\n assert len(hits)==1,(statement,hits)\n return hits[0]\nbefore=locate(\"native_actions = native_policy(observations)\")\nafter=locate(\"rewards_tensor = torch.as_tensor(rewards)\")\nn=int(sys.argv[sys.argv.index(\"--duration_steps\")+1])\nfields={}\ndef add(k,t):\n fields.setdefault(k,[]).append(t.detach().clone())\ndef record(frame,event,arg):\n global robot, feet, sensor, sensorfeet, ground, order, soles, raw, torch, mh, elevation, init, tracker_error, total\n if event!='line' or frame.f_lineno not in (before,after): return record\n try:\n  local=frame.f_locals\n  i=local['step']\n  if frame.f_lineno==before:\n   if i==0:\n    import torch\n    from robot_lab.tasks.manager_based.locomotion.velocity.mdp.foot_rewards import _Sole, UsdGeom, matrix_from_quat as mh, terrain_height_below as elevation\n    raw=local['env'].unwrapped\n    assert getattr(raw,'rsi_manager',None) is None\n    robot=local['robot']\n    labels=['left_foot_link','right_foot_link']\n    feet,matched=robot.find_bodies(labels,preserve_order=True)\n    assert list(matched)==labels\n    sensor=raw.scene.sensors['contact_forces']\n    sensorfeet,_=sensor.find_bodies(labels,preserve_order=True)\n    ground=raw.reward_manager.get_term_cfg('feet_slide').func.contacts\n    order=[list(ground.body_ids).index(v) for v in feet]\n    cache=UsdGeom.XformCache()\n    soles=[_Sole(raw.sim.stage.GetPrimAtPath(ground.link_paths[j]),cache,raw.device) for j in order]\n    d=robot.data\n    init=dict(initial_q=d.joint_pos.clone(),initial_root_link_pose=d.root_link_pose_w.clone(),mass=robot.root_physx_view.get_masses().clone(),com=robot.root_physx_view.get_coms().clone(),stiffness=d.joint_stiffness.clone(),damping=d.joint_damping.clone(),origins=raw.scene.env_origins.clone())\n    print(\"Observer: ordinary starts, control dt\",raw.step_dt,\"n\",raw.num_envs,\"RSI\",getattr(raw,'rsi_manager',None),\"clock\",raw.cfg.observations.policy.gait_phase,flush=True)\n   add('policy_cmd',local['observations']['policy'][:,-1,6:9])\n   add('cmd',local['command_term'].vel_command_b)\n  else:\n   d=robot.data\n   with torch.inference_mode():\n    add('load',ground.load[:,order])\n    add('slip',ground.speed[:,order])\n    add('foot_normal',sensor.data.net_forces_w[:,sensorfeet,2])\n    add('amp_frame',local['observations']['amp'][:,-1])\n    add('root_pos',d.root_link_pos_w)\n    add('quat',d.root_link_quat_w)\n    add('ang_b',d.root_ang_vel_b[:,2])\n    add('world_wz',d.root_link_ang_vel_w[:,2])\n    add('done',torch.as_tensor(local['dones']).reshape(-1).bool())\n    add('task_reward',torch.as_tensor(local['rewards']).reshape(-1))\n    add('raw_action',local['actions'])\n    add('foot_pos',d.body_link_pos_w[:,feet])\n    add('joint_position',d.joint_pos)\n    add('joint_velocity',d.joint_vel)\n    add('velocity_ratio',d.joint_vel.abs()/d.joint_vel_limits)\n    add('torque_ratio',d.applied_torque.abs()/d.joint_effort_limits)\n    poses=d.body_link_pose_w[:,feet]\n    rotz=mh(poses[...,3:])[...,2,:]\n    bottom=torch.stack([s.lowest(poses[:,j],rotz[:,j]) for j,s in enumerate(soles)],dim=1)\n    add('gap',bottom[...,2]-elevation(raw,bottom))\n   if (i+1)%250==0:print('Contact samples',i+1,flush=True)\n   if i+1==n:\n    sys.settrace(None)\n    import numpy as np\n    assert all(len(v)==n for v in fields.values())\n    arrays={k:torch.stack(v).cpu().numpy() for k,v in fields.items()}\n    arrays.update({k:v.cpu().numpy() for k,v in init.items()})\n    assert all(np.isfinite(a).all() for a in arrays.values())\n    with (out/'foot-samples.npz').open('xb') as f: np.savez_compressed(f,**arrays)\n    print(\"Observed\",n,\"env-0 foot samples, left then right\",flush=True)\n except Exception:\n  sys.settrace(None)\n  import traceback\n  traceback.print_exc()\n  print('Supplementary observer stopped. Native evaluation continues.',flush=True)\n return record\ndef select(frame,event,arg):\n if event=='call' and frame.f_code.co_name=='_evaluate' and frame.f_code.co_filename==str(script):\n  return record\nsys.settrace(select)\ntry:\n runpy.run_path(str(script),run_name='__main__')\nfinally:\n sys.settrace(None)\n",
+  "training_diff": {
+    "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-13_18-24-32/git/robot_lab.diff",
+    "sha256": "508afb5526edfd9231a63b7a62d284fa6a52e60310ad51e92a9c0cc390c3c915"
+  },
+  "identity": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/source/identity-rsi-14000-pre.json",
+    "sha256": "3d6dcfa075e9fdbb0a98964a0e792fc4540ff6b567b58a963c11c90c22e2fc77"
+  },
+  "effective_config": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/source/effective-config-rsi-14000-pre.json",
+    "sha256": "a578553b6d5ae6ad5b59a103020f0daf8a0e0b26ff9516d8704f07397f2cbcd8"
+  },
+  "description": "Passive env-0 control-rate sampling of the existing feet_slide contact buffers, contact sensor, AMP and kinematics via Python line events. Native evaluator file unmodified. Load, slip, sole gap ordered left then right. Exclude auto-reset frames."
+}
