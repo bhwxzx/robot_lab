@@ -1,0 +1,2544 @@
+{
+  "analysis_id": "commandamp-sim2real-20261215-001",
+  "sim2real_test_commit": "74e0128860dd3a5b7d3168b43206721ebf382464",
+  "robot_lab_commit": "3813273967354e692abf358883e729d763e51ba3",
+  "policy_storage_commit": "ff4636e2d64984ee1ac51dc6b10c1336fc9dfae5",
+  "policy_sha256": "2aa1e2219d72f581630d14092b995151df60f2d7ba678de25fcf4f467fe28ad7",
+  "checkpoint_sha256": "f0066c33927b62db3cb1a70821c28e0f87e615a2f008e1e22c0e627c4ad985e7",
+  "references": [
+    {
+      "path": "/home/server/liufengrong/policy_storage/LW/leg_loco/2026-12-14-13-36-18/policy.onnx",
+      "sha256": "2aa1e2219d72f581630d14092b995151df60f2d7ba678de25fcf4f467fe28ad7"
+    },
+    {
+      "path": "/home/server/liufengrong/policy_storage/LW/leg_loco/2026-12-14-13-36-18/archive_manifest.json",
+      "sha256": "fcd7a0a9bbe9f4c2267d8c2738039311210c260987dc66d452dc0666998a3fd2"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/export/commandamp-window-50000-20261215-001/receipt.json",
+      "sha256": "8e6543b7ded35e682fe75d79739418694a92d87b4fff5cedb031c467d870da45"
+    },
+    {
+      "path": "/home/server/liufengrong/sim2real_test/docs/reports/20261215-walking-transitions/README.md",
+      "sha256": "5d5d9512ada1d64374a7225856cef254664b08cc4de834efe092c307d55451e2"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evaluations/commandamp-window-vs-rsi-20261215-002/report.md",
+      "sha256": "f2f988d473c750bda1b1a64172a915ff5ba98124e022d65814e6ca8c536c065c"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/comparison/paired-grid.csv",
+      "sha256": "67410cc9016fa1b72be46112948070cfabc0396f80f611bd7c921d62de301213"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/comparison/paired-grid.json",
+      "sha256": "c9c6f20528c7024cb3b3e8d185321448112cf9a9e1b9943aa4635c0b8ff95f14"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/export/commandamp-rsi-50000-20261214-001/policy.onnx",
+      "sha256": "04e1eebb7681abe3457f161b1b2dfabb7d991a7d66053e13e78663b375cd47ae"
+    },
+    {
+      "path": "/home/server/liufengrong/sim2real_test/SHA256SUMS",
+      "sha256": "1a3cb3964321f7c0eb5fb643b668cb68c3571ed0ff9e7d23a12151048c6af340"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/logs/rsl_rl/LW_leg_flat_command_amp_velocity/2026-12-14_13-36-18/params/env.yaml",
+      "sha256": "26be8c2e262c34d87dc339e598d22ef68beec1528434da7f67431c25f81d61fd"
+    },
+    {
+      "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/provenance/context-a83ec28f554a402acf42200fc596e3ce0fb73ad943e1b40ef4064906ab669909.json",
+      "sha256": "a83ec28f554a402acf42200fc596e3ce0fb73ad943e1b40ef4064906ab669909"
+    }
+  ],
+  "method": {
+    "rate_Hz": 50,
+    "band_Hz": [
+      8,
+      11
+    ],
+    "spectrum": "One-sided Hann periodogram after linear detrending. Nominal fs=50 Hz for every 100-sample band comparison. Integral includes both edges. RMS over channels after square root of integral. 124-sample peaks use elapsed time.",
+    "real_windows": "Zero-based, end exclusive. Commands from recorder, no measured translation. Gyro body Z and unwrapped heading via quaternion XYZ extrinsic Euler. First post-release sample is offset zero.",
+    "sim_windows": "Seeds 42,137, replica index 0 through 7 per seed. Last 100 samples before release [700,800), first 100 at zero [800,900). Logged command changes first, policy_cmd lags by one frame. States after step.",
+    "sensitivity": "Observed action history fixed. Third-order scipy Butterworth bandstop 8-11 Hz at 50 Hz, sosfiltfilt applied to one observation stream at a time. Independently predict every frame using the 10 recorded observations. Fractional change vs unmodified replay, not a closed-loop effect."
+  },
+  "real": [
+    {
+      "trial": "20261215-144713-biped-walking-release-01",
+      "frames": 2622,
+      "max_message_gap_ms": 20.122122000000076,
+      "leg_frames": [
+        1277,
+        1886
+      ],
+      "forward_frames": [
+        1362,
+        1661
+      ],
+      "forward_command_duration_s": 5.980923820000001,
+      "vx_cmd_peak": 0.2850585877895355,
+      "vx_cmd_mean": 0.24755006111585176,
+      "turn_intervals_relative_to_end_s": [],
+      "forward_heading_delta_deg": 3.1617472417155055,
+      "right_repeated": {
+        "frames": [
+          1350,
+          1474
+        ],
+        "samples": 124,
+        "span_s": 2.4603672639999985,
+        "ankle_target_span_deg": 45.24586842556568,
+        "wheel_target_span_rad_s": 2.0643436312675476,
+        "overlap_with_forward_s": 2.220310957999999
+      },
+      "left_repeated": {
+        "frames": [
+          1851,
+          1854
+        ],
+        "samples": 3,
+        "span_s": 0.04004063700000415,
+        "ankle_target_span_deg": 0.039679983983189074,
+        "wheel_target_span_rad_s": 0.006950400769710541
+      },
+      "references": [
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/raw/lw_real_20261215-144713/lw_real_20261215-144713_0.db3",
+          "sha256": "c12bdbe7bbc725e4a6906c60f68efe74657b808b3a164126bb01804833b7f6b7"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/exports/joint_states.csv",
+          "sha256": "f896286de99e943eab1bc13dec817e9f2e6f05dc855c4299a5a8910f50976957"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/analysis/decoded.npz",
+          "sha256": "a715b0b48a9a7d5dafb2a0122ca087c18dd5c8647b336e2c09d67bd641030d56"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/analysis/replay.json",
+          "sha256": "c57db12713b870c90c65f1ee0cb8714aff4d2c8433b9c4985f0418b6844bbeaa"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/context/deployment-manifest.yaml",
+          "sha256": "1b152b417531aebcf5aed58f34f02bff0c9b7546a9f30a840d9dc102f80a5fbb"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/context/policy/LW/base.yaml",
+          "sha256": "1943f3093f2d5acfadf0b3f476802143dfbc1e1125e0768cf6f1a88137477eb7"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/context/policy/LW/robot_lab/leg_loco/config.yaml",
+          "sha256": "4440895033f27badb412bf980785f00a19c902e283fc53d0afa3724302a20994"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-144713-biped-walking-release-01/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+          "sha256": "2aa1e2219d72f581630d14092b995151df60f2d7ba678de25fcf4f467fe28ad7"
+        }
+      ],
+      "replay": {
+        "feedback_alignment_frames": 1,
+        "rmse_deg_p50_p90_p99": [
+          0.015871606393544437,
+          1.259320667736428,
+          2.535416943509927
+        ],
+        "old_policy_same_history_rmse_deg_p50_p90_p99": [
+          2.0469970850685546,
+          3.778758264454845,
+          5.744884599608681
+        ]
+      },
+      "before_2s": {
+        "gyro_z_rms_rad_s": 0.4860097996108669,
+        "heading_delta_deg": -0.6516947494156238,
+        "heading_abs_delta_deg": 0.6516947494156238,
+        "heading_delta_at_800ms_deg": -0.4564746183220656,
+        "gyro_z_late_rms_rad_s": 0.5089299045689323,
+        "gyro_z_peak_hz": 6.0,
+        "gyro_z_band_rms_rad_s": 0.19175205511224358,
+        "hip_pos_band_rms_deg": 0.4711726622177193,
+        "hip_target_band_rms_deg": 3.1867838328165625,
+        "all_leg_target_band_rms_deg": 2.6235249427173106
+      },
+      "stop_2s": {
+        "gyro_z_rms_rad_s": 0.6923908621935303,
+        "heading_delta_deg": 4.849928844476125,
+        "heading_abs_delta_deg": 4.849928844476125,
+        "heading_delta_at_800ms_deg": 3.9232363449653427,
+        "gyro_z_late_rms_rad_s": 0.5776908831179792,
+        "gyro_z_peak_hz": 9.0,
+        "gyro_z_band_rms_rad_s": 0.6541386431975773,
+        "hip_pos_band_rms_deg": 1.4102248953236103,
+        "hip_target_band_rms_deg": 3.0008217203033785,
+        "all_leg_target_band_rms_deg": 4.1091738856399616,
+        "world_z_rms_rad_s": 0.6875836204986419,
+        "target_band_by_joint_deg": [
+          3.657755834734382,
+          2.151902471664467,
+          4.32360083590477,
+          4.517130703062426,
+          6.182994961319606,
+          4.628803621561652,
+          3.168153132837086,
+          2.8778777383233733
+        ],
+        "actual_band_by_joint_deg": [
+          1.6655333640452359,
+          1.0970264919468153,
+          0.7787261477155938,
+          0.9528088768903614,
+          1.023658710178921,
+          0.9712301731963361,
+          0.3374690653808197,
+          0.24941815004602108
+        ],
+        "gyro_z_rms_one_frame_later": 0.6909887600338196,
+        "heading_delta_at_180ms_deg": 0.2721267125525664,
+        "heading_rate_gyro_correlation": 0.927441658582414
+      },
+      "next_2s": {
+        "gyro_z_rms_rad_s": 0.008841819207812648,
+        "heading_delta_deg": 0.08242627332642805,
+        "heading_abs_delta_deg": 0.08242627332642805,
+        "heading_delta_at_800ms_deg": -0.2583362153241122,
+        "gyro_z_late_rms_rad_s": 0.006795385001605513,
+        "gyro_z_peak_hz": 4.0,
+        "gyro_z_band_rms_rad_s": 0.0016216823481839102,
+        "hip_pos_band_rms_deg": 0.004878863268842187,
+        "hip_target_band_rms_deg": 0.010371245272302917,
+        "all_leg_target_band_rms_deg": 0.02783322012234136
+      },
+      "last_1s_rms_rad_s": 0.007468137891752054,
+      "stop_124_frames": {
+        "heading_delta_deg": 4.6895,
+        "rms_rad_s": 0.6218,
+        "peak_hz": 9.2728,
+        "band_power_fraction": 0.8352
+      },
+      "single_step_sensitivity": {
+        "recorded": 4.1091738856399616,
+        "replay": 3.514076623564027,
+        "match_rms": 1.3032208120216984,
+        "gyro_z": -0.17115573393490258,
+        "gyro_xy": -0.020544022864783962,
+        "grav": 0.004629289808906867,
+        "joint_pos": -0.10382260245804653,
+        "joint_vel": 0.11977754669830953,
+        "hip_vel": 0.04197629797080138,
+        "sag_vel": 0.0600167121619517,
+        "foot_vel": 0.002300868570825232,
+        "wheel_vel": -2.080820699934538e-05,
+        "last_action": -0.018173011045719556,
+        "sensors": -0.28796303235136556,
+        "gyro": -0.18559872207789108,
+        "q_dq": 0.037191120232327624,
+        "gyro_dq": -0.09618055217734067,
+        "gyro_z_dq": -0.04584767390754263
+      }
+    },
+    {
+      "trial": "20261215-152815-leg-to-wheel-moving",
+      "frames": 6704,
+      "max_message_gap_ms": 20.203137000009974,
+      "leg_frames": [
+        5333,
+        5505
+      ],
+      "forward_frames": [
+        5363,
+        5505
+      ],
+      "forward_command_duration_s": 2.8440397689999912,
+      "vx_cmd_peak": 0.3499893248081207,
+      "vx_cmd_mean": 0.3122594301444544,
+      "turn_intervals_relative_to_end_s": [],
+      "forward_heading_delta_deg": -2.4667213689155396,
+      "right_repeated": {
+        "frames": [
+          5401,
+          5403
+        ],
+        "samples": 2,
+        "span_s": 0.02006964699999969,
+        "ankle_target_span_deg": 0.09832911083879607,
+        "wheel_target_span_rad_s": 0.008664548397064209
+      },
+      "left_repeated": {
+        "frames": [
+          5399,
+          5401
+        ],
+        "samples": 2,
+        "span_s": 0.020062500000008754,
+        "ankle_target_span_deg": 0.31708982467054947,
+        "wheel_target_span_rad_s": 0.011133953928947449
+      },
+      "references": [
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/raw/lw_real_20261215-152815/lw_real_20261215-152815_0.db3",
+          "sha256": "42355bad668ba8bb62748c8641f814ab62e1c1435281111651ab7b98907e033c"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/exports/joint_states.csv",
+          "sha256": "91fe1947df4f6f9139daae5d82e485edbd7137ddf09a222b3c3b569de08ac992"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/analysis/decoded.npz",
+          "sha256": "ddf25666f76310f965461bcdf070e558c0ed2b126e3f0cf570b92c646245d4e3"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/analysis/replay.json",
+          "sha256": "485257939a6c97feee4eaddb28228879c648a7ae8f873f9b10c2d3fb8d23ce01"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/context/deployment-manifest.yaml",
+          "sha256": "1b152b417531aebcf5aed58f34f02bff0c9b7546a9f30a840d9dc102f80a5fbb"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/context/policy/LW/base.yaml",
+          "sha256": "1943f3093f2d5acfadf0b3f476802143dfbc1e1125e0768cf6f1a88137477eb7"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/context/policy/LW/robot_lab/leg_loco/config.yaml",
+          "sha256": "4440895033f27badb412bf980785f00a19c902e283fc53d0afa3724302a20994"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/leg/20261215-152815-leg-to-wheel-moving/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+          "sha256": "2aa1e2219d72f581630d14092b995151df60f2d7ba678de25fcf4f467fe28ad7"
+        }
+      ],
+      "replay": {
+        "feedback_alignment_frames": 0.5,
+        "rmse_deg_p50_p90_p99": [
+          0.18505186678369623,
+          1.2000972877332,
+          2.394622045680523
+        ],
+        "old_policy_same_history_rmse_deg_p50_p90_p99": [
+          2.1123018230178734,
+          4.065891080574099,
+          6.408862900014064
+        ]
+      }
+    },
+    {
+      "trial": "20261215-153605-wheel-to-leg-moving",
+      "frames": 3230,
+      "max_message_gap_ms": 20.14982400000065,
+      "leg_frames": [
+        2396,
+        2905
+      ],
+      "forward_frames": [
+        2396,
+        2562
+      ],
+      "forward_command_duration_s": 3.3197007290000045,
+      "vx_cmd_peak": 0.3499893248081207,
+      "vx_cmd_mean": 0.34799053340432157,
+      "turn_intervals_relative_to_end_s": [
+        [
+          -2.2,
+          -1.76
+        ],
+        [
+          -1.26,
+          -1.1
+        ]
+      ],
+      "forward_heading_delta_deg": 0.8810997952201944,
+      "right_repeated": {
+        "frames": [
+          2807,
+          2811
+        ],
+        "samples": 4,
+        "span_s": 0.0599922309999954,
+        "ankle_target_span_deg": 0.07856595847536417,
+        "wheel_target_span_rad_s": 0.005965575575828552
+      },
+      "left_repeated": {
+        "frames": [
+          2654,
+          2656
+        ],
+        "samples": 2,
+        "span_s": 0.020033968999996432,
+        "ankle_target_span_deg": 0.19666846696134715,
+        "wheel_target_span_rad_s": 0.014237135648727417
+      },
+      "references": [
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/raw/lw_real_20261215-153605/lw_real_20261215-153605_0.db3",
+          "sha256": "d9e0db7bbb4c10e8b31f8daa23efa3e4cd38d514a0d276724dc0065c033744f9"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/exports/joint_states.csv",
+          "sha256": "da4b6f766a59698e2aed874b61412e609acbfd7e887e7f564a3d8cf636cbe4c5"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/analysis/decoded.npz",
+          "sha256": "1a41c0d7d1b99f4c9aeda8762ba4aec3182ccfa03c4cc436ba4555d50e21138a"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/analysis/replay.json",
+          "sha256": "9b81a16aecebcdaa603a253a0c9589126bc9020f52afbe6f74c33247bd946318"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/context/deployment-manifest.yaml",
+          "sha256": "1b152b417531aebcf5aed58f34f02bff0c9b7546a9f30a840d9dc102f80a5fbb"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/context/policy/LW/base.yaml",
+          "sha256": "1943f3093f2d5acfadf0b3f476802143dfbc1e1125e0768cf6f1a88137477eb7"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/context/policy/LW/robot_lab/leg_loco/config.yaml",
+          "sha256": "4440895033f27badb412bf980785f00a19c902e283fc53d0afa3724302a20994"
+        },
+        {
+          "path": "/home/server/liufengrong/sim2real_test/experiments/wheel/20261215-153605-wheel-to-leg-moving/context/policy/LW/robot_lab/leg_loco/policy.onnx",
+          "sha256": "2aa1e2219d72f581630d14092b995151df60f2d7ba678de25fcf4f467fe28ad7"
+        }
+      ],
+      "replay": {
+        "feedback_alignment_frames": 1,
+        "rmse_deg_p50_p90_p99": [
+          3.186496182767994e-06,
+          4.643958193524141e-06,
+          6.649178680685602e-06
+        ],
+        "old_policy_same_history_rmse_deg_p50_p90_p99": [
+          0.6428366909513323,
+          4.056605599017424,
+          6.208335083895625
+        ]
+      },
+      "before_2s": {
+        "gyro_z_rms_rad_s": 0.6829576382358638,
+        "heading_delta_deg": 3.7988179534786113,
+        "heading_abs_delta_deg": 3.7988179534786113,
+        "heading_delta_at_800ms_deg": 5.490655111713444,
+        "gyro_z_late_rms_rad_s": 0.6520164226230593,
+        "gyro_z_peak_hz": 5.0,
+        "gyro_z_band_rms_rad_s": 0.2201548774068388,
+        "hip_pos_band_rms_deg": 0.4346013254215354,
+        "hip_target_band_rms_deg": 1.7069995804707372,
+        "all_leg_target_band_rms_deg": 2.103394926743986
+      },
+      "stop_2s": {
+        "gyro_z_rms_rad_s": 0.5157369085097959,
+        "heading_delta_deg": 10.133268451803893,
+        "heading_abs_delta_deg": 10.133268451803893,
+        "heading_delta_at_800ms_deg": 9.872152530615871,
+        "gyro_z_late_rms_rad_s": 0.11201292412773292,
+        "gyro_z_peak_hz": 9.5,
+        "gyro_z_band_rms_rad_s": 0.30653378030743117,
+        "hip_pos_band_rms_deg": 0.7065789289239428,
+        "hip_target_band_rms_deg": 1.9370680250917638,
+        "all_leg_target_band_rms_deg": 1.972805950318229,
+        "world_z_rms_rad_s": 0.5340920105299658,
+        "target_band_by_joint_deg": [
+          2.4191748506470265,
+          1.285324126305404,
+          1.8949094533021966,
+          2.1125491563400365,
+          2.87451285235111,
+          1.5441547858000024,
+          1.866594678617021,
+          1.2026145949443194
+        ],
+        "actual_band_by_joint_deg": [
+          0.9266088844781093,
+          0.3740368174456182,
+          0.2835686819916001,
+          0.4058168125223147,
+          0.4355496554997193,
+          0.4051791938068266,
+          0.2944068224118046,
+          0.14035114424290557
+        ],
+        "gyro_z_rms_one_frame_later": 0.515700883295641,
+        "heading_delta_at_180ms_deg": 9.274569564008878,
+        "heading_rate_gyro_correlation": 0.9404953687740305
+      },
+      "next_2s": {
+        "gyro_z_rms_rad_s": 0.015499470378977193,
+        "heading_delta_deg": -0.37770743672112417,
+        "heading_abs_delta_deg": 0.37770743672112417,
+        "heading_delta_at_800ms_deg": -0.7290529971758559,
+        "gyro_z_late_rms_rad_s": 0.011521709802264378,
+        "gyro_z_peak_hz": 5.5,
+        "gyro_z_band_rms_rad_s": 0.00474398689959932,
+        "hip_pos_band_rms_deg": 0.003041516984193751,
+        "hip_target_band_rms_deg": 0.010749918200773558,
+        "all_leg_target_band_rms_deg": 0.03411760809114472
+      },
+      "last_1s_rms_rad_s": 0.015435547679536494,
+      "stop_124_frames": {
+        "heading_delta_deg": 9.695,
+        "rms_rad_s": 0.4632,
+        "peak_hz": 9.275,
+        "band_power_fraction": 0.6831
+      },
+      "single_step_sensitivity": {
+        "recorded": 1.972805950318229,
+        "replay": 1.9728058842429077,
+        "match_rms": 3.653801187328039e-06,
+        "gyro_z": -0.1510715935417739,
+        "gyro_xy": -0.029664404931979083,
+        "grav": 0.006801522792271086,
+        "joint_pos": -0.20114742794608353,
+        "joint_vel": 0.0685579768040332,
+        "hip_vel": 0.02037069845656858,
+        "sag_vel": 0.035577102055891485,
+        "foot_vel": 0.001766632474959673,
+        "wheel_vel": -0.0004362425120068014,
+        "last_action": -0.06083868051812957,
+        "sensors": -0.37022217115525446,
+        "gyro": -0.20241159122403118,
+        "q_dq": -0.08282634033291947,
+        "gyro_dq": -0.14011084762253856,
+        "gyro_z_dq": -0.07037530704704353
+      }
+    }
+  ],
+  "simulation": {
+    "previous": {
+      "refs": [
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/paired-controls/grid-50000-42-a02/samples.npz",
+          "sha256": "27d9a5f011eb403c580af5875bbee1a3f32db2ace3aa161932f6347d6e176ebd"
+        },
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/paired-controls/grid-50000-42-a02/result.json",
+          "sha256": "628b7f129a71385497787ae718440c8348e114ac7bac487a4626c979fe006f89"
+        },
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/paired-controls/grid-50000-137-a01/samples.npz",
+          "sha256": "72401fd394292815454f2254e7e423bb5b46eadc328967a5d949e28c37798a86"
+        },
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-13_18-24-32/evidence/paired-controls/grid-50000-137-a01/result.json",
+          "sha256": "f215d6dcbabc203cb5a322a3ba3865846a990d554415fba8e3c55da9b8232a97"
+        }
+      ],
+      "forward-20": {
+        "before_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.009821174895794873,
+              "max": 0.11658983028631925
+            },
+            "heading_delta_deg": {
+              "median": 7.240815720965799e-05,
+              "max": 6.330727552319047
+            },
+            "heading_abs_delta_deg": {
+              "median": 0.000674188065563186,
+              "max": 6.330727552319047
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": -0.00011357134377476541,
+              "max": 3.5727480458284617
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.01037885026535348,
+              "max": 0.12398077162434648
+            },
+            "gyro_z_peak_hz": {
+              "median": 6.5,
+              "max": 23.0
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.0013167282623165412,
+              "max": 0.020123039855527373
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.0004684351827608796,
+              "max": 0.1860290359510741
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.0017298390275858862,
+              "max": 1.0240441840240848
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 0.004602963276293595,
+              "max": 1.5918006841713854
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.009702367568642503,
+              "max": 0.11304102149062546
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.01092170595169381,
+              0.013905497230916728,
+              0.01302643279602285,
+              0.006075520851520374,
+              0.00638233941918672,
+              0.008769694832811805,
+              0.1135304338532589,
+              0.003597395962340318,
+              0.11658983028631925,
+              0.011094933507152802,
+              0.009775790325650555,
+              0.0079734463956755,
+              0.011105275682889259,
+              0.00986655946593919,
+              0.002848996773789581,
+              0.007999736512291876
+            ],
+            "heading_delta_deg": [
+              -0.00013679983750591873,
+              -0.0006396757835318567,
+              0.00016674582858122733,
+              0.0006923095968787152,
+              -0.002732559210578245,
+              0.11019794435646801,
+              3.2992312620158835,
+              -0.0006120763960097975,
+              6.330727552319047,
+              -2.1929514161911356e-05,
+              0.0017033419463530208,
+              -0.0006560665342476568,
+              0.002379290021217173,
+              -0.00030573590875704326,
+              0.0012071116310465868,
+              -0.0005467776572487537
+            ],
+            "heading_abs_delta_deg": [
+              0.00013679983750591873,
+              0.0006396757835318567,
+              0.00016674582858122733,
+              0.0006923095968787152,
+              0.002732559210578245,
+              0.11019794435646801,
+              3.2992312620158835,
+              0.0006120763960097975,
+              6.330727552319047,
+              2.1929514161911356e-05,
+              0.0017033419463530208,
+              0.0006560665342476568,
+              0.002379290021217173,
+              0.00030573590875704326,
+              0.0012071116310465868,
+              0.0005467776572487537
+            ],
+            "heading_delta_at_800ms_deg": [
+              5.275414878269657e-07,
+              -0.002714104209701418,
+              -0.0017420866362618526,
+              0.0012861197555764647,
+              0.0006225167732054615,
+              0.021809211882267476,
+              -1.458836934614081,
+              -0.0018754399412728162,
+              3.5727480458284617,
+              -0.0002866875947944436,
+              0.0026749027340713383,
+              0.0007289083735031454,
+              0.0004579548781649123,
+              -0.00029057307638424845,
+              -0.00022767022903735779,
+              -0.006039708022299806
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.010910748261260293,
+              0.01474429981941431,
+              0.01342065855976586,
+              0.005130735317049339,
+              0.0066567104110563935,
+              0.009043060467498695,
+              0.12398077162434648,
+              0.00294912141160163,
+              0.11602131499118382,
+              0.011026262317307725,
+              0.011688526413181313,
+              0.008127322374183689,
+              0.011319821248783926,
+              0.00984695226944667,
+              0.0027846075586803413,
+              0.008182630639933979
+            ],
+            "gyro_z_peak_hz": [
+              14.5,
+              23.0,
+              20.5,
+              4.0,
+              2.5,
+              17.0,
+              1.5,
+              10.5,
+              1.5,
+              16.0,
+              9.0,
+              20.5,
+              1.0,
+              3.5,
+              4.0,
+              1.0
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.00021930320589630026,
+              0.001599034048755622,
+              0.0013174214114406754,
+              0.001220370365977259,
+              0.0026309907599098565,
+              0.001817215106438496,
+              0.020123039855527373,
+              0.0014445655982114434,
+              0.012728354462093644,
+              0.0002300775252566595,
+              0.003872327206412441,
+              0.0005977242684396614,
+              0.001316035113192407,
+              0.00042379030281554755,
+              0.00032053614469793496,
+              0.000706167767002991
+            ],
+            "hip_pos_band_rms_deg": [
+              0.00011604689670915045,
+              0.0004665501228022115,
+              0.0005068837220699869,
+              0.00047032024271954757,
+              0.0004713635512968781,
+              0.0008920529124529393,
+              0.1860290359510741,
+              0.0002831846993025733,
+              0.11440415908171503,
+              0.00010310674766315758,
+              0.0006563471946530818,
+              0.00019916234546400632,
+              0.0004349909358748686,
+              0.0001925844988191951,
+              0.00013914021785753223,
+              0.0004850259817981135
+            ],
+            "hip_target_band_rms_deg": [
+              0.00047997100810255486,
+              0.0023559854106865734,
+              0.0014730581731453767,
+              0.001759102800378549,
+              0.0028876019353620687,
+              0.0017005752547932234,
+              1.0240441840240848,
+              0.0022079982968003595,
+              0.861309381505618,
+              0.0004702672401900698,
+              0.007146220794812268,
+              0.0004901530273595386,
+              0.0018855524968469453,
+              0.0007226335217859797,
+              0.000657618375075411,
+              0.0011007987114122846
+            ],
+            "all_leg_target_band_rms_deg": [
+              0.0011750835685263477,
+              0.005504773842361575,
+              0.004050947279185145,
+              0.0054061983814336365,
+              0.008420825126682317,
+              0.006303761331904039,
+              1.5045956146871113,
+              0.00493407685789877,
+              1.5918006841713854,
+              0.0008749684534660603,
+              0.010337146717191622,
+              0.0016966424454686112,
+              0.004271849694688419,
+              0.0017977318500866795,
+              0.0016511309773397937,
+              0.002419578182751815
+            ],
+            "world_z_rms_rad_s": [
+              0.010851555523566671,
+              0.014008722860025084,
+              0.013100735977343821,
+              0.006035293969051913,
+              0.006200078935355089,
+              0.008844250623541192,
+              0.11185501443755483,
+              0.003568176648589184,
+              0.11304102149062546,
+              0.011016395431552264,
+              0.010018925911793618,
+              0.008110628564551546,
+              0.010918553080996717,
+              0.009385809225491388,
+              0.003079026149973846,
+              0.00808972604031893
+            ]
+          }
+        },
+        "stop_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.010693899601717013,
+              "max": 0.09672308622739703
+            },
+            "heading_delta_deg": {
+              "median": 0.03308118012553374,
+              "max": 2.7600108033659616
+            },
+            "heading_abs_delta_deg": {
+              "median": 0.05014427883271111,
+              "max": 2.7600108033659616
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": 0.030705511619707693,
+              "max": 2.9199125117826306
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.010687588862213668,
+              "max": 0.1118131794245825
+            },
+            "gyro_z_peak_hz": {
+              "median": 1.75,
+              "max": 21.5
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.0019079758986649585,
+              "max": 0.020988546977025797
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.0007239584537233426,
+              "max": 0.07449330740829209
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.0030003542541008326,
+              "max": 0.8211882491763058
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 0.005814166932028396,
+              "max": 0.8897603519840729
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.011169629635587958,
+              "max": 0.08803568122656431
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.008820101591772482,
+              0.014459936752358172,
+              0.009680368712129012,
+              0.004133419055366792,
+              0.00975582461088726,
+              0.01062267663571769,
+              0.08959898990433751,
+              0.009204400226130715,
+              0.09672308622739703,
+              0.005236952586835486,
+              0.010765122567716336,
+              0.046142687874747575,
+              0.014497918467987349,
+              0.012027997517840776,
+              0.004461389959962011,
+              0.020550683587051106
+            ],
+            "heading_delta_deg": [
+              0.025087659510504068,
+              -0.002042156446947274,
+              0.029545444615505012,
+              0.09920245874693023,
+              0.020370877781701324,
+              -0.42958788027832995,
+              2.7600108033659616,
+              0.05040553520422009,
+              1.7110365568966586,
+              0.07070910402995878,
+              0.036616915635562464,
+              -0.7573864194289541,
+              0.02536743922664897,
+              -0.09941362457380976,
+              0.039216911389743814,
+              0.04988302246120213
+            ],
+            "heading_abs_delta_deg": [
+              0.025087659510504068,
+              0.002042156446947274,
+              0.029545444615505012,
+              0.09920245874693023,
+              0.020370877781701324,
+              0.42958788027832995,
+              2.7600108033659616,
+              0.05040553520422009,
+              1.7110365568966586,
+              0.07070910402995878,
+              0.036616915635562464,
+              0.7573864194289541,
+              0.02536743922664897,
+              0.09941362457380976,
+              0.039216911389743814,
+              0.04988302246120213
+            ],
+            "heading_delta_at_800ms_deg": [
+              0.024757329180545184,
+              -0.003986609688951148,
+              0.03303480991893348,
+              0.08807880595195883,
+              0.02921660071859833,
+              -0.1047926554479055,
+              2.9199125117826306,
+              0.050773817756521566,
+              0.2821772184142617,
+              0.06778417810183157,
+              0.010355620873667704,
+              0.028785529392308717,
+              0.032194422520817056,
+              -0.07497094465329113,
+              0.05625437587227111,
+              0.009508603717890196
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.008001290849904787,
+              0.014135460439238374,
+              0.008234592191174667,
+              0.00383632411538927,
+              0.009327006166034863,
+              0.009434355098373681,
+              0.037313905941612116,
+              0.009270359415266197,
+              0.1118131794245825,
+              0.004560563424482519,
+              0.012579452857039531,
+              0.05963809488867442,
+              0.013060743723872115,
+              0.011940822626053655,
+              0.004293403684354772,
+              0.020200139416859178
+            ],
+            "gyro_z_peak_hz": [
+              2.5,
+              17.0,
+              8.5,
+              1.0,
+              0.5,
+              6.5,
+              2.5,
+              21.5,
+              0.5,
+              0.5,
+              0.5,
+              5.0,
+              0.5,
+              0.5,
+              2.5,
+              1.0
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.000751297160363949,
+              0.001743634430525169,
+              0.002404323907106362,
+              0.001074392099912749,
+              0.0027083980509087354,
+              0.0029574996057531422,
+              0.01587433153615485,
+              0.0009883686430873547,
+              0.020988546977025797,
+              0.0015746746334427265,
+              0.002178764436201631,
+              0.011672894069377857,
+              0.001423689837888879,
+              0.002072317366804748,
+              0.0011900076912473882,
+              0.0010392809428962698
+            ],
+            "hip_pos_band_rms_deg": [
+              0.00017854173093709313,
+              0.0005610011717127419,
+              0.0009181509639893824,
+              0.0006337896510257443,
+              0.0008141272564209408,
+              0.0012876418925120026,
+              0.07449330740829209,
+              0.000496002082196728,
+              0.03787683482242864,
+              0.0003175609138945822,
+              0.0012305701332114272,
+              0.030185371391982914,
+              0.00042678410109283916,
+              0.0006065229091654758,
+              0.00043496721984145507,
+              0.0013173068275568079
+            ],
+            "hip_target_band_rms_deg": [
+              0.00156264347387073,
+              0.002108995807401564,
+              0.0029300268424647777,
+              0.005021138512077082,
+              0.0029401805086262246,
+              0.00317300529409348,
+              0.8211882491763058,
+              0.0023744166668773856,
+              0.22528542268015583,
+              0.003213042122059996,
+              0.005362454115404688,
+              0.2125998042441418,
+              0.0027379643575361065,
+              0.003060527999575441,
+              0.0011474955797191276,
+              0.0018700914918361
+            ],
+            "all_leg_target_band_rms_deg": [
+              0.003998780826553152,
+              0.004113786754797103,
+              0.007881064970169868,
+              0.009574228232573258,
+              0.0062835866888050745,
+              0.005495059698352227,
+              0.8897603519840729,
+              0.004088198344540705,
+              0.6311839417031537,
+              0.005738330815004405,
+              0.013020531331521177,
+              0.6254248118313858,
+              0.004717479785608323,
+              0.0058900030490523884,
+              0.003056626413069258,
+              0.005172744511179764
+            ],
+            "world_z_rms_rad_s": [
+              0.008916794484480958,
+              0.015035026312630475,
+              0.009779469734781197,
+              0.004189714275525306,
+              0.009706765944428342,
+              0.011272667021831441,
+              0.08803568122656431,
+              0.009209312597364648,
+              0.08645863983668224,
+              0.005346764690281059,
+              0.011066592249344472,
+              0.049325299749449804,
+              0.014327151614316283,
+              0.011715143577120422,
+              0.005029256122071983,
+              0.020538598497455002
+            ]
+          }
+        }
+      },
+      "forward-35": {
+        "before_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.08023202879954563,
+              "max": 0.134531044551174
+            },
+            "heading_delta_deg": {
+              "median": -0.1801695837399322,
+              "max": 2.3855366057501186
+            },
+            "heading_abs_delta_deg": {
+              "median": 0.691657353907513,
+              "max": 3.7001535216005266
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": -0.0562350093531947,
+              "max": 2.5824847303841594
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.07651045853532432,
+              "max": 0.12032518574496744
+            },
+            "gyro_z_peak_hz": {
+              "median": 2.75,
+              "max": 5.5
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.02253841747510464,
+              "max": 0.04289260370745928
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.13046225287827165,
+              "max": 0.18524130698511224
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.7263255635149363,
+              "max": 0.9501798390820233
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 1.376330431762603,
+              "max": 1.5865747870013451
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.07966671780731718,
+              "max": 0.13412045308769496
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.08718067912292912,
+              0.134531044551174,
+              0.05657412348992152,
+              0.07866913208008589,
+              0.05624297351671323,
+              0.056392852554746874,
+              0.08809846766937568,
+              0.0806320801171957,
+              0.08481767525052013,
+              0.10151321972967717,
+              0.06249270997838285,
+              0.09639280228876392,
+              0.08324665253596437,
+              0.0692746149158524,
+              0.07983197748189555,
+              0.07046848865474382
+            ],
+            "heading_delta_deg": [
+              1.0854569980136297,
+              0.6807698244511524,
+              -0.16896131516986657,
+              1.5039488708546287,
+              -0.732337997354648,
+              0.14956786793145938,
+              -0.6884309600585397,
+              -2.3491010079505372,
+              -3.7001535216005266,
+              -0.19137785230999782,
+              0.203703426986511,
+              -2.1958698447098186,
+              -0.6948837477564864,
+              2.3855366057501186,
+              -0.4917228264321487,
+              -0.1621178656486677
+            ],
+            "heading_abs_delta_deg": [
+              1.0854569980136297,
+              0.6807698244511524,
+              0.16896131516986657,
+              1.5039488708546287,
+              0.732337997354648,
+              0.14956786793145938,
+              0.6884309600585397,
+              2.3491010079505372,
+              3.7001535216005266,
+              0.19137785230999782,
+              0.203703426986511,
+              2.1958698447098186,
+              0.6948837477564864,
+              2.3855366057501186,
+              0.4917228264321487,
+              0.1621178656486677
+            ],
+            "heading_delta_at_800ms_deg": [
+              0.07480486836268518,
+              2.284837923304926,
+              -0.4010270323601972,
+              2.5824847303841594,
+              0.4008119046228842,
+              -0.6151182347750108,
+              -0.023766781295577744,
+              0.07344195752534688,
+              -2.891161156084337,
+              -1.0907751399518162,
+              -0.08870323741081165,
+              -0.7589554920494095,
+              -0.18786943637908848,
+              0.508999815576459,
+              -0.12816039798533474,
+              0.6445794988649709
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.09451719118790841,
+              0.12032518574496744,
+              0.04474423130349515,
+              0.07138503184645002,
+              0.06465284286699413,
+              0.05728870264982543,
+              0.03313043286791097,
+              0.08008443642637739,
+              0.0736699307066988,
+              0.10438721149199193,
+              0.0585399035176665,
+              0.11309773686117543,
+              0.07978252433403335,
+              0.0725136037746406,
+              0.09460627331444564,
+              0.07935098636394981
+            ],
+            "gyro_z_peak_hz": [
+              3.0,
+              1.0,
+              2.5,
+              4.0,
+              1.5,
+              3.5,
+              5.5,
+              1.5,
+              2.5,
+              1.5,
+              3.5,
+              3.0,
+              4.0,
+              5.0,
+              2.5,
+              2.0
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.04069342779638258,
+              0.04289260370745928,
+              0.012469470034095773,
+              0.022329637862963898,
+              0.02184683126599944,
+              0.013015646157341347,
+              0.01640867458079404,
+              0.032766354035932733,
+              0.023432557549854287,
+              0.025017619048481255,
+              0.022747197087245388,
+              0.02366990325120872,
+              0.02656592795994776,
+              0.015803036626649915,
+              0.019295430939399016,
+              0.019985722593123752
+            ],
+            "hip_pos_band_rms_deg": [
+              0.14915721287035003,
+              0.09755624789210032,
+              0.14481886063638963,
+              0.15780745874284588,
+              0.0771128645572634,
+              0.15914688120659715,
+              0.04368477628449284,
+              0.12933562995343031,
+              0.10558128405225511,
+              0.07600916280414667,
+              0.18524130698511224,
+              0.131588875803113,
+              0.1089688761538932,
+              0.1448676269748168,
+              0.15091839702929555,
+              0.06923562771998153
+            ],
+            "hip_target_band_rms_deg": [
+              0.9501798390820233,
+              0.7983546672448617,
+              0.7674062286768801,
+              0.5534808231447912,
+              0.7325960074699224,
+              0.6586586955631148,
+              0.3197593886095091,
+              0.8127962703384208,
+              0.7499101695176338,
+              0.7200551195599502,
+              0.7917710281992973,
+              0.8059194432702961,
+              0.6315747656519501,
+              0.6380399146260738,
+              0.674246368711848,
+              0.6449376884048827
+            ],
+            "all_leg_target_band_rms_deg": [
+              1.4227691192348884,
+              1.2981522218099535,
+              1.3613152542117433,
+              1.24696624166015,
+              1.496718088945301,
+              1.1969103821172506,
+              0.6942081874812842,
+              1.2566211659678848,
+              1.508357539303825,
+              1.4516491986788136,
+              1.535478718041841,
+              1.3913456093134628,
+              1.5865747870013451,
+              1.2363955232248034,
+              1.4375333470019644,
+              1.3565128918160738
+            ],
+            "world_z_rms_rad_s": [
+              0.07585013199245175,
+              0.13412045308769496,
+              0.05900583828427626,
+              0.07774202047395126,
+              0.06131823784551363,
+              0.05851925944243048,
+              0.08672316206686322,
+              0.08159141514068312,
+              0.08582005686020576,
+              0.10062102719719085,
+              0.06872790772212312,
+              0.0999924716662901,
+              0.08519699049371025,
+              0.06889082640778386,
+              0.08446286895563067,
+              0.07056443416772766
+            ]
+          }
+        },
+        "stop_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.04697431866811759,
+              "max": 0.10380162582610523
+            },
+            "heading_delta_deg": {
+              "median": 0.15185528823623784,
+              "max": 2.9672213824183444
+            },
+            "heading_abs_delta_deg": {
+              "median": 0.27471078915667757,
+              "max": 2.9672213824183444
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": 0.17051881815461556,
+              "max": 2.9746752669234553
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.00978357411147981,
+              "max": 0.09125889068169045
+            },
+            "gyro_z_peak_hz": {
+              "median": 1.0,
+              "max": 12.0
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.005581188856787182,
+              "max": 0.013290590450139916
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.013149638537702305,
+              "max": 0.042842734659273324
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.07744305300997885,
+              "max": 0.42782879699306653
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 0.10738375736387806,
+              "max": 0.9689013477829045
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.04658688847476403,
+              "max": 0.1017269396060642
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.027283343999037566,
+              0.06795055912755334,
+              0.038004327373846104,
+              0.05356371563968919,
+              0.05793948019622421,
+              0.04629178750816452,
+              0.10380162582610523,
+              0.07832592029880964,
+              0.02464440888495987,
+              0.01684605262126329,
+              0.04765684982807067,
+              0.013492218458449211,
+              0.09296793860774744,
+              0.015438770219052636,
+              0.05555717779713514,
+              0.02279847453733179
+            ],
+            "heading_delta_deg": [
+              0.19254154835925696,
+              0.8811697340762787,
+              0.13994917978053678,
+              -1.2499378579547127,
+              1.7927892306450701,
+              -0.3568800299540982,
+              2.9672213824183444,
+              2.6024584744469905,
+              0.4688955240674204,
+              0.10356310111528444,
+              0.3920550508007139,
+              -0.191690078612325,
+              -0.04023551489270405,
+              0.1637613966919389,
+              0.009392487553050444,
+              0.08532165548990633
+            ],
+            "heading_abs_delta_deg": [
+              0.19254154835925696,
+              0.8811697340762787,
+              0.13994917978053678,
+              1.2499378579547127,
+              1.7927892306450701,
+              0.3568800299540982,
+              2.9672213824183444,
+              2.6024584744469905,
+              0.4688955240674204,
+              0.10356310111528444,
+              0.3920550508007139,
+              0.191690078612325,
+              0.04023551489270405,
+              0.1637613966919389,
+              0.009392487553050444,
+              0.08532165548990633
+            ],
+            "heading_delta_at_800ms_deg": [
+              0.19771643828199892,
+              0.8908982110251724,
+              0.18116904860212202,
+              -1.0639441928262272,
+              1.6612487212381666,
+              -0.3795571677810763,
+              2.9746752669234553,
+              0.6244717331505001,
+              0.39382260903067845,
+              0.12010104032464142,
+              0.39444779059252966,
+              -0.05544742671786196,
+              -0.05924663228003846,
+              0.1598685877071091,
+              0.11129049461704277,
+              0.15982142446677017
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.01910436094752127,
+              0.010333544384223122,
+              0.0176661419298306,
+              0.012131011588827548,
+              0.00791394976505206,
+              0.008351200371854555,
+              0.003705783918366364,
+              0.09125889068169045,
+              0.016616022110461173,
+              0.009233603838736497,
+              0.004756751429547545,
+              0.008794207013407511,
+              0.017304354278042815,
+              0.004177184279865939,
+              0.007192425645235701,
+              0.022263452427495046
+            ],
+            "gyro_z_peak_hz": [
+              12.0,
+              2.5,
+              0.5,
+              6.0,
+              0.5,
+              0.5,
+              0.5,
+              0.5,
+              1.0,
+              1.5,
+              2.0,
+              0.5,
+              1.0,
+              1.0,
+              5.0,
+              1.5
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.0031885787904104815,
+              0.011205712509220785,
+              0.003871168951135063,
+              0.008447980092661766,
+              0.007556720643152488,
+              0.0032346674529258484,
+              0.007298650594004625,
+              0.009075895460742405,
+              0.0028489726172742,
+              0.0011933906378432464,
+              0.005581850223723136,
+              0.002945545652615221,
+              0.013290590450139916,
+              0.0013361251939857503,
+              0.009298666617612127,
+              0.005580527489851229
+            ],
+            "hip_pos_band_rms_deg": [
+              0.014266493461730019,
+              0.01698940917948911,
+              0.00930049586826226,
+              0.042842734659273324,
+              0.012223605485859115,
+              0.010756158981053669,
+              0.013601367818854298,
+              0.02287609779480664,
+              0.0077108348182194555,
+              0.004072264020176728,
+              0.01609067656471345,
+              0.0017481256491715398,
+              0.012697909256550313,
+              0.015007589941501297,
+              0.039225676729844415,
+              0.006360755270429678
+            ],
+            "hip_target_band_rms_deg": [
+              0.17457326834068815,
+              0.14714733642723662,
+              0.025353358229060534,
+              0.42782879699306653,
+              0.05742975641166616,
+              0.06843653346602975,
+              0.07736888255112533,
+              0.20517656489467065,
+              0.12634787492070887,
+              0.032585824728697664,
+              0.09230991358879474,
+              0.009084528333826523,
+              0.06511260166859889,
+              0.07751722346883237,
+              0.17179105328554115,
+              0.020324823531860305
+            ],
+            "all_leg_target_band_rms_deg": [
+              0.22121675641310187,
+              0.2681671328459232,
+              0.035981205209477236,
+              0.9689013477829045,
+              0.09443518522757861,
+              0.09753376977271905,
+              0.09115066948041241,
+              0.2900134913975019,
+              0.1658070406054279,
+              0.033375708489439326,
+              0.13643780033570796,
+              0.019516848556580865,
+              0.11723374495503709,
+              0.0697807490740933,
+              0.2561684039335111,
+              0.06966630672054354
+            ],
+            "world_z_rms_rad_s": [
+              0.02881842093191819,
+              0.06755731860463565,
+              0.039123393892841765,
+              0.05357907311436354,
+              0.0578571622897419,
+              0.04451557375110657,
+              0.1017269396060642,
+              0.08350232207553329,
+              0.02570419043218402,
+              0.015675418837346612,
+              0.04865820319842149,
+              0.012795777528535396,
+              0.09015259670763759,
+              0.013589691703360968,
+              0.05335656764602001,
+              0.02283505655508918
+            ]
+          }
+        }
+      }
+    },
+    "window": {
+      "refs": [
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/paired-controls/grid-50000-42-a02/samples.npz",
+          "sha256": "dcc06e61a1aabd95c99aae231e8ca5b259142824f35ee71de6703760151e6ce3"
+        },
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/paired-controls/grid-50000-42-a02/result.json",
+          "sha256": "a0a18bb995392d213e94f6d03a06fd6a453ede10e7ea0aeb8814710542ea2b69"
+        },
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/paired-controls/grid-50000-137-a01/samples.npz",
+          "sha256": "e2e3d38738325e121245ca821fcde99c25d5645fe00e754ba1837587ec06ebcd"
+        },
+        {
+          "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/paired-controls/grid-50000-137-a01/result.json",
+          "sha256": "27366db2ccc11b60671f749ed1836c5e0d20c495353ed37343e16346a911f8f2"
+        }
+      ],
+      "forward-20": {
+        "before_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.0859202827512893,
+              "max": 0.15287877218264778
+            },
+            "heading_delta_deg": {
+              "median": -0.6150436372821453,
+              "max": 5.4666989357628495
+            },
+            "heading_abs_delta_deg": {
+              "median": 0.9485496939513531,
+              "max": 5.4666989357628495
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": -0.12095388389942485,
+              "max": 5.315171486059581
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.07835492181755194,
+              "max": 0.16417502072829332
+            },
+            "gyro_z_peak_hz": {
+              "median": 3.5,
+              "max": 5.5
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.024442815542075495,
+              "max": 0.051311289491364265
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.13061286722424587,
+              "max": 0.20133748081375064
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.5734199182541095,
+              "max": 0.8144445412789274
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 0.9851554564334117,
+              "max": 1.1831404958415228
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.0872584106035511,
+              "max": 0.1547149304792602
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.08919848320294228,
+              0.15287877218264778,
+              0.09686974960518333,
+              0.09000486813761106,
+              0.07558147274747212,
+              0.0826420822996363,
+              0.1095980560994864,
+              0.060823784777214916,
+              0.05789254133101084,
+              0.060872497070223325,
+              0.07461050214773339,
+              0.10697148995264451,
+              0.07233949368078159,
+              0.06766243810905662,
+              0.1403563344847008,
+              0.12037168613447823
+            ],
+            "heading_delta_deg": [
+              -0.8478068683671296,
+              -2.168761362625844,
+              -1.5658661786494896,
+              -2.1780959849955437,
+              -1.2923708456251077,
+              -0.9948091671226607,
+              5.391656806682411,
+              0.30887796593583516,
+              -0.21934567796216697,
+              0.3437281930079692,
+              0.5703565150480756,
+              0.33908194028143157,
+              -0.9022902207800456,
+              -0.38228040619716097,
+              5.4666989357628495,
+              -1.5524117026108115
+            ],
+            "heading_abs_delta_deg": [
+              0.8478068683671296,
+              2.168761362625844,
+              1.5658661786494896,
+              2.1780959849955437,
+              1.2923708456251077,
+              0.9948091671226607,
+              5.391656806682411,
+              0.30887796593583516,
+              0.21934567796216697,
+              0.3437281930079692,
+              0.5703565150480756,
+              0.33908194028143157,
+              0.9022902207800456,
+              0.38228040619716097,
+              5.4666989357628495,
+              1.5524117026108115
+            ],
+            "heading_delta_at_800ms_deg": [
+              -1.9311159420519743,
+              -0.5821997346936314,
+              1.2753060907380647,
+              -0.1807582140604751,
+              -0.7198257911072545,
+              -0.19847329589273954,
+              5.315171486059581,
+              -0.25695868134266675,
+              -0.2796679720685802,
+              0.09372727442706008,
+              -0.06114955373837461,
+              0.8527839258075858,
+              0.17517833319619314,
+              0.12030393054003952,
+              2.2984569641267996,
+              -0.39944179483103426
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.07284162403734971,
+              0.16417502072829332,
+              0.09663187157906825,
+              0.09923921302241986,
+              0.07324722535628266,
+              0.08925662437948459,
+              0.08346261827882123,
+              0.07027422636942948,
+              0.043680520883825937,
+              0.05388920148922316,
+              0.0714775588402146,
+              0.10127417821676896,
+              0.0699326165065648,
+              0.072585976105209,
+              0.15356420262367443,
+              0.09982274524625914
+            ],
+            "gyro_z_peak_hz": [
+              0.5,
+              4.0,
+              3.0,
+              5.5,
+              4.0,
+              4.0,
+              0.5,
+              4.0,
+              4.0,
+              3.5,
+              3.5,
+              3.5,
+              3.5,
+              1.5,
+              1.5,
+              2.5
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.018073602821896375,
+              0.051311289491364265,
+              0.026830295934694076,
+              0.03127637464678623,
+              0.02852530648804748,
+              0.0172841082217456,
+              0.0264283378542963,
+              0.021496879593864565,
+              0.010529068564632304,
+              0.013002870232073855,
+              0.02552759292328583,
+              0.03575743221638744,
+              0.027702492536124865,
+              0.02088598774249269,
+              0.023358038160865163,
+              0.01711802510215292
+            ],
+            "hip_pos_band_rms_deg": [
+              0.18882760717624167,
+              0.1391746657257153,
+              0.12764445090035365,
+              0.13358128354813809,
+              0.04524268348603792,
+              0.20133748081375064,
+              0.14583096835888784,
+              0.08273295946027981,
+              0.16820169338148194,
+              0.07241273283091164,
+              0.18756667803033628,
+              0.18670468658603964,
+              0.062088645672315625,
+              0.11493072794468247,
+              0.0933437904074268,
+              0.11956466350671291
+            ],
+            "hip_target_band_rms_deg": [
+              0.5690941769906221,
+              0.7173851840591652,
+              0.4418872910549434,
+              0.5777456595175969,
+              0.40214607222301463,
+              0.7695025906019904,
+              0.7436480018206671,
+              0.6156245584488471,
+              0.6488873274059707,
+              0.51570380424994,
+              0.8144445412789274,
+              0.6744701150115642,
+              0.4707401097175688,
+              0.47961693897145674,
+              0.48988610702459434,
+              0.4388251745725309
+            ],
+            "all_leg_target_band_rms_deg": [
+              0.9880181456938475,
+              1.0913516013874887,
+              0.8477408571976082,
+              1.1395986441008112,
+              0.8561465607371684,
+              1.0643530073303793,
+              1.1389120839035873,
+              0.9666278934912873,
+              1.1831404958415228,
+              0.9345059175589836,
+              1.1275597788853469,
+              1.0448754485412706,
+              0.9133636105521019,
+              0.9431703738087536,
+              0.9822927671729761,
+              0.9169605424525332
+            ],
+            "world_z_rms_rad_s": [
+              0.09485453844001215,
+              0.1547149304792602,
+              0.10065224631791227,
+              0.08825586462639855,
+              0.07825121219350811,
+              0.08626095658070368,
+              0.11138341811112097,
+              0.06525399393432114,
+              0.061241112112402414,
+              0.0667131985135481,
+              0.07978570577392884,
+              0.11060191649368979,
+              0.07645760809354761,
+              0.07454388461614155,
+              0.14144150668109462,
+              0.12333994680682223
+            ]
+          }
+        },
+        "stop_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.030702369961801142,
+              "max": 0.07236394957026411
+            },
+            "heading_delta_deg": {
+              "median": -0.14077822893757386,
+              "max": 0.43489914138120866
+            },
+            "heading_abs_delta_deg": {
+              "median": 0.323174613581358,
+              "max": 1.6678988251466933
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": -0.12348638064365502,
+              "max": 0.4647397859146096
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.010107384029440713,
+              "max": 0.024254528622764393
+            },
+            "gyro_z_peak_hz": {
+              "median": 0.75,
+              "max": 21.0
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.0036296144786701,
+              "max": 0.0066837140360596035
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.013743119120763387,
+              "max": 0.04299241746152435
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.08185281445727041,
+              "max": 0.4866986729936865
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 0.10083970990678448,
+              "max": 0.5315175938160112
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.031194295513002707,
+              "max": 0.07190595781366398
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.05567842316190292,
+              0.07236394957026411,
+              0.029557237053219235,
+              0.0327659294579081,
+              0.024623582136933397,
+              0.021243559839027926,
+              0.03312629468734991,
+              0.017805694146723127,
+              0.026238833670289768,
+              0.02815789369747535,
+              0.03335160205149788,
+              0.023665632189046208,
+              0.05257313674370976,
+              0.03184750287038305,
+              0.023254994761066877,
+              0.049627068092790466
+            ],
+            "heading_delta_deg": [
+              -0.7781441595354863,
+              -0.3721479033975186,
+              0.30369209534396546,
+              -0.009263781488314748,
+              0.03614172649094627,
+              -0.7334430242482739,
+              0.17041138793834776,
+              0.2748115403639986,
+              -0.3087089516863273,
+              -0.13135303702473777,
+              0.33764027547638875,
+              -0.49584984010725464,
+              0.43489914138120866,
+              -0.15020342085040994,
+              -0.49870782888643816,
+              -1.6678988251466933
+            ],
+            "heading_abs_delta_deg": [
+              0.7781441595354863,
+              0.3721479033975186,
+              0.30369209534396546,
+              0.009263781488314748,
+              0.03614172649094627,
+              0.7334430242482739,
+              0.17041138793834776,
+              0.2748115403639986,
+              0.3087089516863273,
+              0.13135303702473777,
+              0.33764027547638875,
+              0.49584984010725464,
+              0.43489914138120866,
+              0.15020342085040994,
+              0.49870782888643816,
+              1.6678988251466933
+            ],
+            "heading_delta_at_800ms_deg": [
+              -0.8126716387474175,
+              -0.3595202090631915,
+              0.3230621930134099,
+              -0.09395571950307158,
+              0.03781617681988081,
+              -0.6478113907568215,
+              0.12801326321564943,
+              0.24715221426566814,
+              -0.31286268986892196,
+              -0.0769674073589286,
+              0.4289803772704204,
+              -0.5331796736265204,
+              0.4647397859146096,
+              -0.15301704178423847,
+              -0.5405730784048899,
+              -1.6275186748619888
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.016781893855510602,
+              0.02377191796649186,
+              0.01643565686901353,
+              0.02013610376812728,
+              0.01704807466442731,
+              0.00856254791482199,
+              0.006029762307218833,
+              0.009202570984207459,
+              0.006508385877999784,
+              0.01731125087006027,
+              0.024254528622764393,
+              0.007491772831184986,
+              0.009291037702979805,
+              0.01092373035590162,
+              0.004741835008677367,
+              0.004383218064449929
+            ],
+            "gyro_z_peak_hz": [
+              0.5,
+              0.5,
+              5.0,
+              2.5,
+              10.5,
+              6.0,
+              0.5,
+              1.0,
+              0.5,
+              0.5,
+              1.0,
+              1.0,
+              0.5,
+              21.0,
+              0.5,
+              0.5
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.0066837140360596035,
+              0.003510075300429288,
+              0.002883238465312156,
+              0.0020334686269209722,
+              0.004283436016654337,
+              0.005085229185157825,
+              0.00319407236395155,
+              0.0014920994015931552,
+              0.0037491536569109114,
+              0.0014602891353923877,
+              0.004104220437512948,
+              0.005464690564870496,
+              0.0038526083661056163,
+              0.005143405762687379,
+              0.001586306815127307,
+              0.0024851237692348495
+            ],
+            "hip_pos_band_rms_deg": [
+              0.029829424378474412,
+              0.01652616588126387,
+              0.013652403021293127,
+              0.012948455842033989,
+              0.004025977272440866,
+              0.04299241746152435,
+              0.01212151635456726,
+              0.006690877057662271,
+              0.013833835220233645,
+              0.006528763432333615,
+              0.020133878830529986,
+              0.01661545616827096,
+              0.015334494625534522,
+              0.004123429645455427,
+              0.004878560695362455,
+              0.02303008848227266
+            ],
+            "hip_target_band_rms_deg": [
+              0.4866986729936865,
+              0.1262325932548404,
+              0.0668062843158816,
+              0.09597296852848496,
+              0.03109729098210058,
+              0.16600631142625397,
+              0.0681425365509783,
+              0.05266119959131103,
+              0.12600312254166557,
+              0.08375817660412271,
+              0.06963510277872473,
+              0.15393652759323928,
+              0.0799474523104181,
+              0.06950581236386408,
+              0.048023791841063236,
+              0.14638531447166583
+            ],
+            "all_leg_target_band_rms_deg": [
+              0.5315175938160112,
+              0.1502907516103242,
+              0.0726574422874465,
+              0.1280621472376715,
+              0.05892399450754652,
+              0.27863273593810806,
+              0.09133276465612725,
+              0.052669254431396896,
+              0.10564949894850974,
+              0.09255782764789212,
+              0.09602992086505922,
+              0.1809570567012387,
+              0.11232937345268083,
+              0.09382779471300702,
+              0.09126775357036715,
+              0.16859993609558477
+            ],
+            "world_z_rms_rad_s": [
+              0.06149166933072041,
+              0.07190595781366398,
+              0.031098450332878027,
+              0.0332112076921547,
+              0.02806178966180294,
+              0.02211483811822943,
+              0.0328901981743387,
+              0.023460142905185048,
+              0.028252148159361504,
+              0.030714057223523057,
+              0.03129014069312738,
+              0.02467005112460949,
+              0.056558829067015676,
+              0.03181398512335769,
+              0.02378882540065204,
+              0.051073293429362024
+            ]
+          }
+        }
+      },
+      "forward-35": {
+        "before_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.09022343686020787,
+              "max": 0.15252731631288874
+            },
+            "heading_delta_deg": {
+              "median": -0.40157425700509997,
+              "max": 4.6484118306878415
+            },
+            "heading_abs_delta_deg": {
+              "median": 1.5529679747688054,
+              "max": 4.6484118306878415
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": -0.03156220638652485,
+              "max": 1.5027359380586347
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.08949749028045806,
+              "max": 0.14744723759883122
+            },
+            "gyro_z_peak_hz": {
+              "median": 1.25,
+              "max": 4.0
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.02383225124766334,
+              "max": 0.05344799273101166
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.15915265441705617,
+              "max": 0.22143262675184808
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.7227737597884594,
+              "max": 1.0427853797416502
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 1.176437402891176,
+              "max": 1.3311247444624243
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.09331215351951054,
+              "max": 0.16340493314661453
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.11897132381762233,
+              0.09511857375357713,
+              0.05336686564041066,
+              0.0890730016515193,
+              0.10930445534575489,
+              0.08265111696433751,
+              0.15252731631288874,
+              0.09137387206889645,
+              0.07671302203939122,
+              0.12422583957658621,
+              0.07385440752523179,
+              0.06559264874348628,
+              0.10737631326658537,
+              0.09485024620362167,
+              0.07984856725031983,
+              0.07368202394386464
+            ],
+            "heading_delta_deg": [
+              -1.5258896513819318,
+              0.39167767198722814,
+              -0.9600315964633452,
+              4.6484118306878415,
+              1.663495643899239,
+              -1.7192270354538834,
+              -2.3498527643598948,
+              -3.1762926230590125,
+              1.4931833861458585,
+              1.580046298155679,
+              -0.45027035854438324,
+              -0.05185897940589257,
+              -0.20875610535960032,
+              -2.1369028131744727,
+              -3.2702091958352355,
+              -0.3528781554658167
+            ],
+            "heading_abs_delta_deg": [
+              1.5258896513819318,
+              0.39167767198722814,
+              0.9600315964633452,
+              4.6484118306878415,
+              1.663495643899239,
+              1.7192270354538834,
+              2.3498527643598948,
+              3.1762926230590125,
+              1.4931833861458585,
+              1.580046298155679,
+              0.45027035854438324,
+              0.05185897940589257,
+              0.20875610535960032,
+              2.1369028131744727,
+              3.2702091958352355,
+              0.3528781554658167
+            ],
+            "heading_delta_at_800ms_deg": [
+              -2.8873085037070245,
+              0.629392350327068,
+              -0.4673909403888814,
+              1.3526754845426368,
+              0.18469583846481896,
+              -3.1057932000779402,
+              1.3939843767114155,
+              0.16042742394876086,
+              1.5027359380586347,
+              -0.06699522486542264,
+              -0.20789240732244352,
+              0.003870812092372944,
+              -1.5263920840644953,
+              0.7657785901791243,
+              -2.6423291479885194,
+              -0.6776793170312772
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.10315239406966253,
+              0.11011969026441418,
+              0.057898359007293176,
+              0.08250875032620997,
+              0.09946536958990178,
+              0.07367314112054861,
+              0.14744723759883122,
+              0.10380643233275916,
+              0.05941737820897067,
+              0.13966745442026773,
+              0.056330349253383226,
+              0.06491262046361168,
+              0.09648623023470615,
+              0.1018595909601795,
+              0.05851715733020576,
+              0.07126097574869543
+            ],
+            "gyro_z_peak_hz": [
+              0.5,
+              1.0,
+              4.0,
+              0.5,
+              1.0,
+              3.0,
+              3.5,
+              1.5,
+              3.5,
+              1.0,
+              3.5,
+              1.0,
+              1.0,
+              1.5,
+              2.0,
+              1.0
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.03408401324922883,
+              0.025942627449086538,
+              0.017852285822637357,
+              0.017708745311053552,
+              0.024785112226534668,
+              0.0194280699221823,
+              0.05344799273101166,
+              0.025518848834175163,
+              0.013295186325312854,
+              0.039593204095917545,
+              0.021892068309963937,
+              0.01791182763345413,
+              0.024438435462866056,
+              0.013392380873199996,
+              0.023226067032460624,
+              0.03278290173802952
+            ],
+            "hip_pos_band_rms_deg": [
+              0.19218220829487803,
+              0.1007606261646003,
+              0.12544270911829142,
+              0.1777299595017839,
+              0.143786634929631,
+              0.1927183813822246,
+              0.22143262675184808,
+              0.1428847686774731,
+              0.16530151194043005,
+              0.13771557189828693,
+              0.19088584732334796,
+              0.1323601821138884,
+              0.10990875534241891,
+              0.1530037968936823,
+              0.1700286811564911,
+              0.17328789990601717
+            ],
+            "hip_target_band_rms_deg": [
+              0.9535941077353363,
+              0.808391389621207,
+              0.6085305245955296,
+              0.8753404058855766,
+              0.879072170191491,
+              0.6310571615059785,
+              0.7413123504873286,
+              0.8189136838709081,
+              0.5138347224573798,
+              1.0427853797416502,
+              0.5863019202283224,
+              0.627420577944394,
+              0.624619071982249,
+              0.7042351690895903,
+              0.896170923580383,
+              0.4844822536624405
+            ],
+            "all_leg_target_band_rms_deg": [
+              1.280285911447688,
+              1.2024026000254178,
+              0.9014568906305045,
+              1.2350867214229568,
+              1.1852160355964707,
+              1.1241578142328355,
+              1.1149423037173485,
+              1.1676587701858812,
+              1.1973429589228817,
+              1.247364470993164,
+              1.1664149811314588,
+              1.1938769998668004,
+              1.1113260843765989,
+              1.0662669550175636,
+              1.3311247444624243,
+              1.141255197077626
+            ],
+            "world_z_rms_rad_s": [
+              0.10826105730202956,
+              0.09620240715992448,
+              0.05561682642999709,
+              0.09537071631775389,
+              0.11525339453989286,
+              0.09060836866555787,
+              0.16340493314661453,
+              0.09624110969009804,
+              0.08457964560197077,
+              0.12396762064583404,
+              0.08624611485192582,
+              0.07622618896772376,
+              0.10620989152315383,
+              0.0912535907212672,
+              0.0887504908145362,
+              0.07439765387742718
+            ]
+          }
+        },
+        "stop_2s": {
+          "summary": {
+            "gyro_z_rms_rad_s": {
+              "median": 0.049691841203296894,
+              "max": 0.09965100555565704
+            },
+            "heading_delta_deg": {
+              "median": -0.5611255145566147,
+              "max": 0.8110878738939817
+            },
+            "heading_abs_delta_deg": {
+              "median": 0.71272389282516,
+              "max": 4.389699938786578
+            },
+            "heading_delta_at_800ms_deg": {
+              "median": -0.5626084441011407,
+              "max": 0.829181195135277
+            },
+            "gyro_z_late_rms_rad_s": {
+              "median": 0.014165511889922985,
+              "max": 0.08562773537659572
+            },
+            "gyro_z_peak_hz": {
+              "median": 0.5,
+              "max": 10.0
+            },
+            "gyro_z_band_rms_rad_s": {
+              "median": 0.007146083999923378,
+              "max": 0.02820376667089171
+            },
+            "hip_pos_band_rms_deg": {
+              "median": 0.026959361917480683,
+              "max": 0.08784095600242096
+            },
+            "hip_target_band_rms_deg": {
+              "median": 0.20131073035549402,
+              "max": 1.2738210216967463
+            },
+            "all_leg_target_band_rms_deg": {
+              "median": 0.23480483988826256,
+              "max": 2.033343875438432
+            },
+            "world_z_rms_rad_s": {
+              "median": 0.05230673498862076,
+              "max": 0.10174469472917458
+            }
+          },
+          "values": {
+            "gyro_z_rms_rad_s": [
+              0.06441914626577265,
+              0.09079237294404768,
+              0.04271273196473226,
+              0.05001728199618428,
+              0.03804658945171711,
+              0.02137573521734248,
+              0.09965100555565704,
+              0.02157484034260655,
+              0.0493664004104095,
+              0.08328321471557172,
+              0.029372203953963363,
+              0.035820911132538304,
+              0.07193502290776352,
+              0.07005786616950584,
+              0.06644383307342529,
+              0.035051033263086714
+            ],
+            "heading_delta_deg": [
+              -1.6118421765608213,
+              -1.142974604314471,
+              0.06589388926841622,
+              -0.5895952947574514,
+              -0.2553398042074946,
+              -0.5326557343557781,
+              -4.389699938786578,
+              0.1749234720141004,
+              0.6143599117563383,
+              -0.4155646598673002,
+              -0.0727620585670401,
+              0.8110878738939817,
+              -2.479866075863616,
+              -0.9753180208161041,
+              -1.7469414831832566,
+              -0.8352423130587852
+            ],
+            "heading_abs_delta_deg": [
+              1.6118421765608213,
+              1.142974604314471,
+              0.06589388926841622,
+              0.5895952947574514,
+              0.2553398042074946,
+              0.5326557343557781,
+              4.389699938786578,
+              0.1749234720141004,
+              0.6143599117563383,
+              0.4155646598673002,
+              0.0727620585670401,
+              0.8110878738939817,
+              2.479866075863616,
+              0.9753180208161041,
+              1.7469414831832566,
+              0.8352423130587852
+            ],
+            "heading_delta_at_800ms_deg": [
+              -1.4870930170831773,
+              -2.00509635017956,
+              0.06600765465233138,
+              -0.5760063918971525,
+              -0.40471222782770155,
+              -0.549210496305129,
+              -2.3902514291206103,
+              0.17340363437327966,
+              0.5586747437527322,
+              -0.41320654375029164,
+              -0.10069861257872859,
+              0.829181195135277,
+              -1.874473186616508,
+              -0.9562894111841587,
+              -2.0957174093790663,
+              -0.8121244274980484
+            ],
+            "gyro_z_late_rms_rad_s": [
+              0.013627915432973104,
+              0.0355251214210508,
+              0.006589384933495117,
+              0.007512427633424193,
+              0.03742608175861743,
+              0.020069914985644314,
+              0.08562773537659572,
+              0.007998957609945968,
+              0.009358481467111615,
+              0.014703108346872863,
+              0.004851414912719485,
+              0.006894555742520044,
+              0.03616192059716152,
+              0.01141710993917953,
+              0.04471989557337847,
+              0.029465746692458047
+            ],
+            "gyro_z_peak_hz": [
+              0.5,
+              0.5,
+              5.0,
+              0.5,
+              10.0,
+              0.5,
+              5.0,
+              1.5,
+              4.0,
+              0.5,
+              0.5,
+              0.5,
+              1.0,
+              0.5,
+              0.5,
+              0.5
+            ],
+            "gyro_z_band_rms_rad_s": [
+              0.017076743193628563,
+              0.02108555498840755,
+              0.0030432580068541783,
+              0.009814266452619024,
+              0.021276814438191623,
+              0.0021828017987476703,
+              0.02820376667089171,
+              0.002858746456344917,
+              0.006231244042277892,
+              0.008021731269388401,
+              0.0018729145934482383,
+              0.004247817622463552,
+              0.015214559587791183,
+              0.006270436730458353,
+              0.015738483272045817,
+              0.003131208392145106
+            ],
+            "hip_pos_band_rms_deg": [
+              0.07681992948023596,
+              0.07826031070336738,
+              0.01242858426755777,
+              0.017661967382796052,
+              0.0871372948434776,
+              0.028261790867672616,
+              0.08784095600242096,
+              0.02198523895986707,
+              0.01193270300924329,
+              0.020389782892739412,
+              0.03540129527948366,
+              0.025656932967288746,
+              0.038774511856815935,
+              0.01803179506227557,
+              0.0847113420620473,
+              0.008361670411795986
+            ],
+            "hip_target_band_rms_deg": [
+              0.9821320764394302,
+              0.6979567113531322,
+              0.054805496533033925,
+              0.20165635319165598,
+              0.5307289159383676,
+              0.10622795913696044,
+              1.2738210216967463,
+              0.12595426128806447,
+              0.07230579792228173,
+              0.07523382309907067,
+              0.20096510751933203,
+              0.10079731509160463,
+              0.5139142827972871,
+              0.35022931752221076,
+              0.9375514384206247,
+              0.08141521859860043
+            ],
+            "all_leg_target_band_rms_deg": [
+              0.6950178844917679,
+              1.148812651662273,
+              0.06659997936029093,
+              0.2460845116382062,
+              1.2978580990123698,
+              0.13314857439124628,
+              2.033343875438432,
+              0.10656944723520301,
+              0.1080766017084262,
+              0.09348070181015097,
+              0.22352516813831894,
+              0.16450649164473935,
+              0.9238741363788731,
+              0.8422727455305072,
+              1.4630160891717445,
+              0.12743510114110906
+            ],
+            "world_z_rms_rad_s": [
+              0.06911982922044703,
+              0.09435139744633246,
+              0.042137767019527456,
+              0.053712515721260505,
+              0.03956601604074663,
+              0.024658509225129674,
+              0.10174469472917458,
+              0.026521149212161442,
+              0.050900954255981026,
+              0.0819305436782431,
+              0.03180638555572703,
+              0.03396364213497176,
+              0.0751328599215743,
+              0.07036346692007238,
+              0.07072739562910592,
+              0.034763139540856094
+            ]
+          }
+        }
+      }
+    }
+  },
+  "chart": {
+    "path": "/home/server/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0/2026-12-14_13-36-18/evidence/feedback/commandamp-sim2real-20261215-001/stop-comparison.png",
+    "sha256": "a067061bbafabca69111feddf2c4502b1ee519ecb5d8f2a52de3855c2d999c66"
+  }
+}
