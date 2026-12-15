@@ -145,13 +145,14 @@ def make_runner(steps=6, *, plain=False, history_window=True, env=None, normaliz
             return OnPolicyRunnerAmp(env, cfg)
 
 
+class TermBase:
+    def __init__(self, cfg, env):
+        self.cfg, self._env = cfg, env
+
+
 class WindowedTrackingTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        class TermBase:
-            def __init__(self, cfg, env):
-                self.cfg, self._env = cfg, env
-
         def inverse_heading(quat, velocity):
             # The fixtures face either world +X or world +Y.
             x, y, z = velocity.unbind(dim=1)
@@ -229,6 +230,94 @@ class WindowedTrackingTests(unittest.TestCase):
         moving = .2 * math.exp(-.07**2 / .5**2) + .8 * math.exp(-.07**2 / .18**2)
         torch.testing.assert_close(reward, torch.tensor([rest, rest, moving]))
         torch.testing.assert_close(self.commands, original)
+
+
+class WindowedYawRateTrackingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        terms = load_reward_terms(
+            "_velocity_tracking_target", "track_ang_vel_z_world_exp", "WindowedYawRateTracking",
+            ManagerTermBase=TermBase, RewardTermCfg=SimpleNamespace,
+        )
+        cls.term_type = terms["WindowedYawRateTracking"]
+        cls.instantaneous = staticmethod(terms["track_ang_vel_z_world_exp"])
+
+    def setUp(self):
+        self.params = dict(command_name="base_velocity", std=.3, average_std=.1, window_s=.8,
+                           average_ratio=.3, transition_s=.4, yaw_cmd_threshold=.1, min_linear_speed=.1)
+        self.commands = torch.tensor([[.2, 0., 0.]]).repeat(4, 1)
+        data = SimpleNamespace(root_ang_vel_w=torch.zeros(4, 3))
+        self.yaw_rate = data.root_ang_vel_w[:, 2]
+        self.env = SimpleNamespace(num_envs=4, device="cpu", step_dt=.02, scene={"robot": SimpleNamespace(data=data)},
+                                   command_manager=SimpleNamespace(get_command=lambda name: self.commands))
+
+    def make_term(self):
+        return self.term_type(SimpleNamespace(params=self.params), self.env)
+
+    def test_signed_mean_ramp_and_repeated_wraps(self):
+        term = self.make_term()
+        # Equal instantaneous magnitudes, but only the alternating rate cancels over a stride.
+        rates = torch.zeros(137, 4)
+        rates[:, 0] = .1
+        rates[:, 1] = .1
+        rates[::2, 1] = -.1
+        rates[:, 2] = torch.linspace(-.2, .2, len(rates))
+        for step, rate in enumerate(rates, 1):
+            self.yaw_rate.copy_(rate)
+            mean = rates[max(0, step - 40):step].mean(dim=0)
+            alpha = .3 * min(1., max(0., (step - 40) / 20))
+            expected = (1 - alpha) * torch.exp(-(rate / .3).square()) + alpha * torch.exp(-(mean / .1).square())
+            torch.testing.assert_close(term(self.env, **self.params), expected)
+
+    def test_reverse_yaw_change_and_partial_reset_are_independent(self):
+        term = self.make_term()
+        self.yaw_rate.fill_(.15)
+        for _ in range(67):
+            term(self.env, **self.params)
+        self.commands[0, 0] = -.2
+        self.commands[1, 2] = .05
+        term.reset(env_ids=torch.tensor([2]))
+        self.yaw_rate.fill_(-.05)
+        instant = self.instantaneous(self.env, "base_velocity", .3)
+        for step in range(1, 62):
+            # Only environment 3 retains pre-switch samples while its window slides.
+            mean = self.yaw_rate.clone()
+            mean[3] = .15 - .2 * min(step, 40) / 40
+            ramp = min(1., max(0., (step - 40) / 20))
+            alpha = torch.tensor([.3 * ramp, .15 * ramp, .3 * ramp, .3])
+            average = torch.exp(-((mean - self.commands[:, 2]) / .1).square())
+            torch.testing.assert_close(term(self.env, **self.params), (1 - alpha) * instant + alpha * average)
+        term.reset()
+        torch.testing.assert_close(term(self.env, **self.params), instant)
+
+    def test_stand_turn_and_speed_boundaries_match_world_rate_reward(self):
+        self.yaw_rate.fill_(.16)
+        for commands in (
+            [[0., 0., 0.], [0., 0., .1], [0., 0., -.35], [.1, 0., .05]],
+            [[.2, 0., -.1], [-.2, 0., .1], [.2, 0., .25], [.08, 0., -.08]],
+        ):
+            self.commands.copy_(torch.tensor(commands))
+            expected = self.instantaneous(self.env, "base_velocity", .3)
+            term = self.make_term()
+            for _ in range(65):
+                torch.testing.assert_close(term(self.env, **self.params), expected)
+            torch.testing.assert_close(self.commands, torch.tensor(commands))
+
+    def test_turn_taper_at_different_control_rate(self):
+        self.env.step_dt = .04
+        self.commands[:] = torch.tensor([[.2, 0., .05], [-.2, 0., -.05], [.2, 0., .025], [0., -.2, 0.]])
+        self.yaw_rate.copy_(self.commands[:, 2] + .1)
+        term = self.make_term()
+        for step in range(1, 32):
+            alpha = torch.tensor([.15, .15, .225, .3]) * min(1., max(0., (step - 20) / 10))
+            expected = (1 - alpha) * math.exp(-(.1 / .3)**2) + alpha * math.exp(-1.)
+            torch.testing.assert_close(term(self.env, **self.params), expected)
+
+    def test_invalid_window_parameters(self):
+        for key, value in (("window_s", 0.), ("transition_s", 0.), ("std", 0.), ("average_std", -.1),
+                           ("average_ratio", 1.1), ("yaw_cmd_threshold", 0.), ("min_linear_speed", -.1)):
+            with self.subTest(key=key), patch.dict(self.params, {key: value}), self.assertRaises(ValueError):
+                self.make_term()
 
 
 class CommandAmpTests(unittest.TestCase):

@@ -154,6 +154,77 @@ def track_ang_vel_z_world_exp(
     return reward
 
 
+class WindowedYawRateTracking(ManagerTermBase):
+    """Blend instantaneous and mean world Z angular velocity tracking during near-straight travel."""
+
+    def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRLEnv):
+        super().__init__(cfg, env)
+        self._window_steps = round(cfg.params["window_s"] / env.step_dt)
+        self._transition_steps = round(cfg.params["transition_s"] / env.step_dt)
+        if self._window_steps < 1 or self._transition_steps < 1:
+            raise ValueError("window_s and transition_s must each span at least one control step.")
+        for name in ("std", "average_std", "yaw_cmd_threshold"):
+            if not 0.0 < cfg.params[name] < float("inf"):
+                raise ValueError(f"{name} must be finite and positive.")
+        if not 0.0 <= cfg.params["average_ratio"] <= 1.0:
+            raise ValueError("average_ratio must be in [0, 1].")
+        if not 0.0 <= cfg.params["min_linear_speed"] < float("inf"):
+            raise ValueError("min_linear_speed must be finite and non-negative.")
+
+        self._history = torch.zeros(self._window_steps, env.num_envs, device=env.device)
+        self._yaw_rate_sum = torch.zeros(env.num_envs, device=env.device)
+        self._samples = torch.zeros(env.num_envs, dtype=torch.int32, device=env.device)
+        self._last_command = torch.zeros(env.num_envs, 3, device=env.device)
+        self._index = 0
+
+    def reset(self, env_ids=None) -> None:
+        """Discard history for reset environments even if their next command is unchanged."""
+        if env_ids is None:
+            env_ids = slice(None)
+        self._samples[env_ids] = 0
+        self._yaw_rate_sum[env_ids] = 0.0
+
+    def __call__(
+        self,
+        env: ManagerBasedRLEnv,
+        command_name: str,
+        std: float,
+        average_std: float,
+        window_s: float,
+        average_ratio: float,
+        transition_s: float,
+        yaw_cmd_threshold: float,
+        min_linear_speed: float,
+        asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    ) -> torch.Tensor:
+        command = env.command_manager.get_command(command_name)[:, :3]
+        changed = (command != self._last_command).any(dim=1)
+        self._samples.masked_fill_(changed, 0)
+        self._yaw_rate_sum.masked_fill_(changed, 0.0)
+        self._last_command.copy_(command)
+
+        # Average signed rates so opposite turns within a stride can cancel.
+        yaw_rate = env.scene[asset_cfg.name].data.root_ang_vel_w[:, 2]
+        slot = self._history[self._index]
+        # Each environment must refill its own window before an old slot can be subtracted.
+        outgoing = torch.where(self._samples >= self._window_steps, slot, 0.0)
+        self._yaw_rate_sum.add_(yaw_rate - outgoing)
+        slot.copy_(yaw_rate)
+        self._index = (self._index + 1) % self._window_steps
+        self._samples.add_(1)
+
+        target = _velocity_tracking_target(env, command_name)
+        instant = torch.exp(-(yaw_rate - target[:, 2]).square() / std**2)
+        mean_yaw_rate = self._yaw_rate_sum / self._window_steps
+        average = torch.exp(-(mean_yaw_rate - target[:, 2]).square() / average_std**2)
+
+        ramp = (self._samples - self._window_steps).clamp(0, self._transition_steps)
+        yaw_factor = (1.0 - target[:, 2].abs() / yaw_cmd_threshold).clamp(0.0, 1.0)
+        alpha = ramp * (average_ratio / self._transition_steps) * yaw_factor
+        alpha.masked_fill_(torch.linalg.vector_norm(target[:, :2], dim=1) <= min_linear_speed, 0.0)
+        return torch.lerp(instant, average, alpha)
+
+
 def joint_power(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """Reward joint_power"""
     # extract the used quantities (to enable type-hinting)

@@ -328,8 +328,12 @@ class LWLegFlatCommandAmpEnvCfg(LWLegRoughCommandAmpEnvCfg):
         self.rewards.track_lin_vel_xy_exp.params.update(
             std=0.5, average_std=0.18, window_s=0.8, average_ratio=0.8, transition_s=0.4
         )
+        self.rewards.track_ang_vel_z_exp.func = mdp.WindowedYawRateTracking
         self.rewards.track_ang_vel_z_exp.weight = 4.0
-        self.rewards.track_ang_vel_z_exp.params["std"] = 0.3
+        self.rewards.track_ang_vel_z_exp.params.update(
+            std=0.3, average_std=0.1, window_s=0.8, average_ratio=0.3, transition_s=0.4,
+            yaw_cmd_threshold=0.1, min_linear_speed=0.1,
+        )
         self.rewards.lin_vel_z_l2.weight = -2.0
         self.rewards.ang_vel_xy_l2.weight = -0.1
         self.rewards.flat_orientation_l2.weight = -5.0
