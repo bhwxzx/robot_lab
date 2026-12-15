@@ -1,0 +1,195 @@
+{
+  "algorithm": "PPO",
+  "archive_authorized": true,
+  "archive_path": "/home/young/liufengrong/policy_storage/LW/wheel_to_leg/2026-12-15-10-20-22",
+  "artifacts": {
+    "jit": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/evidence/export/storage-20261215-001/policy.pt",
+      "sha256": "6c584ea34ea1aa9ed2a657b4b33ff68283f532def34c543279fca1b88fca393c"
+    },
+    "onnx": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/evidence/export/storage-20261215-001/policy.onnx",
+      "sha256": "d2cde5c4f6c60095a5db77a001384aba49c3a832aa2671fdacd728e03dd05291"
+    }
+  },
+  "collection": "LW/wheel_to_leg",
+  "description_notes": "LW 轮转腿 BeyondMimic。2026-12-15 10:20:22 从 12 月 14 日的 model_36000.pt 续训 14000 轮，选用 model_49999.pt。\n策略接收 590 维观测，各观测项分别按从旧到新排列 10 帧，关闭演员网络观测归一化。部署端每回合重置历史。前 8 维输出控制关节位置，后 2 维控制轮速。控制频率 50 Hz，物理仿真频率 200 Hz。\n原始 60 Hz 参考 CSV 共 204 帧，训练使用转换后的 50 Hz NPZ 共 170 帧。转换校验通过，原始轨迹规划器未报告收敛。\nNative 固定第 0 帧起步，单环境，seed 42，无随机化与有随机化各 2000 步。两组各完成 11/11 个完整回合，末尾各有 1 个未结束回合。无随机化轨迹重复。随机化组终点水平偏差中位数 17.5 cm，最大 50.9 cm，第 8 回合倾角峰值 26.4 度，足关节触及 27 N·m 限幅。单种子结果不能证明收敛。",
+  "evaluation": {
+    "batch_manifest": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/evaluations/wheel-to-leg-49999-20261215-001/manifest.json",
+      "sha256": "68610fb55905d7a092b981db00c84a759b38d9cab86f0cb9dba1363ee2d24c81"
+    },
+    "metrics": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/evidence/training/wheel-to-leg-49999-metrics.json",
+      "sha256": "71dae5e74233f21a51d473c5d09c9daded7ff9185f9f86cd41c537549f4075ea"
+    },
+    "results": [
+      {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/evaluations/wheel-to-leg-49999-20261215-001/raw/fixed-start-nominal-a01/result.json",
+        "sha256": "cc3be368ba6fadc44d5338ae966edafc8190909de37df167bdef2ee4c5d2add2"
+      },
+      {
+        "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/evaluations/wheel-to-leg-49999-20261215-001/raw/fixed-start-randomized-a01/result.json",
+        "sha256": "93b8f352eea6088e6d0ded5facba0fdfe224681c69ed2a401f32b37392a092ae"
+      }
+    ]
+  },
+  "export_receipt": {
+    "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/evidence/export/storage-20261215-001/receipt.json",
+    "sha256": "cc939401755f6a0020ed43466dfacfce154656be89ee964f9ad7672a905f54bd"
+  },
+  "parameters": {
+    "control_dt_seconds": 0.02,
+    "effective_config": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/provenance/config-fe851280af2852213d8bf0a5e58f3fed07136c065414389430acf7e118d499f5.json",
+      "sha256": "fe851280af2852213d8bf0a5e58f3fed07136c065414389430acf7e118d499f5"
+    },
+    "joint_symmetry_weight": -0.5,
+    "max_iterations": 14000,
+    "motion_conversion_record": {
+      "path": "/home/young/liufengrong/robot_lab/source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt/wheel_to_leg/2026-10-23/conversion_manifest.json",
+      "sha256": "1bad5b8e64a06d9f80d1082378291382e74be175358354749e9a606432183fc2"
+    },
+    "motion_fps": 50.0,
+    "motion_frames": 170,
+    "motion_reference": {
+      "path": "/home/young/liufengrong/robot_lab/source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt/wheel_to_leg/2026-10-23/wheel_to_leg_transform_50hz.npz",
+      "sha256": "8ffd6f093bdeacf2f8aec5fa0ccf0c660a51d0fdc6e073ecc7bc0ffe6fa5da03"
+    },
+    "num_training_envs": 4096,
+    "physics_dt_seconds": 0.005,
+    "policy_interface": {
+      "actor_normalization": false,
+      "flatten_order": "per-term history, oldest to newest",
+      "history_length": 10,
+      "history_reset": "每回合重置时清空历史，用首帧填满各观测项的缓冲区。",
+      "input": "float32 obs[1,590]",
+      "joint_order": [
+        "right_hip_joint",
+        "left_hip_joint",
+        "right_thigh_joint",
+        "left_thigh_joint",
+        "right_shank_joint",
+        "left_shank_joint",
+        "right_foot_joint",
+        "left_foot_joint",
+        "right_wheel_joint",
+        "left_wheel_joint"
+      ],
+      "nominal_joint_positions_rad": {
+        "left_foot_joint": 0.0,
+        "left_hip_joint": 0.0,
+        "left_shank_joint": 0.1745,
+        "left_thigh_joint": -0.733,
+        "left_wheel_joint": 0.0,
+        "right_foot_joint": 0.0,
+        "right_hip_joint": 0.0,
+        "right_shank_joint": -0.1745,
+        "right_thigh_joint": 0.733,
+        "right_wheel_joint": 0.0
+      },
+      "output": "float32 actions[1,10]",
+      "position_action_scale": 0.25,
+      "terms": [
+        "command",
+        "motion_anchor_ori_b",
+        "base_ang_vel",
+        "joint_pos",
+        "joint_vel",
+        "actions"
+      ],
+      "velocity_action_scale": 1.0,
+      "width_per_frame": [
+        20,
+        6,
+        3,
+        10,
+        10,
+        10
+      ]
+    },
+    "resume_from": {
+      "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_wheel_beyongdmimic/2026-12-14_12-57-49/model_36000.pt",
+      "sha256": "abc6b1670ab67e2fc547e4e2147f78b5970a98615b827415f0d74886b88eae7e"
+    },
+    "saved_agent_yaml": {
+      "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_wheel_beyongdmimic/2026-12-15_10-20-22/params/agent.yaml",
+      "sha256": "d4a54b0234d4c8f17fb8d1bee2ce65eb787b0f0e354223905b6988b9d3c7859c"
+    },
+    "saved_env_yaml": {
+      "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_wheel_beyongdmimic/2026-12-15_10-20-22/params/env.yaml",
+      "sha256": "22e1afefa53e55ca8ee0d9a84254be0a2b44de2bb85600e8c0bcfad3b03df466"
+    },
+    "saved_training_diff": {
+      "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_wheel_beyongdmimic/2026-12-15_10-20-22/git/robot_lab.diff",
+      "sha256": "c5036f565133551c80314001117e9da35feaacbc637028c41313ab0e26903293"
+    },
+    "seed": 42,
+    "symmetry_cfg": {
+      "data_augmentation_func": "robot_lab.tasks.manager_based.beyondmimic.mdp.symmetry:compute_symmetric_states",
+      "mirror_loss_coeff": 0.1,
+      "use_data_augmentation": true,
+      "use_mirror_loss": true
+    },
+    "training_context": {
+      "path": "/home/young/liufengrong/robot_lab/learnings/policy_tuning/RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0/2026-12-15_10-20-22/provenance/context-e7f4398ab1f722bf3e1b56f7b57ab2f9aa2a30c694d7e5330cea1a6868c0fc00.json",
+      "sha256": "e7f4398ab1f722bf3e1b56f7b57ab2f9aa2a30c694d7e5330cea1a6868c0fc00"
+    },
+    "training_launcher": [
+      "conda",
+      "run",
+      "--no-capture-output",
+      "-n",
+      "isaacsim-5.1",
+      "python",
+      "scripts/reinforcement_learning/rsl_rl/train.py",
+      "--task=RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0",
+      "--log_project_name=LW_wheel_beyondmimic",
+      "--logger=wandb",
+      "--num_envs=4096",
+      "--seed=42",
+      "--headless",
+      "--resume",
+      "--load_run=2026-12-14_12-57-49",
+      "--checkpoint=model_36000.pt",
+      "--max_iterations=14000"
+    ]
+  },
+  "reference_csv": {
+    "columns": 17,
+    "fps": 60,
+    "frames": 204,
+    "generated_npz": {
+      "path": "/home/young/liufengrong/robot_lab/source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt/wheel_to_leg/2026-10-23/wheel_to_leg_transform_50hz.npz",
+      "sha256": "8ffd6f093bdeacf2f8aec5fa0ccf0c660a51d0fdc6e073ecc7bc0ffe6fa5da03"
+    },
+    "joint_names": [
+      "right_hip_joint",
+      "left_hip_joint",
+      "right_thigh_joint",
+      "left_thigh_joint",
+      "right_shank_joint",
+      "left_shank_joint",
+      "right_foot_joint",
+      "left_foot_joint",
+      "right_wheel_joint",
+      "left_wheel_joint"
+    ],
+    "path": "/home/young/liufengrong/robot_lab/source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt/wheel_to_leg/2026-10-23/wheel_to_leg_transform_60hz.csv",
+    "quaternion_order": "xyzw",
+    "sha256": "791632a4bbd9d19da77fed85b0d291e65a992f941cf7a8484f15e2bb9519df1c"
+  },
+  "runner": "OnPolicyRunner",
+  "selected_checkpoint": {
+    "iteration": 49999,
+    "path": "/home/young/liufengrong/robot_lab/logs/rsl_rl/LW_wheel_beyongdmimic/2026-12-15_10-20-22/model_49999.pt",
+    "sha256": "79872bcbb987d14968919264761f08bc825d947997e6f067ba4324e821d2c163"
+  },
+  "source": {
+    "commit": "0074a6d5935d933c44de25a8740947d64c21fbec",
+    "dirty": false
+  },
+  "storage_root": "/home/young/liufengrong/policy_storage",
+  "task": "RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0",
+  "version": 2
+}
