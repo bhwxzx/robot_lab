@@ -4,6 +4,7 @@
 
 ## 评估批次
 
+- [commandamp-domain-20261223-003](<evaluations/commandamp-domain-20261223-003/report.md>)：4 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-domain-20261223-003/manifest.json>)。
 - [commandamp-window-final-20261215-001](<evaluations/commandamp-window-final-20261215-001/report.md>)：4 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-window-final-20261215-001/manifest.json>)。
 - [commandamp-window-vs-rsi-20261215-002](<evaluations/commandamp-window-vs-rsi-20261215-002/report.md>)：4 完成 / 0 失败 / 0 未运行；[manifest](<evaluations/commandamp-window-vs-rsi-20261215-002/manifest.json>)。
 
@@ -11,5 +12,8 @@
 
 - [provenance](<provenance>)
 - [events](<events>)
+- [evidence/checkpoint_selection](<evidence/checkpoint_selection>)
+- [evidence/export](<evidence/export>)
+- [evidence/source](<evidence/source>)
 
 旧版证据保持原位；本索引不会移动、压缩或重写已有结果。
