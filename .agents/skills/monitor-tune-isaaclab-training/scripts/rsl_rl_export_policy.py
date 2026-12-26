@@ -30,14 +30,12 @@ from onnx_export_contract import (  # noqa: E402
     run_onnx_policy,
 )
 
-from isaaclab.app import AppLauncher
-
 import cli_args  # isort: skip  # noqa: E402
 
 
-parser = argparse.ArgumentParser(description=__doc__)
+parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
 parser.add_argument("--task", required=True)
-parser.add_argument("--agent", default="rsl_rl_cfg_entry_point")
+parser.add_argument("--agent")
 parser.add_argument("--run_id", required=True)
 parser.add_argument("--checkpoint_id", required=True)
 parser.add_argument("--checkpoint_sha256", required=True)
@@ -63,11 +61,21 @@ parser.add_argument("--num_envs", type=int, default=16)
 parser.add_argument("--seed", type=int, required=True)
 parser.add_argument("--require_idle_gpu", action="store_true")
 cli_args.add_rsl_rl_args(parser)
+lw_native = cli_args.lw_evaluation_args(parser, sys.argv[1:])
 if "-h" in ORIGINAL_ARGV or "--help" in ORIGINAL_ARGV:
     parser.print_help()
     raise SystemExit(0)
-AppLauncher.add_app_launcher_args(parser)
+if not lw_native:
+    from isaaclab.app import AppLauncher
+
+    parser.set_defaults(agent="rsl_rl_cfg_entry_point")
+    AppLauncher.add_app_launcher_args(parser)
 args_cli, hydra_args = parser.parse_known_args()
+if lw_native:
+    from algorithm_profiles import require_lw_runtime
+
+    cli_args.check_lw_replay_args(args_cli)
+    require_lw_runtime()
 
 
 def _bytes_sha256(value: bytes) -> str:
@@ -127,6 +135,8 @@ try:
         num_envs=args_cli.num_envs,
         seed=args_cli.seed,
     )
+    if lw_native and export_plan.repo_root != REPO_ROOT:
+        raise PolicyExportEvidenceError("LW export requires the recorded repository")
     _assert_gpu_idle(args_cli.device)
     export_publisher = ExportPublisher(export_plan)
     export_publisher.__enter__()
@@ -138,6 +148,19 @@ checkpoint_path = Path(export_plan.checkpoint["path"])
 jit_path = export_publisher.jit_work_path
 onnx_path = export_publisher.onnx_work_path
 result_path = export_plan.paths["receipt"]
+
+if lw_native:
+    import warp as wp
+
+    wp.config.enable_backward = False
+    from evaluation.export import export_selected
+
+    try:
+        export_selected(args_cli, hydra_args, export_plan, export_publisher)
+        print(f"[INFO] Export receipt: {result_path}")
+    finally:
+        export_publisher.close()
+    raise SystemExit(0)
 
 sys.argv = [sys.argv[0]] + hydra_args
 app_launcher = AppLauncher(args_cli)

@@ -1,36 +1,51 @@
-from importlib.resources import files
+# SPDX-License-Identifier: BSD-3-Clause
+"""LW Leg AMP with ROA on native RSL-RL."""
 
 from isaaclab.utils import configclass
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg
 
+from robot_lab.utils.wrappers.rsl_rl.rl_amp_cfg import RslRlAmpCriticCfg
 from robot_lab.utils.wrappers.rsl_rl.rl_amp_roa_cfg import (
+    RslRlAlgorithmAmpRoaCfg,
     RslRlOnPolicyRunnerAmpRoaCfg,
-    RslRlActorCriticAmpRoaCfg,
-    RslRlAlgorithmAmpRoaCfg
 )
+from robot_lab.utils.wrappers.rsl_rl.rl_roa_cfg import RslRlActorRoaCfg
+
+from .rsl_rl_amp_cfg import AmpVelocityExperiment, LWAmpDefaults
+
 
 @configclass
-class LWRoughAmpRoaRunnerCfg(RslRlOnPolicyRunnerAmpRoaCfg):
+class LWRoughAmpRoaRunnerCfg(AmpVelocityExperiment, LWAmpDefaults, RslRlOnPolicyRunnerAmpRoaCfg):
     num_steps_per_env = 24
     max_iterations = 100000
     save_interval = 1000
     experiment_name = "LW_leg_rough_amp_roa"
+    compute_final_obs = True
+    use_velocity_estimation = True
+    amp_discr_hidden_dims = [1024, 512]
+    amp_grad_pen_batch_size = 4096
     obs_groups = {
-        "policy": ["policy"],       
-        "critic": ["critic"],
-        "amp": ["amp"],
-        "privileged": ["privileged"]  # 专供特权编码器使用的纯物理参数组
+        "actor": ["policy"], "critic": ["critic", "privileged", "terrain"], "privileged": ["privileged"],
     }
-    policy = RslRlActorCriticAmpRoaCfg(
-        use_velocity_estimation=True,  # False：关闭显式速度模块，需独立训练。
-        init_noise_std=1.0,
-        actor_hidden_dims=[512, 256, 128],
-        critic_hidden_dims=[512, 256, 128],
-        state_dependent_std=False,
-        actor_obs_normalization=False,
-        critic_obs_normalization=False,
-        activation="elu",
+
+    actor = RslRlActorRoaCfg(
+        frame_dim=39,
+        history_length=10,
+        history_encoder_channels=[30, 20, 10],
+        history_kernels=[4, 2],
+        history_strides=[2, 1],
         priv_encoder_dims=[64, 20],
-        vel_offset=41,  # 41
+        use_velocity_estimation=True,
+        velocity_dim=3,
+        vel_offset=39,
+        hidden_dims=[512, 256, 128],
+        activation="elu",
+        obs_normalization=False,
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0, std_type="scalar"),
+    )
+    critic = RslRlAmpCriticCfg(
+        history_length=10, frame_dim=48, privileged_dim=30, terrain_dim=187,
+        hidden_dims=[512, 256, 128], activation="elu", obs_normalization=False,
     )
     algorithm = RslRlAlgorithmAmpRoaCfg(
         value_loss_coef=1.0,
@@ -41,6 +56,9 @@ class LWRoughAmpRoaRunnerCfg(RslRlOnPolicyRunnerAmpRoaCfg):
         num_mini_batches=4,
         learning_rate=1.0e-3,
         schedule="adaptive",
+        learning_rate_range=(1.0e-5, 1.0e-2),
+        learning_rate_factor=1.5,
+        kl_threshold_factor=2.0,
         gamma=0.99,
         lam=0.95,
         desired_kl=0.01,
@@ -48,40 +66,25 @@ class LWRoughAmpRoaRunnerCfg(RslRlOnPolicyRunnerAmpRoaCfg):
         priv_reg_coef_schedule=[0.0, 0.1, 2000, 3000],
         priv_reg_coef_schedule_resume=None,
         dagger_update_freq=20,
+        history_learning_rate=1.0e-3,
         vel_loss_coef=1.0,
-        # PPO 使用估计速度的概率：[初值, 终值, 起始迭代, 渐变迭代数]。
+        # 依次为初始概率、最终概率、起始迭代和渐变时长。None 让教师只用真实速度。
         estimated_velocity_schedule=[0.0, 1.0, 2000, 3000],
-        estimated_velocity_schedule_resume=None,  # None：延续 checkpoint 课程。
+        estimated_velocity_schedule_resume=None,
     )
-    amp_history_length=10
-    amp_discr_hidden_dims=[1024, 512]
-    # The heading-velocity release requires the 6:28 feature projection in the new AMP loader.
-    amp_motion_files = [
-        str(files("robot_lab").joinpath(
-            "datasets", "LW", "lw_grid153_125hz_tracking_002_heading_velocity", "motion_amp_expert", "motion_*.txt"
-        ))
-    ]
-    amp_num_preload_transitions=200000
-    amp_replay_buffer_size=100000
-    disc_learning_rate=1.0e-4
-    amp_reward_coef=2.0   # 2.0
-    amp_task_reward_lerp=0.3
+    velocity_diagnostics = {
+        "zero_command_epsilon": 1.0e-6,
+        "low_command_xy": 0.1,
+        "low_command_yaw": 0.1,
+        "near_stationary_xy": 0.02,
+        "near_stationary_yaw": 0.05,
+        "chunk_size": 4096,
+    }
+
 
 @configclass
 class LWFlatAmpRoaRunnerCfg(LWRoughAmpRoaRunnerCfg):
     max_iterations = 50000
     experiment_name = "LW_leg_flat_amp_roa"
-    policy = RslRlActorCriticAmpRoaCfg(
-        use_velocity_estimation=True,  # Flat 单独定义 policy，在此切换显式速度模块。
-        init_noise_std=1.0,
-        actor_hidden_dims=[512, 256, 128],
-        critic_hidden_dims=[512, 256, 128],
-        state_dependent_std=False,
-        actor_obs_normalization=False,
-        critic_obs_normalization=False,
-        activation="elu",
-        priv_encoder_dims=[64, 20],
-        vel_offset=41,
-    )
-    amp_reward_coef=2.0
-    amp_task_reward_lerp=0.3
+    obs_groups = {"actor": ["policy"], "critic": ["critic", "privileged"], "privileged": ["privileged"]}
+    critic = LWRoughAmpRoaRunnerCfg().critic.replace(terrain_dim=0)

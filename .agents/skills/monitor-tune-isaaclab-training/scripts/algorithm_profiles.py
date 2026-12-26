@@ -275,6 +275,124 @@ def profile_fingerprint(profile: dict[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()[:16]
 
 
+# Only the two class-valued identity fields may carry a module qualifier.
+# Never import a module named by an evidence document.
+LW_MODULES = {
+    "OnPolicyRunner": "rsl_rl.runners.on_policy_runner",
+    "DistillationRunner": "rsl_rl.runners.distillation_runner",
+    "RoaRunner": "robot_lab.rl.runners.roa_runner",
+    "Distillation": "rsl_rl.algorithms.distillation",
+    "PPO": "rsl_rl.algorithms.ppo",
+    "DwaqPPO": "robot_lab.rl.algorithms.dwaq_ppo",
+    "RoaPPO": "robot_lab.rl.algorithms.roa_ppo",
+    "AmpPPO": "robot_lab.rl.algorithms.amp_ppo",
+    "CommandAmpPPO": "robot_lab.rl.algorithms.command_amp_ppo",
+    "AmpDwaqPPO": "robot_lab.rl.algorithms.amp_dwaq_ppo",
+    "AmpRoaPPO": "robot_lab.rl.algorithms.amp_roa_ppo",
+}
+LW_ALGORITHMS = {
+    "normal-ppo": "PPO", "teacher": "PPO", "student": "Distillation", "Dwaq": "DwaqPPO", "Roa": "RoaPPO",
+    "Amp": "AmpPPO", "CommandAmp": "CommandAmpPPO", "Amp-Dwaq": "AmpDwaqPPO", "Amp-Roa": "AmpRoaPPO",
+}
+
+
+def class_name(value):
+    if not isinstance(value, str):
+        raise ProfileError("expected a class name")
+    if ":" not in value and "." not in value:
+        return value
+    module, _, name = value.rpartition(":" if ":" in value else ".")
+    if LW_MODULES.get(name) != module:
+        raise ProfileError(f"unexpected class module: {value}")
+    return name
+
+
+def lw_task(task):
+    return task.startswith("RobotLab-Isaac-Velocity-") and "-LW-" in task
+
+
+def lw_classes(task):
+    match = re.fullmatch(r"RobotLab-Isaac-Velocity-(Flat|Rough)-LW-(leg|wheel)-(.+)-v0", task)
+    if not match or match[3] not in LW_ALGORITHMS:
+        raise ProfileError("expected the exact LW training task")
+    terrain, mode, kind = match.groups()
+    if (mode == "wheel" and kind not in {"Dwaq", "Roa", "teacher", "student"}
+            or kind in {"teacher", "student"} and terrain != "Rough"
+            or kind == "CommandAmp" and terrain != "Flat"):
+        raise ProfileError("unregistered LW task variant")
+    algorithm = LW_ALGORITHMS[kind]
+    runner = {"Distillation": "DistillationRunner", "RoaPPO": "RoaRunner",
+              "AmpRoaPPO": "RoaRunner"}.get(algorithm, "OnPolicyRunner")
+    return runner, algorithm
+
+
+def check_lw_identity(identity):
+    pair = (class_name(identity["runner"]), class_name(identity["algorithm"]))
+    if pair != lw_classes(identity["task"]):
+        raise ProfileError("LW task, runner and algorithm mismatch")
+    if identity["backend"] not in {"rsl_rl", "isaaclab"}:
+        raise ProfileError("expected RSL-RL training backend")
+    return pair
+
+
+def check_deployment_controller(options):
+    """Only controllers with an exported policy can take part in deployment comparisons."""
+    if (options.get("evaluation.roa_mode", "student") != "student"
+            or options.get("evaluation.dwaq_mode", "estimated_velocity") != "estimated_velocity"):
+        raise ProfileError("intervention cases require Native and cannot authorize deployment")
+
+
+def check_lw_comparison(results, *, one_policy=False):
+    """Require homogeneous, fully bound deployment data in advisory comparisons."""
+    if not any("deployment" in row or "export_receipt" in row.get("inputs", {})
+               or ("physics_steps" in row and row.get("artifact") in ("jit", "onnx")) for row in results):
+        return
+    kinds, policies, checkpoints, scenarios = set(), set(), set(), set()
+    for row in results:
+        kind = row.get("artifact")
+        inputs = row.get("inputs", {})
+        artifact = inputs.get("artifact", {})
+        deployment = row.get("deployment", {})
+        peak = row.get("metrics", {}).get("max_abs_action_error")
+        limit = deployment.get("limit")
+        receipt = inputs.get("export_receipt", {})
+        checkpoint = row.get("checkpoint_path")
+        if (row.get("version") != 3 or kind not in ("jit", "onnx") or row.get("status") != "completed"
+                or not lw_task(row.get("evaluation", {}).get("task", ""))
+                or row.get("telemetry_status") != "complete" or row.get("missing_required_signals") != []
+                or not row.get("metric_availability", {}).get("max_abs_action_error", {}).get("complete")
+                or not checkpoint or not receipt.get("path") or not re.fullmatch("[0-9a-f]{64}", receipt.get("sha256", ""))
+                or deployment.get("kind") != kind or artifact.get("kind") != kind
+                or not re.fullmatch("[0-9a-f]{64}", artifact.get("sha256", ""))
+                or deployment.get("artifact_sha256") != artifact["sha256"]
+                or type(peak) not in (float, int) or type(limit) not in (float, int) or not 0 <= peak <= limit <= 1e-5):
+            raise ProfileError("incomplete or mixed LW deployment evaluation")
+        kinds.add(kind)
+        policies.add((checkpoint, artifact["sha256"], receipt["sha256"]))
+        checkpoints.add(checkpoint)
+        scenarios.add((row["evaluation"]["task"], row.get("physics"), row.get("scenario_sha256")))
+    if (len(kinds) != 1 or one_policy and len(policies) != 1
+            or not one_policy and (len(checkpoints) != len(results) or len(scenarios) != 1)):
+        raise ProfileError("use one artifact kind, one matched scenario per comparison and one policy per assessment")
+
+
+def require_lw_runtime():
+    """Check the actual import target before importing RSL-RL or launching physics."""
+    import sys
+    from importlib import metadata, util
+
+    try:
+        distribution = metadata.distribution("rsl-rl-lib-extras")
+        spec = util.find_spec("rsl_rl")
+        if (sys.version_info[:2] == (3, 12) and metadata.version("isaaclab").startswith("52.2.")
+                and distribution.version.startswith("6.") and spec and spec.origin
+                and Path(spec.origin).resolve() == distribution.locate_file("rsl_rl/__init__.py").resolve()):
+            return
+    except metadata.PackageNotFoundError as exc:
+        raise ValueError(f"missing LW Native dependency: {exc}") from exc
+    raise ValueError("use Python 3.12 with Isaac Lab 3.1 and official RSL-RL 6.x")
+
+
 def _match_values(choices: list[str], actual: str) -> tuple[bool, int]:
     lowered = {choice.casefold() for choice in choices}
     if actual.casefold() in lowered:
@@ -286,6 +404,8 @@ def _match_values(choices: list[str], actual: str) -> tuple[bool, int]:
 
 def profile_matches(profile: dict[str, Any], backend: str, algorithm: str, runner: str) -> bool:
     """Return whether an unresolved profile matches an exact identity."""
+    if backend == "rsl_rl":
+        algorithm, runner = class_name(algorithm), class_name(runner)
     match = profile["match"]
     return all(
         _match_values(match[key], value)[0]
@@ -304,6 +424,8 @@ def match_profile(
     runner: str,
 ) -> dict[str, Any]:
     """Select the most specific matching profile."""
+    if backend == "rsl_rl":
+        algorithm, runner = class_name(algorithm), class_name(runner)
     candidates: list[tuple[int, str, dict[str, Any]]] = []
     for profile in registry["profiles"]:
         score = 0

@@ -4,11 +4,11 @@ set -euo pipefail
 terrain=Flat
 kind=Amp
 project=LW_leg_locomotion_amp
-if [[ ${1:-} == --command-amp ]]; then
-    kind=CommandAmp
-    project=LW_leg_locomotion_command_amp
-    shift
-fi
+case ${1:-} in
+    --command-amp) kind=CommandAmp; project=LW_leg_locomotion_command_amp; shift ;;
+    --amp-dwaq) kind=Amp-Dwaq; project=LW_leg_locomotion_amp_dwaq; shift ;;
+    --amp-roa) kind=Amp-Roa; project=LW_leg_locomotion_amp_roa; shift ;;
+esac
 
 train_args=()
 while (( $# )); do
@@ -20,6 +20,7 @@ while (( $# )); do
         --terrain=*|--physics=*|--velocity=*|--rsi-probability=*|--rsi-path=*)
             option=${1%%=*}
             value=${1#*=} ;;
+        --rsi-*) echo "Unknown RSI option: $1" >&2; exit 2 ;;
         *) train_args+=("$1"); shift; continue ;;
     esac
     case "$option" in
@@ -30,16 +31,16 @@ while (( $# )); do
                 *) echo "Expected --physics ovphysx or newton_mjwarp" >&2; exit 2 ;;
             esac ;;
         --velocity)
+            if [[ $kind == Amp-Dwaq ]]; then
+                echo "AMP-DWAQ always estimates velocity through its VAE" >&2
+                exit 2
+            fi
             case "$value" in
                 on|true) train_args+=(agent.use_velocity_estimation=true) ;;
                 off|false) train_args+=(agent.use_velocity_estimation=false) ;;
                 *) echo "Expected --velocity on or off" >&2; exit 2 ;;
             esac ;;
         --rsi-*)
-            if [[ $kind != CommandAmp ]]; then
-                echo "RSI overrides only apply to CommandAMP" >&2
-                exit 2
-            fi
             case "$option" in
                 --rsi-probability) train_args+=("agent.amp_rsi_probability=$value") ;;
                 --rsi-path) train_args+=("agent.amp_rsi_path=\"$value\"") ;;

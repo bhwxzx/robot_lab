@@ -88,6 +88,12 @@ def _validate_manifest(manifest: dict, path: Path) -> dict:
                 inputs = result["inputs"]
                 if inputs["checkpoint"] != contract["checkpoint"] or inputs["effective_config"] != contract["effective_config"]:
                     raise ValueError("batch checkpoint/config binding mismatch")
+                requested = planned[case["attempt_id"]]
+                if inputs["resource_mode"]["video_requested"] != requested["video"]:
+                    raise ValueError("batch video binding mismatch")
+                if (inputs["artifact"]["kind"] != requested.get("artifact_kind", "native")
+                        or inputs.get("export_receipt") != requested.get("export_receipt")):
+                    raise ValueError("batch deployment binding mismatch")
                 identity_ref = inputs["run_identity"]
                 if {"path": identity_ref["path"], "sha256": identity_ref["file_sha256"]} != contract["run_identity"]:
                     raise ValueError("batch training context mismatch")
@@ -129,8 +135,14 @@ def render_report(manifest: dict, directory: Path) -> str:
             outputs = link(case["result"]["path"], directory, "结果")
             if result["outputs"]["video"]:
                 outputs += " / " + link(result["outputs"]["video"]["path"], directory, "视频")
+                if video := result.get("video"):
+                    outputs += f"（{video['frames']} 帧，{video['fps']:g} FPS，需抽查机器人是否在画面内）"
             metrics = {k: result.get("metrics", {}).get(k, "unavailable") for k in ("tracking_xy_rmse", "tracking_yaw_rmse", "termination_rate", "max_joint_velocity_utilization", "max_tilt")}
-            details += [f"- `{case['attempt_id']}` 指标：`{json.dumps(metrics, ensure_ascii=False, sort_keys=True)}`"]
+            kind = result["inputs"]["artifact"]["kind"]
+            if "export_receipt" in result["inputs"]:
+                provenance.add(("导出收据", result["inputs"]["export_receipt"]["path"]))
+                metrics["max_abs_action_error"] = result["metrics"]["max_abs_action_error"]
+            details += [f"- `{case['attempt_id']}` 使用 {kind}，指标为 `{json.dumps(metrics, ensure_ascii=False, sort_keys=True)}`"]
         if case.get("console"):
             outputs += " / " + link(case["console"]["path"], directory, "日志")
         lines.append(f"| {case['attempt_id']} | {case['status']} | {contract['scenario_id']}，{contract['duration_steps']} / {contract['num_envs']} / {contract['seed']} | {telemetry} | {outputs} |")

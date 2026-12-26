@@ -133,6 +133,9 @@ def main(argv: list[str]) -> None:
     cfg, agent = resolve_task_config(args.task, args.agent, play_mode=not args.train_env_cfg)
     if hasattr(agent, "resolve_amp_policy"):
         agent.resolve_amp_policy()
+    if hasattr(cfg, "amp_rsi"):
+        # Play never loads reference data, even with --train_env_cfg or a training override.
+        cfg.amp_rsi = None
     agent = cli_args_rsl_rl.update_rsl_rl_cfg(agent, args)
     cfg.seed = agent.seed
     pre_launch_video_config(cfg, args)

@@ -87,6 +87,23 @@ class OnnxExportContractTests(unittest.TestCase):
             with self.assertRaises(InvalidArgument):
                 session.run(["actions"], {"obs": samples.numpy()})
 
+    def test_static_opset18_is_self_contained_and_unsimplified(self):
+        import onnx
+        import onnxruntime as ort
+
+        contract = ONNX_EXPORT.get_onnx_export_contract(ONNX_EXPORT.STATIC_BATCH_1_OPSET18)
+        data, evidence = ONNX_EXPORT.export_onnx_bytes(self.model, self.example, contract=contract)
+        model = onnx.load_from_string(data)
+        self.assertEqual(next(o.version for o in model.opset_import if not o.domain), 18)
+        self.assertFalse(any(weight.external_data for weight in model.graph.initializer))
+        self.assertEqual(evidence["input_shape"], [1, 4])
+        self.assertIsNone(evidence["simplifier_check"])
+        session = ort.InferenceSession(data, providers=["CPUExecutionProvider"])
+        out = session.run(["actions"], {"obs": self.example.numpy()})[0]
+        self.torch.testing.assert_close(self.torch.from_numpy(out), self.model(self.example))
+        with self.assertRaises(ValueError):
+            ONNX_EXPORT.validate_onnx_export_contract(dict(contract, simplified=True))
+
     def test_dynamic_profile_preserves_batch_support(self) -> None:
         contract = ONNX_EXPORT.get_onnx_export_contract(ONNX_EXPORT.DYNAMIC_BATCH)
         with tempfile.TemporaryDirectory() as temporary:

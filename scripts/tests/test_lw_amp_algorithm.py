@@ -23,13 +23,15 @@ from robot_lab.tasks.manager_based.locomotion.velocity.mdp.rewards import feet_d
 from robot_lab.tasks.manager_based.locomotion.velocity.mdp.symmetry.lw_leg import compute_amp_symmetric_states
 
 
-def build(rough=False, inference=False, *, command=False, velocity=True, rsi=0.0, manager=None):
-    cfg = LWRoughAmpRunnerCfg() if rough else LWFlatAmpRunnerCfg()
-    if command:
-        cfg = LWFlatCommandAmpRunnerCfg()
-        cfg.amp_rsi_probability = rsi
-    cfg.use_velocity_estimation = velocity
-    cfg.resolve_amp_policy()
+def build(rough=False, inference=False, *, command=False, velocity=True, rsi=0.0, manager=None, reset=None, cfg=None):
+    if cfg is None:
+        cfg = LWRoughAmpRunnerCfg() if rough else LWFlatAmpRunnerCfg()
+        if command:
+            cfg = LWFlatCommandAmpRunnerCfg()
+    cfg.amp_rsi_probability = rsi
+    if hasattr(cfg, "resolve_amp_policy"):
+        cfg.use_velocity_estimation = velocity
+        cfg.resolve_amp_policy()
     cfg.device = "cpu"
     if inference:
         cfg.amp_motion_files = ["/nonexistent/actor-only/*.txt"]
@@ -37,14 +39,16 @@ def build(rough=False, inference=False, *, command=False, velocity=True, rsi=0.0
         "policy": torch.randn(4, 390), "critic": torch.randn(4, 480),
         "amp": torch.randn(4, 28 if command else 22),
     }, batch_size=[4])
-    if rough:
+    if cfg.critic.privileged_dim:
+        obs["privileged"] = torch.randn(4, cfg.critic.privileged_dim)
+    if cfg.critic.terrain_dim:
         obs["terrain"] = torch.randn(4, 187)
     if command:
         obs["amp_command"] = torch.tensor([[0., 0., 0.], [.5, 0., .1], [-.1, 0., -.3], [.8, 0., -.35]])
         obs["policy"][:, -39:][:, 6:9] = obs["amp_command"]
     env = SimpleNamespace(
         get_observations=lambda: obs, cfg={}, num_actions=10, num_envs=4,
-        unwrapped=SimpleNamespace(step_dt=0.02, observation_manager=manager),
+        unwrapped=SimpleNamespace(step_dt=0.02, observation_manager=manager, amp_rsi=reset),
     )
     with contextlib.redirect_stdout(io.StringIO()):
         runner = create_rsl_rl_runner(env, cfg, inference=inference)

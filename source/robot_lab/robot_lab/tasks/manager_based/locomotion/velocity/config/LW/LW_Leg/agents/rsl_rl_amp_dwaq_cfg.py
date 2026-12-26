@@ -1,36 +1,47 @@
-from importlib.resources import files
+# SPDX-License-Identifier: BSD-3-Clause
+"""LW Leg AMP with DWAQ on native RSL-RL."""
 
 from isaaclab.utils import configclass
-from isaaclab_rl.rsl_rl import RslRlSymmetryCfg
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg
 
+from robot_lab.utils.wrappers.rsl_rl.rl_amp_cfg import RslRlAmpCriticCfg
 from robot_lab.utils.wrappers.rsl_rl.rl_amp_dwaq_cfg import (
+    RslRlAlgorithmAmpDwaqCfg,
     RslRlOnPolicyRunnerAmpDwaqCfg,
-    RslRlActorCriticAmpDwaqCfg,
-    RslRlAlgorithmAmpDwaqCfg
 )
+from robot_lab.utils.wrappers.rsl_rl.rl_dwaq_cfg import RslRlActorDwaqCfg
+
+from .rsl_rl_amp_cfg import LWAmpDefaults
+
 
 @configclass
-class LWRoughAmpDwaqRunnerCfg(RslRlOnPolicyRunnerAmpDwaqCfg):
+class LWRoughAmpDwaqRunnerCfg(LWAmpDefaults, RslRlOnPolicyRunnerAmpDwaqCfg):
     num_steps_per_env = 24
     max_iterations = 100000
     save_interval = 1000
     experiment_name = "LW_leg_rough_amp_dwaq"
+    compute_final_obs = True
     obs_groups = {
-        "policy": ["policy"],       
-        "critic": ["critic"],
-        "amp": ["amp"]    
+        "actor": ["policy"], "critic": ["critic", "privileged", "terrain"], "privileged": ["privileged"],
     }
-    policy = RslRlActorCriticAmpDwaqCfg(
-        init_noise_std=1.0,
-        actor_hidden_dims=[512, 256, 128],
-        critic_hidden_dims=[512, 256, 128],
-        state_dependent_std=False,
-        actor_obs_normalization=False,
-        critic_obs_normalization=False,
-        activation="elu",
+
+    actor = RslRlActorDwaqCfg(
+        frame_dim=39,
+        history_length=10,
         vae_hidden_dims=[128, 64],
-        latent_dim=16, # 环境参数隐变量
-        velocity_dim=3, # 显示监督速度维度
+        logvar_range=(-10.0, 10.0),
+        latent_dim=16,
+        velocity_dim=3,
+        hidden_dims=[512, 256, 128],
+        activation="elu",
+        obs_normalization=False,
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(
+            init_std=1.0, std_type="scalar", std_range=(1.0e-6, 1.0e3)
+        ),
+    )
+    critic = RslRlAmpCriticCfg(
+        history_length=10, frame_dim=48, privileged_dim=15, terrain_dim=187,
+        hidden_dims=[512, 256, 128], activation="elu", obs_normalization=False,
     )
     algorithm = RslRlAlgorithmAmpDwaqCfg(
         value_loss_coef=1.0,
@@ -41,37 +52,21 @@ class LWRoughAmpDwaqRunnerCfg(RslRlOnPolicyRunnerAmpDwaqCfg):
         num_mini_batches=4,
         learning_rate=1.0e-3,
         schedule="adaptive",
+        learning_rate_range=(1.0e-5, 1.0e-2),
+        learning_rate_factor=1.5,
+        kl_threshold_factor=2.0,
         gamma=0.99,
         lam=0.95,
         desired_kl=0.01,
         max_grad_norm=1.0,
-        vae_beta=1.0, # vae系数
-        obs_dim=41,   # 本体感知的观测维度
-        symmetry_cfg=RslRlSymmetryCfg(
-            use_data_augmentation=True,
-            use_mirror_loss=True,
-            mirror_loss_coeff=0.2,
-            data_augmentation_func="robot_lab.tasks.manager_based.locomotion.velocity.mdp.symmetry.lw_leg:compute_symmetric_states"
-        ),
+        vae_beta=1.0,
+        vae_learning_rate=1.0e-3,
     )
-    amp_history_length=10
-    amp_discr_hidden_dims=[1024, 512, 256]
-    # The heading-velocity release requires the 6:28 feature projection in the new AMP loader.
-    amp_motion_files = [
-        str(files("robot_lab").joinpath(
-            "datasets", "LW", "lw_grid153_125hz_tracking_002_heading_velocity", "motion_amp_expert", "motion_*.txt"
-        ))
-    ]
-    amp_num_preload_transitions=200000
-    amp_replay_buffer_size=100000
-    disc_learning_rate=1.0e-4
-    amp_reward_coef=2.0
-    amp_task_reward_lerp=0.7
+
 
 @configclass
 class LWFlatAmpDwaqRunnerCfg(LWRoughAmpDwaqRunnerCfg):
-
     max_iterations = 50000
     experiment_name = "LW_leg_flat_amp_dwaq"
-    amp_reward_coef=2.0
-    amp_task_reward_lerp=0.4
+    obs_groups = {"actor": ["policy"], "critic": ["critic", "privileged"], "privileged": ["privileged"]}
+    critic = LWRoughAmpDwaqRunnerCfg().critic.replace(terrain_dim=0)

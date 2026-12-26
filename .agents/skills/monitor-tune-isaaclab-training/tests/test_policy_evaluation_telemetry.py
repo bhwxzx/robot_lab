@@ -23,6 +23,21 @@ SPEC.loader.exec_module(MODULE)
 
 
 class SignalLedgerTests(unittest.TestCase):
+    def test_deployment_signals_are_additional_and_independently_required(self):
+        required = set(MODULE.DEPLOYMENT_SIGNALS)
+        self.assertEqual(required, {"native_action", "action_error", "max_abs_action_error_all_envs"})
+        self.assertTrue(required.isdisjoint(MODULE.TELEMETRY_SIGNALS))
+        ledger = MODULE.SignalLedger(dict.fromkeys(required, 1), required_signals=required)
+        self.assertFalse(ledger.report()["signals"]["native_action"]["complete"])
+        self.assertEqual(set(ledger.report()["missing_required_signals"]), required)
+
+    def test_native_roa_always_requires_joint_and_body_signals(self):
+        for runner in ("RoaRunner", "robot_lab.rl.runners.roa_runner:RoaRunner"):
+            self.assertTrue(MODULE.runner_requires_complete_telemetry(runner))
+            self.assertEqual(MODULE.required_signals_for_runner(runner), MODULE.AMP_ROA_REQUIRED_SIGNALS)
+            status = MODULE.telemetry_report(requested=False, runner=runner, ledger=None)
+            self.assertIn("applied_torque", status["missing_required_signals"])
+
     def test_one_signal_failure_does_not_hide_another_signal(self) -> None:
         ledger = MODULE.SignalLedger(
             {"joint_velocity": 1, "applied_torque": 1},

@@ -48,7 +48,8 @@ class RoaPPO(PPO):
         kl_threshold_factor, **kwargs,
     ):
         super().__init__(actor, critic, storage, **kwargs)
-        if self.rnd or self.use_mixed_precision or critic.obs_groups != ["critic"] or critic.obs_normalization:
+        dedicated = critic.obs_groups == ["critic"] or getattr(critic, "privileged_dim", None)
+        if self.rnd or self.use_mixed_precision or not dedicated or critic.obs_normalization:
             raise ValueError("LW ROA requires a dedicated unnormalized critic, full precision and no RND")
         if type(dagger_update_freq) is not int or dagger_update_freq <= 0:
             raise ValueError("dagger_update_freq must be a positive integer")

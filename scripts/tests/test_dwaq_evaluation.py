@@ -1,21 +1,18 @@
 """CPU checks for deterministic DWAQ velocity intervention and evidence binding."""
 from pathlib import Path
-import contextlib
-import io
 import json
 import sys
 import unittest
 
 import torch
-from tensordict import TensorDict
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "rsl_rl"))
 sys.path.insert(0, str(ROOT / "scripts/reinforcement_learning/rsl_rl"))
-from rsl_rl.modules.actor_critic_dwaq import ActorCriticDwaq
+from scripts.reinforcement_learning.rsl_rl.evaluation.diagnostics import capture_dwaq_diagnostics
+from scripts.tests.test_lw_dwaq_model import build_runner
 from policy_evaluation_telemetry import (
     BASE_REQUIRED_SIGNALS, DWAQ_DIAGNOSTIC_SIGNALS,
-    SignalLedger, capture_dwaq_diagnostics, telemetry_report,
+    SignalLedger, telemetry_report,
 )
 from policy_evaluation_evidence import build_scenario_contract, scenario_sha256, EvaluationEvidenceError
 
@@ -25,21 +22,14 @@ class DwaqEvaluationTests(unittest.TestCase):
         torch.manual_seed(42)
         torch.set_num_threads(1)
         self.actual = torch.tensor([[.1, -.2, .3], [.4, -.5, .6]])
-        self.obs = TensorDict({"policy": torch.randn(2, 5, 39), "critic": torch.randn(2, 42)}, [2])
+        runner, obs = build_runner("wheel-Dwaq")
+        self.obs = obs[:2].clone()
         self.obs["critic"][:, 39:42] = self.actual * 2
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.policy = ActorCriticDwaq(
-                self.obs, {"policy": ["policy"], "critic": ["critic"]}, 10,
-                actor_hidden_dims=[32], critic_hidden_dims=[32], vae_hidden_dims=[32, 16],
-                actor_obs_normalization=True,
-            )
-        # Nontrivial normalization makes an incorrectly post-normalization swap detectable.
-        self.policy.actor_obs_normalizer(torch.randn(50, 58) * 3 + 2)
-        self.policy.eval()
+        self.policy = runner.get_inference_policy()
 
     def test_original_action_exact_and_only_velocity_input_replaced(self):
         inputs = []
-        hook = self.policy.actor_obs_normalizer.register_forward_pre_hook(
+        hook = self.policy.mlp.register_forward_pre_hook(
             lambda module, args: inputs.append(args[0].detach().clone()))
         state = {k: v.clone() for k, v in self.policy.state_dict().items()}
         observations = {k: v.clone() for k, v in self.obs.items()}
@@ -54,8 +44,8 @@ class DwaqEvaluationTests(unittest.TestCase):
         torch.testing.assert_close(data["dwaq_estimated_velocity_b"], inputs[0][:, :3] / 2)
         with torch.inference_mode():
             torch.testing.assert_close(data["dwaq_estimated_velocity_action"],
-                                       self.policy.act_inference(self.obs), rtol=0, atol=0)
-            expected = self.policy.actor(self.policy.actor_obs_normalizer(inputs[1]))
+                                       self.policy(self.obs), rtol=0, atol=0)
+            expected = self.policy.mlp(inputs[1])
             torch.testing.assert_close(data["dwaq_true_velocity_action"], expected, rtol=0, atol=0)
         self.assertTrue(torch.equal(rng, torch.get_rng_state()))
         for k, v in state.items():
@@ -79,7 +69,7 @@ class DwaqEvaluationTests(unittest.TestCase):
             with self.subTest(scale=scale), self.assertRaises(ValueError):
                 capture_dwaq_diagnostics(self.policy, self.obs, self.actual, scale)
         with torch.no_grad():
-            self.policy.encode_mean_vel.bias[0] = float("nan")
+            self.policy.vae.velocity_mean.bias[0] = float("nan")
         with self.assertRaises(ValueError):
             capture_dwaq_diagnostics(self.policy, self.obs, self.actual, 2.)
 

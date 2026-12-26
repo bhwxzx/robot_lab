@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from evidence_provenance import require_source_path
+from evidence_provenance import read_reference, require_source_path, validate_evaluator_source
 
 import argparse
 import hashlib
@@ -276,7 +276,33 @@ def expected_tensor_contract(runner: str, algorithm: str | None = None) -> dict[
     }
 
 
+def _native_lw(identity):
+    from algorithm_profiles import lw_task
+
+    # Only the historical Kit runners can use the old LW tensor descriptions.
+    return lw_task(identity.get("task", "")) and identity["runner"] not in {
+        "OnPolicyRunnerAmp", "OnPolicyRunnerAmpROA", "OnPolicyRunnerROA", "OnPolicyRunnerDwaq"
+    }
+
+
+def _lw_contract(identity, config):
+    from evaluation.contracts import saved_contract
+
+    if identity["version"] != 2 or config["version"] != 2:
+        raise PolicyExportEvidenceError("LW export requires context and config version 2")
+    try:
+        return saved_contract(identity, config)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise PolicyExportEvidenceError(f"invalid LW deployment contract: {exc}") from exc
+
+
+def _ref(value):
+    return {key: value[key] for key in ("path", "sha256")}
+
+
 def _matches_tensor_contract(contract: Any, identity: dict, effective_config: dict) -> bool:
+    if _native_lw(identity):
+        return canonical_json(contract) == canonical_json(_lw_contract(identity, effective_config))
     runner, algorithm = identity["runner"], identity["algorithm"]
     if contract == expected_tensor_contract(runner, algorithm):
         return True
@@ -414,6 +440,9 @@ def _evaluation_references(
     run_id: str,
     runner: str,
     checkpoint: dict[str, Any],
+    identity: dict,
+    identity_reference: dict,
+    config_reference: dict,
 ) -> list[dict[str, Any]]:
     if not paths:
         raise PolicyExportEvidenceError(
@@ -425,11 +454,31 @@ def _evaluation_references(
         if path in seen:
             raise PolicyExportEvidenceError("duplicate evaluation result path")
         seen.add(path)
+        result = _load_json(path, label="evaluation result")
+        if _native_lw(identity):
+            from algorithm_profiles import check_deployment_controller, check_lw_identity
+
+            inputs = result.get("inputs", {})
+            context = inputs.get("run_identity", {})
+            if (result.get("version") != 3 or result.get("status") != "completed"
+                    or result.get("artifact") != "native" or inputs.get("artifact", {}).get("kind") != "native"
+                    or "export_receipt" in inputs or "deployment" in result or "physics_steps" not in result
+                    or result.get("telemetry_status") != "complete"
+                    or result.get("algorithm") != check_lw_identity(identity)[1]
+                    or inputs.get("effective_config") != _ref(config_reference)
+                    or context.get("path") != identity_reference["path"]
+                    or context.get("file_sha256") != identity_reference["sha256"]):
+                raise PolicyExportEvidenceError("LW selection requires a bound Native evaluation")
+            try:
+                check_deployment_controller(inputs["scenario"]["contract"]["scenario_overrides"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise PolicyExportEvidenceError(str(exc)) from exc
         try:
             validate_evaluation_bundle(path)
         except EvaluationEvidenceError as exc:
             raise PolicyExportEvidenceError(str(exc)) from exc
-        result = _load_json(path, label="evaluation result")
+        if result != _load_json(path, label="evaluation result"):
+            raise PolicyExportEvidenceError("evaluation changed during validation")
         evaluation = result.get("evaluation", {})
         inputs = result.get("inputs", {})
         if (
@@ -474,7 +523,7 @@ def record_checkpoint_selection(
     effective_config_path: Path,
     effective_config_sha256: str,
     evaluation_result_paths: list[Path],
-    tensor_contract: dict[str, Any],
+    tensor_contract: dict[str, Any] | str,
     output_path: Path,
 ) -> dict[str, Any]:
     """Write one immutable receipt after an explicit user checkpoint choice."""
@@ -509,10 +558,17 @@ def record_checkpoint_selection(
         expected_sha256=effective_config_sha256,
         run_identity=identity,
     )
+    from algorithm_profiles import lw_task
+
+    if lw_task(identity["task"]) and not _native_lw(identity):
+        raise PolicyExportEvidenceError("historical LW selections are read-only")
+    if tensor_contract == "auto" and _native_lw(identity):
+        tensor_contract = _lw_contract(identity, effective_config)
     if not _matches_tensor_contract(tensor_contract, identity, effective_config):
         raise PolicyExportEvidenceError("approved tensor contract does not match runner")
     evaluation_references = _evaluation_references(
         evaluation_result_paths,
+        identity=identity, identity_reference=identity_reference, config_reference=effective_reference,
         task=identity["task"],
         run_id=identity["run_id"],
         runner=identity["runner"],
@@ -637,6 +693,7 @@ def validate_checkpoint_selection(
         raise PolicyExportEvidenceError("selection evaluation references are missing")
     evaluations = _evaluation_references(
         [Path(item.get("path", "")) for item in evaluation_values if isinstance(item, dict)],
+        identity=identity, identity_reference=identity_reference, config_reference=config_reference,
         task=identity["task"],
         run_id=identity["run_id"],
         runner=identity["runner"],
@@ -722,7 +779,11 @@ def preflight_export(
         "reset_contract": reset_contract,
         "actor_input_order": tensor_contract["actor_input_order"],
     }
-    if supplied_contract != tensor_contract:
+    from algorithm_profiles import lw_task
+
+    if lw_task(task) and not _native_lw(selection["run_identity"]["document"]):
+        raise PolicyExportEvidenceError("historical LW exports are read-only")
+    if any(tensor_contract.get(k) != v for k, v in supplied_contract.items()):
         raise PolicyExportEvidenceError("export tensor contract differs from selection")
     try:
         onnx_export_contract = get_onnx_export_contract(onnx_export_profile)
@@ -753,6 +814,8 @@ def preflight_export(
         or max_abs_action_error < 0
     ):
         raise PolicyExportEvidenceError("max_abs_action_error must be finite and non-negative")
+    if lw_task(task) and max_abs_action_error > 1e-5:
+        raise PolicyExportEvidenceError("LW parity tolerance must be at most 1e-5")
     if seed != selection["run_identity"]["document"]["seed"]:
         raise PolicyExportEvidenceError("export seed does not match run identity")
     repo_root = Path(
@@ -1119,6 +1182,59 @@ def _validate_parity(
         raise PolicyExportEvidenceError("JIT and ONNX parity shapes differ")
 
 
+def _validate_lw_export(receipt, selection):
+    from capture_effective_training_config import lw_replay_options
+    from evaluation.contracts import MAX_ERROR
+
+    identity = selection["run_identity"]["document"]
+    inputs = receipt["inputs"]
+    config = read_reference(_ref(inputs["effective_config"]))
+    _, physics, _ = lw_replay_options(identity, config)
+    validate_evaluator_source(identity, inputs["export_source"], deployment=True)
+    tensor = selection["tensor_contract"]
+    contract = inputs["parity_contract"]
+    parity = receipt["parity"]
+    graph = receipt["onnx_export"]
+    limit = contract["max_abs_action_error"]
+    width, actions = tensor["input_width"], tensor["output_width"]
+    if (receipt["export"]["algorithm"] != identity["algorithm"]
+            or receipt["export"]["physics"] != physics
+            or Path(inputs["checkpoint"]["path"]).parent != Path(config["log_directory"])
+            or contract["seed"] != identity["seed"] or limit > MAX_ERROR
+            or not 0 <= parity["native_device_to_cpu_max_abs_action_error"] <= limit
+            or graph["input_shape"][1:] != [width] or graph["output_shape"][1:] != [actions]
+            or graph["post_simplify_node_count"] < 1):
+        raise ValueError("export scope, graph or Native parity mismatch")
+    for row in parity["boundaries"]:
+        if (type(row["step"]) is not int or row["input_shape"] != [contract["num_envs"], width]
+                or row["output_shape"] != [contract["num_envs"], actions]):
+            raise ValueError("invalid LW boundary dimensions")
+    for kind in ("jit", "onnx"):
+        row = parity[kind]
+        if (row["input_shape"] != [parity["sample_count"], width]
+                or row["output_shape"] != [parity["sample_count"], actions]
+                or row["artifact_sha256"] != receipt["outputs"][kind]["sha256"]
+                or row["max_abs_action_error"] < 0):
+            raise ValueError(f"invalid {kind} parity binding")
+        _sha256(f"{kind} output digest", row["output_sha256"])
+
+
+def bound_artifact(reference, kind, checkpoint, identity_ref, config_ref):
+    """Resolve only a completed LW export that proves this exact input set."""
+    if kind not in ("jit", "onnx") or not isinstance(reference, dict) or set(reference) != {"path", "sha256"}:
+        raise PolicyExportEvidenceError("expected an LW JIT/ONNX export receipt reference")
+    path = Path(reference["path"])
+    _regular_file(path, label="LW export receipt", expected_sha256=reference["sha256"])
+    bundle = validate_export_bundle(path)
+    document = bundle["document"]
+    inputs = document["inputs"]
+    if (document["version"] != 5 or _ref(bundle["receipt"]) != reference
+            or _ref(inputs["checkpoint"]) != checkpoint or _ref(inputs["run_identity"]) != identity_ref
+            or _ref(inputs["effective_config"]) != config_ref):
+        raise PolicyExportEvidenceError("LW export does not match the evaluation inputs")
+    return _ref(bundle["outputs"][kind]), inputs
+
+
 def validate_export_bundle(
     receipt_path: Path,
     *,
@@ -1128,11 +1244,11 @@ def validate_export_bundle(
     receipt = _load_json(receipt_path, label="export receipt")
     version = receipt.get("version")
     if (
-        isinstance(version, bool)
-        or version not in (3, 4)
+        type(version) is not int
+        or version not in (4, 5)
         or receipt.get("status") != "completed"
     ):
-        raise PolicyExportEvidenceError("completed version-3 or version-4 export receipt required")
+        raise PolicyExportEvidenceError("completed version-4 or version-5 export receipt required")
     export = receipt.get("export")
     inputs = receipt.get("inputs")
     outputs = receipt.get("outputs")
@@ -1167,16 +1283,17 @@ def validate_export_bundle(
         raise PolicyExportEvidenceError("export effective config differs from selection")
     if inputs.get("tensor_contract") != selection["tensor_contract"]:
         raise PolicyExportEvidenceError("export tensor contract differs from selection")
-    if version == 4:
-        onnx_export_contract = _validate_receipt_onnx_contract(
-            inputs.get("onnx_export_contract")
-        )
-        _validate_onnx_export_evidence(
-            receipt.get("onnx_export"),
-            contract=onnx_export_contract,
-        )
+    if _native_lw(selection["run_identity"]["document"]) != (version == 5):
+        raise PolicyExportEvidenceError("LW Native export requires version 5")
+    onnx_export_contract = _validate_receipt_onnx_contract(inputs.get("onnx_export_contract"))
+    _validate_onnx_export_evidence(receipt.get("onnx_export"), contract=onnx_export_contract)
     parity_contract = _validate_parity_contract(inputs.get("parity_contract"))
     _validate_parity(receipt.get("parity"), contract=parity_contract)
+    if version == 5:
+        try:
+            _validate_lw_export(receipt, selection)
+        except (ValueError, OSError, KeyError, TypeError, IndexError) as exc:
+            raise PolicyExportEvidenceError(f"invalid LW export: {exc}") from exc
     repo_root = Path(
         selection["run_identity"]["document"]["source"]["repository_root"]
     )
@@ -1262,7 +1379,7 @@ def main() -> int:
                 effective_config_path=Path(args.effective_config),
                 effective_config_sha256=args.effective_config_sha256,
                 evaluation_result_paths=[Path(path) for path in args.evaluation_result],
-                tensor_contract=_parse_json_object(
+                tensor_contract="auto" if args.tensor_contract_json == "auto" else _parse_json_object(
                     args.tensor_contract_json,
                     label="tensor contract JSON",
                 ),

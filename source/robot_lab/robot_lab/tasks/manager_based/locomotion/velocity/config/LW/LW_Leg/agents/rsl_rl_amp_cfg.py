@@ -11,11 +11,62 @@ from robot_lab.utils.wrappers.rsl_rl.rl_amp_cfg import (
 )
 
 _DATASET = "lw_grid153_125hz_tracking_002_heading_velocity"
-_EXPERIMENTS = ("LW_leg_flat_amp", "LW_leg_rough_amp", "LW_leg_flat_command_amp")
+_EXPERIMENTS = (
+    "LW_leg_flat_amp", "LW_leg_rough_amp", "LW_leg_flat_command_amp",
+    "LW_leg_rough_amp_roa", "LW_leg_flat_amp_roa",
+)
+
+
+class AmpVelocityExperiment:
+    """Resolve the run name only for tasks with a switchable velocity head."""
+
+    def __post_init__(self):
+        self.resolve_amp_policy()
+
+    def resolve_amp_policy(self):
+        """Select the default experiment after overrides. Respect a custom experiment name."""
+        if type(self.use_velocity_estimation) is not bool:
+            raise ValueError("AMP use_velocity_estimation must be a boolean")
+        if hasattr(self.actor, "use_velocity_estimation"):
+            self.actor.use_velocity_estimation = self.use_velocity_estimation
+        base = self.experiment_name.removesuffix("_velocity")
+        if base in _EXPERIMENTS:
+            self.experiment_name = base + ("_velocity" if self.use_velocity_estimation else "")
+
+
+class LWAmpDefaults:
+    """Task settings shared by the regular, command, DWAQ and ROA variants."""
+
+    amp_dataset_version = _DATASET
+    amp_motion_files = [
+        str(files("robot_lab").joinpath("datasets", "LW", _DATASET, "motion_amp_expert", "motion_*.txt"))
+    ]
+    amp_stand_threshold: float = 0.1
+    amp_rsi_probability: float = 0.5
+    amp_rsi_dataset_version: str = _DATASET + "_rsi"
+    amp_rsi_path: str = ""  # Override the package directory in robot_lab.
+    amp_rsi_phase_balanced_sampling: bool = True
+    amp_rsi_cruise_only: bool = True
+    amp_rsi_ground_clearance: float = 0.001
+    amp_rsi_max_support_gap: float = 0.01
+    amp_rsi_max_resample_attempts: int = 3
+    amp_rsi_terrain_step_threshold: float = 0.03  # Smallest stair riser in the LW terrain mix (m).
+    amp_history_length = 10
+    amp_phase_balanced_sampling = True
+    amp_discr_hidden_dims = [1024, 512, 256]
+    amp_num_preload_transitions = 200000
+    amp_replay_buffer_size = 100000
+    disc_learning_rate = 1.0e-4
+    disc_weight_decay = (1.0e-4, 1.0e-2)
+    disc_grad_penalty = 10.0
+    disc_normalizer_epsilon = 1.0e-4
+    disc_normalizer_clip = 10.0
+    amp_reward_coef = 2.0
+    amp_task_reward_lerp = 0.3
 
 
 @configclass
-class LWRoughAmpRunnerCfg(RslRlOnPolicyRunnerAmpCfg):
+class LWRoughAmpRunnerCfg(AmpVelocityExperiment, LWAmpDefaults, RslRlOnPolicyRunnerAmpCfg):
     num_steps_per_env = 24
     max_iterations = 50000
     save_interval = 1000
@@ -63,33 +114,6 @@ class LWRoughAmpRunnerCfg(RslRlOnPolicyRunnerAmpCfg):
             ),
         ),
     )
-    amp_dataset_version = _DATASET
-    amp_motion_files = [
-        str(files("robot_lab").joinpath("datasets", "LW", _DATASET, "motion_amp_expert", "motion_*.txt"))
-    ]
-    amp_history_length = 10
-    amp_phase_balanced_sampling = True
-    amp_discr_hidden_dims = [1024, 512, 256]
-    amp_num_preload_transitions = 200000
-    amp_replay_buffer_size = 100000
-    disc_learning_rate = 1.0e-4
-    disc_weight_decay = (1.0e-4, 1.0e-2)
-    disc_grad_penalty = 10.0
-    disc_normalizer_epsilon = 1.0e-4
-    disc_normalizer_clip = 10.0
-    amp_reward_coef = 2.0
-    amp_task_reward_lerp = 0.3
-
-    def __post_init__(self):
-        self.resolve_amp_policy()
-
-    def resolve_amp_policy(self):
-        """Select the default experiment after overrides. Respect a custom experiment name."""
-        if type(self.use_velocity_estimation) is not bool:
-            raise ValueError("AMP use_velocity_estimation must be a boolean")
-        base = self.experiment_name.removesuffix("_velocity")
-        if base in _EXPERIMENTS:
-            self.experiment_name = base + ("_velocity" if self.use_velocity_estimation else "")
 
 
 @configclass
@@ -105,16 +129,6 @@ class LWFlatCommandAmpRunnerCfg(LWFlatAmpRunnerCfg):
     algorithm = LWRoughAmpRunnerCfg().algorithm.replace(
         class_name="robot_lab.rl.algorithms.command_amp_ppo:CommandAmpPPO"
     )
-    amp_stand_threshold: float = 0.1
-    # The CommandAMP reset hook is separate from ordinary AMP collection and Play.
-    amp_rsi_probability: float = 0.5
-    amp_rsi_dataset_version: str = _DATASET + "_rsi"
-    amp_rsi_path: str = ""  # Override the package directory in robot_lab.
-    amp_rsi_phase_balanced_sampling: bool = True
-    amp_rsi_cruise_only: bool = True
-    amp_rsi_ground_clearance: float = 0.001
-    amp_rsi_max_support_gap: float = 0.005
-    amp_rsi_max_resample_attempts: int = 3
     amp_num_preload_transitions = 0  # Windows are gathered from the selected clip during each AMP update.
 
 

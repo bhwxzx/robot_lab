@@ -16,6 +16,7 @@ from typing import Any
 import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
+from algorithm_profiles import check_lw_identity, class_name, lw_task
 from capture_run_identity import RunIdentityError, validate_run_identity
 
 
@@ -242,6 +243,89 @@ def _optional_scalar(root: Node, path: tuple[str, ...], *, label: str) -> Any:
     return _scalar_value(current, label=f"{label}.{'.'.join(path)}")
 
 
+def velocity_switch(root, *, label="agent config"):
+    """Read explicit boolean switches without constructing Python-tagged objects."""
+    flags = {}
+    fields = _mapping_items(root, label=label)
+    for group in ("", "actor", "policy"):
+        node = fields.get(group) if group else root
+        if not isinstance(node, MappingNode):
+            continue
+        if "use_velocity_estimation" not in _mapping_items(node, label=label):
+            continue
+        value = _required_scalar(node, ("use_velocity_estimation",), label=label)
+        if type(value) is not bool:
+            raise EffectiveConfigError("use_velocity_estimation must be boolean")
+        flags[group] = value
+    if len(set(flags.values())) > 1:
+        raise EffectiveConfigError("conflicting velocity estimation switches")
+    return next(iter(flags.values()), None)
+
+
+def lw_replay_options(identity, config):
+    """Recover the training entry point, physics and ordered overrides for the same task."""
+    import argparse
+    _, algorithm = check_lw_identity(identity)
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--agent", default="rsl_rl_cfg_entry_point")
+    parser.add_argument("--physics")
+    parsed, _ = parser.parse_known_args(identity["training"]["command"])
+    sources = config["source_files"]
+    env, _ = _parse_yaml(sources["environment"]["content_utf8"], label="env")
+    agent, _ = _parse_yaml(sources["agent"]["content_utf8"], label="agent")
+    physics = _required_scalar(env, ("sim", "physics", "class_type"), label="env")
+    if physics == "isaaclab_ov.physics.ovphysx_manager:OvPhysxManager":
+        backend = "ovphysx"
+    elif (physics == "isaaclab_newton.physics.newton_manager:NewtonManager"
+          and _required_scalar(env, ("sim", "physics", "solver_cfg", "solver_type"), label="env") == "mujoco_warp"):
+        backend = "newton_mjwarp"
+    else:
+        raise EffectiveConfigError("unsupported LW physics backend")
+    if parsed.physics and parsed.physics != backend:
+        raise EffectiveConfigError("training physics conflicts with saved config")
+    overrides = []
+    for token in identity["training"]["hydra_overrides"]:
+        if token.startswith(("physics=", "--physics=")):
+            if token.partition("=")[2] != backend:
+                raise EffectiveConfigError("physics override conflicts with saved config")
+        elif token.startswith(("agent.", "env.")) and "=" in token:
+            if not token.startswith("env.amp_rsi="):
+                overrides.append(token)
+        else:
+            raise EffectiveConfigError(f"unsupported native configuration override: {token}")
+    flag = velocity_switch(agent)
+    if algorithm in {"AmpPPO", "CommandAmpPPO", "RoaPPO", "AmpRoaPPO"}:
+        if flag is None:
+            raise EffectiveConfigError("missing saved velocity estimation mode")
+        key = "agent.actor.use_velocity_estimation" if algorithm == "RoaPPO" else "agent.use_velocity_estimation"
+        for token in overrides:
+            if token.partition("=")[0] in ("agent.use_velocity_estimation", "agent.actor.use_velocity_estimation"):
+                if token.partition("=")[2].lower() != str(flag).lower():
+                    raise EffectiveConfigError("velocity override conflicts with effective config")
+        if not any(t.startswith(key + "=") for t in overrides):
+            overrides.append(f"{key}={str(flag).lower()}")
+    return parsed.agent, backend, overrides
+
+
+def _check_classes(identity, root, runner, algorithm):
+    if not isinstance(algorithm, str) or not algorithm:
+        raise EffectiveConfigError("effective algorithm class must be a string")
+    # Retain the original exact runner binding for legacy snapshots.
+    fields = _mapping_items(root, label="agent")
+    native = (":" in str(runner) or ":" in algorithm or "actor" in fields or "student" in fields
+              or ("policy" not in fields and runner in ("OnPolicyRunner", "RoaRunner", "DistillationRunner")))
+    if not lw_task(identity["task"]) or not native:
+        if runner != identity["runner"]:
+            raise EffectiveConfigError("effective runner class does not match run_identity.runner")
+        return
+    try:
+        if (class_name(runner), class_name(algorithm)) != check_lw_identity(identity):
+            raise EffectiveConfigError("effective LW runner or algorithm mismatch")
+    except ValueError as exc:
+        raise EffectiveConfigError(str(exc)) from exc
+    velocity_switch(root)
+
+
 def _reward_inventory(rewards: Node) -> tuple[dict[str, Any], dict[str, Any]]:
     terms = _mapping_items(rewards, label="env.rewards")
     if not terms:
@@ -425,12 +509,7 @@ def capture_effective_config(
         raise EffectiveConfigError(
             "effective env/agent seed does not match run_identity.seed"
         )
-    if runner_class != run_identity["runner"]:
-        raise EffectiveConfigError(
-            "effective runner class does not match run_identity.runner"
-        )
-    if not isinstance(algorithm_class, str) or not algorithm_class:
-        raise EffectiveConfigError("effective algorithm class must be a string")
+    _check_classes(run_identity, agent_root, runner_class, algorithm_class)
     if experiment_name != log_directory.parent.name:
         raise EffectiveConfigError(
             "effective experiment_name does not match the run log directory"
@@ -608,10 +687,7 @@ def validate_effective_config_evidence(
     )
     if env_seed != run_identity["seed"] or agent_seed != run_identity["seed"]:
         raise EffectiveConfigError("effective config evidence seed mismatch")
-    if runner_class != run_identity["runner"]:
-        raise EffectiveConfigError("effective config evidence runner mismatch")
-    if not isinstance(algorithm_class, str) or not algorithm_class:
-        raise EffectiveConfigError("effective config evidence algorithm must be a string")
+    _check_classes(run_identity, agent_root, runner_class, algorithm_class)
     if experiment_name != log_directory.parent.name:
         raise EffectiveConfigError("effective config evidence experiment mismatch")
 

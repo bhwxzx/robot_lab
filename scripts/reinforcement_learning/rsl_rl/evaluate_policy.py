@@ -54,12 +54,10 @@ from policy_evaluation_evidence import (
 ORIGINAL_ARGV = tuple(sys.argv)
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-from isaaclab.app import AppLauncher
-
 import cli_args  # isort: skip
 
 
-parser = argparse.ArgumentParser(description=__doc__)
+parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
 parser.add_argument("--task", required=True, help="Exact registered training task")
 parser.add_argument(
     "--agent",
@@ -87,12 +85,13 @@ parser.add_argument("--allow_training_overlap", action="store_true")
 parser.add_argument("--follow_robot_camera", action="store_true")
 parser.add_argument(
     "--follow_camera_offset_json",
-    default="[3.0, 3.0, 2.0]",
+    default=None,
     help="World-frame camera eye offset from the selected robot",
 )
 parser.add_argument("--batch_id")
 parser.add_argument("--effective_config_reference_json")
 parser.add_argument("--scenario_evidence_reference_json")
+parser.add_argument("--export_receipt_reference_json", help="LW v5 export receipt path and SHA-256 as JSON")
 parser.add_argument("--telemetry_path")
 parser.add_argument("--telemetry_env_index", type=int, default=0)
 parser.add_argument("--telemetry_stride", type=int, default=1)
@@ -100,10 +99,15 @@ parser.add_argument("--num_envs", type=int, default=16)
 parser.add_argument("--seed", type=int, required=True)
 parser.add_argument("--require_idle_gpu", action="store_true")
 cli_args.add_rsl_rl_args(parser)
+lw_native = cli_args.lw_evaluation_args(parser, sys.argv[1:])
 if "-h" in ORIGINAL_ARGV or "--help" in ORIGINAL_ARGV:
     parser.print_help()
     raise SystemExit(0)
-AppLauncher.add_app_launcher_args(parser)
+if not lw_native:
+    parser.set_defaults(follow_camera_offset_json="[3.0, 3.0, 2.0]")
+    from isaaclab.app import AppLauncher
+
+    AppLauncher.add_app_launcher_args(parser)
 args_cli, hydra_args = parser.parse_known_args()
 args_cli.enable_cameras = not args_cli.no_video
 
@@ -171,6 +175,13 @@ def _assert_resource_mode() -> None:
 
 
 try:
+    if lw_native:
+        from algorithm_profiles import require_lw_runtime
+        from evaluation.native import check_request, evaluate_native
+
+        cli_args.check_lw_replay_args(args_cli)
+        check_request(args_cli, hydra_args)
+        require_lw_runtime()
     _assert_executor_identity()
     _assert_resource_mode()
     scenario_contract = build_scenario_contract(
@@ -200,14 +211,22 @@ try:
         batch_id=args_cli.batch_id,
         effective_config=json.loads(args_cli.effective_config_reference_json) if args_cli.effective_config_reference_json else None,
         scenario_evidence=json.loads(args_cli.scenario_evidence_reference_json) if args_cli.scenario_evidence_reference_json else None,
+        export_receipt=json.loads(args_cli.export_receipt_reference_json) if args_cli.export_receipt_reference_json else None,
     )
     _assert_gpu_idle(args_cli.device)
     evaluation_publisher = EvaluationPublisher(evaluation_plan)
     evaluation_publisher.__enter__()
-except (RuntimeError, EvaluationEvidenceError) as exc:
+except (RuntimeError, ValueError) as exc:
     print(f"ERROR: {exc}", file=sys.stderr)
     raise SystemExit(2) from exc
 atexit.register(evaluation_publisher.close)
+
+if lw_native:
+    try:
+        evaluate_native(args_cli, hydra_args, evaluation_plan, evaluation_publisher, ORIGINAL_ARGV)
+    finally:
+        evaluation_publisher.close()
+    raise SystemExit(0)
 
 sys.argv = [sys.argv[0]] + hydra_args
 app_launcher = AppLauncher(args_cli)

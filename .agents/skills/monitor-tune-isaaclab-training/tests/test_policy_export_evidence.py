@@ -375,7 +375,7 @@ class PolicyExportEvidenceTests(unittest.TestCase):
         self.assertEqual(validation["status"], "valid")
         self.assertFalse((plan.paths["export_dir"] / ".attempt").exists())
 
-    def test_legacy_version_3_receipt_remains_valid(self) -> None:
+    def test_legacy_version_3_receipt_is_rejected(self) -> None:
         plan = self.plan()
         receipt = self.receipt(plan)
         receipt["version"] = 3
@@ -384,9 +384,9 @@ class PolicyExportEvidenceTests(unittest.TestCase):
         with EXPORT.ExportPublisher(plan) as publisher:
             publisher.jit_work_path.write_bytes(b"jit")
             publisher.onnx_work_path.write_bytes(b"onnx")
-            publisher.publish(receipt)
-        validation = EXPORT.validate_export_bundle(plan.paths["receipt"])
-        self.assertEqual(validation["document"]["version"], 3)
+            with self.assertRaisesRegex(EXPORT.PolicyExportEvidenceError, "publication failed"):
+                publisher.publish(receipt)
+        self.assertFalse(any(plan.paths[k].exists() for k in ("jit", "onnx", "receipt")))
 
     def test_dynamic_batch_version_4_receipt_is_valid(self) -> None:
         plan = self.plan(onnx_export_profile="dynamic_batch")

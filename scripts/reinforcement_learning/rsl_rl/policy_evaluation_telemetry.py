@@ -10,6 +10,9 @@ from typing import Any
 
 CAPTURE_ERRORS = (AttributeError, KeyError, IndexError, TypeError, ValueError, RuntimeError)
 AMP_ROA_RUNNER = "OnPolicyRunnerAmpROA"
+DEPLOYMENT_SIGNALS = ("native_action", "action_error", "max_abs_action_error_all_envs")
+COMPLETE_RUNNERS = {AMP_ROA_RUNNER, "RoaRunner", "robot_lab.rl.runners.roa_runner:RoaRunner",
+                    "robot_lab.rl.runners.roa_runner.RoaRunner"}
 
 BASE_REQUIRED_SIGNALS = frozenset(
     {
@@ -128,8 +131,11 @@ class RoaSensorDelay:
         if type(step) is not int or step != self.last_step + 1:
             raise ValueError("ROA sensor delay must advance exactly once per policy step")
         original = observations["policy"]
-        if original.ndim != 3 or tuple(original.shape[1:]) != (10, 39):
-            raise ValueError("ROA sensor delay requires time-major [N,10,39] history")
+        shape = original.shape
+        if original.ndim == 2 and original.shape[1] in (390, 410):
+            original = original.reshape(len(original), 10, -1)
+        if original.ndim != 3 or original.shape[1] != 10 or original.shape[2] not in (39, 41):
+            raise ValueError("ROA sensor delay requires 10 time-major frames of width 39 or 41")
         if not torch.isfinite(original).all():
             raise ValueError("nonfinite ROA sensor delay input")
         fresh = original[:, -1].detach().clone()
@@ -154,7 +160,7 @@ class RoaSensorDelay:
         result = observations
         if self.delay_steps:
             result = observations.clone()
-            result["policy"] = self.history.clone()
+            result["policy"] = self.history.reshape(shape).clone()
         snapshot = {
             "roa_sensor_source_step": self.sources[:, :1].clone(),
             "roa_sensor_age_s": (step - self.sources[:, :1]).to(torch.float64) * self.step_dt,
@@ -462,13 +468,13 @@ def capture_roa_diagnostics(policy, observations, actual_velocity, velocity_scal
 
 
 def required_signals_for_runner(runner: str) -> frozenset[str]:
-    if runner == AMP_ROA_RUNNER:
+    if runner in COMPLETE_RUNNERS:
         return AMP_ROA_REQUIRED_SIGNALS
     return BASE_REQUIRED_SIGNALS
 
 
 def runner_requires_complete_telemetry(runner: str) -> bool:
-    return runner == AMP_ROA_RUNNER
+    return runner in COMPLETE_RUNNERS
 
 
 def _bounded_error(exc: BaseException) -> str:

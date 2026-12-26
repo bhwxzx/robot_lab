@@ -151,6 +151,23 @@ class RunIdentityTests(unittest.TestCase):
                 patch_evidence_path=patch_evidence_path,
             )
 
+    def test_class_qualifiers_are_not_path_identifiers(self):
+        identity = self.capture()
+        identity.update(algorithm="robot_lab.rl.algorithms.amp_roa_ppo:AmpRoaPPO",
+                        runner="robot_lab.rl.runners.roa_runner:RoaRunner")
+        identity.pop("identity_sha256")
+        identity["identity_sha256"] = MODULE._sha256_bytes(MODULE._canonical_json(identity).encode())
+        MODULE.validate_run_identity(identity)
+        for key in ("task", "host_id", "run_id"):
+            with self.assertRaises(MODULE.RunIdentityError):
+                if key == "host_id":
+                    self.capture(host_id=identity["runner"])
+                else:
+                    MODULE._validate_identifier(key, identity["runner"])
+        for bad in ("../bad:RoaRunner", "robot_lab.rl.runners.roa_runner::RoaRunner", "x:RoaRunner"):
+            with self.assertRaises(MODULE.RunIdentityError):
+                MODULE._validate_identifier("runner", bad)
+
     def test_clean_identity_is_deterministic_and_sorts_configs(self) -> None:
         first = self.capture()
         second = self.capture()

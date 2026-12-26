@@ -23,6 +23,7 @@ class RslRlAmpCriticCfg(RslRlMLPModelCfg):
     history_length: int = MISSING
     frame_dim: int = MISSING
     terrain_dim: int = MISSING
+    privileged_dim: int | None = None
 
 
 @configclass
@@ -33,19 +34,22 @@ class RslRlAlgorithmAmpCfg(RslRlPpoAlgorithmCfg):
 
 
 @configclass
-class RslRlOnPolicyRunnerAmpCfg(RslRlOnPolicyRunnerCfg):
-    """Motion data, discriminator and reward options supplied by each AMP task."""
+class RslRlAmpBaseRunnerCfg(RslRlOnPolicyRunnerCfg):
+    """Common AMP data and discriminator settings, independent of the policy encoder."""
 
-    actor: RslRlAmpActorCfg = MISSING
     critic: RslRlAmpCriticCfg = MISSING
-    algorithm: RslRlAlgorithmAmpCfg = MISSING
-    use_velocity_estimation: bool = MISSING
-    velocity_estimation_loss_coef: float = MISSING
-    velocity_lr_limits: tuple[float, float] = MISSING
-    velocity_lr_factor: float = MISSING
-    velocity_kl_factor: float = MISSING
     amp_dataset_version: str = MISSING
     amp_motion_files: list[str] = MISSING
+    amp_stand_threshold: float = MISSING
+    amp_rsi_probability: float = MISSING
+    amp_rsi_dataset_version: str = MISSING
+    amp_rsi_path: str = MISSING
+    amp_rsi_phase_balanced_sampling: bool = MISSING
+    amp_rsi_cruise_only: bool = MISSING
+    amp_rsi_ground_clearance: float = MISSING
+    amp_rsi_max_support_gap: float = MISSING
+    amp_rsi_max_resample_attempts: int = MISSING
+    amp_rsi_terrain_step_threshold: float = MISSING
     amp_history_length: int = MISSING
     amp_phase_balanced_sampling: bool = MISSING
     amp_num_preload_transitions: int = MISSING
@@ -58,3 +62,16 @@ class RslRlOnPolicyRunnerAmpCfg(RslRlOnPolicyRunnerCfg):
     disc_grad_penalty: float = MISSING
     disc_normalizer_epsilon: float = MISSING
     disc_normalizer_clip: float = MISSING
+
+
+@configclass
+class RslRlOnPolicyRunnerAmpCfg(RslRlAmpBaseRunnerCfg):
+    """Motion data, discriminator and reward options supplied by each AMP task."""
+
+    actor: RslRlAmpActorCfg = MISSING
+    algorithm: RslRlAlgorithmAmpCfg = MISSING
+    use_velocity_estimation: bool = MISSING
+    velocity_estimation_loss_coef: float = MISSING
+    velocity_lr_limits: tuple[float, float] = MISSING
+    velocity_lr_factor: float = MISSING
+    velocity_kl_factor: float = MISSING

@@ -120,6 +120,29 @@ def require_object(reference: dict, root: Path, kind: str) -> dict:
     return value
 
 
+def evaluator_paths(*, native_lw=False, deployment=False, video=False):
+    parent = Path("scripts/reinforcement_learning/rsl_rl")
+    skill = Path(".agents/skills/monitor-tune-isaaclab-training")
+    files = [parent / name for name in ("evaluate_policy.py", "policy_evaluation_evidence.py",
+                                        "policy_evaluation_telemetry.py", "cli_args.py")]
+    files += [skill / "scripts" / name for name in ("evidence_provenance.py", "capture_run_identity.py",
+                                                   "capture_effective_training_config.py", "run_evaluation_batch.py")]
+    if native_lw:
+        files += [parent / "evaluation" / f"{name}.py" for name in
+                  ("__init__", "commands", "diagnostics", "native", "policy", "telemetry", "velocity")]
+        files += [skill / "scripts" / name for name in ("algorithm_profiles.py", "prepare_evidence_layout.py",
+                                                       "summarize_evaluation_batch.py", "record_tuning_experience.py")]
+        files.append(skill / "references/algorithm-profiles.json")
+        if video:
+            files.append(parent / "evaluation/video.py")
+        if deployment or video:
+            files += [parent / "evaluation" / f"{name}.py" for name in
+                      ("artifacts", "contracts", "export", "parity")]
+            files += [skill / "scripts" / name for name in
+                      ("onnx_export_contract.py", "policy_export_evidence.py", "rsl_rl_export_policy.py")]
+    return files
+
+
 def capture_evaluator_source(root: Path, repo: Path, files: list[Path]) -> dict:
     """Preserve exact source bytes once, including authorized untracked helpers."""
     safe_path(repo)
@@ -133,7 +156,12 @@ def capture_evaluator_source(root: Path, repo: Path, files: list[Path]) -> dict:
     after = subprocess.check_output(["git", "-C", str(repo), "rev-parse", "HEAD"], text=True).strip()
     if before != after or any(digest((repo / f["path"]).read_bytes()) != f["sha256"] for f in captured):
         raise ValueError("evaluator source changed during capture")
-    return store_object(root, "source", {"version": 1, "repository_root": str(repo), "head": before, "files": captured})
+    version = 2 if any("/evaluation/" in item["path"] for item in captured) else 1
+    if any(item["path"].endswith("/evaluation/artifacts.py") for item in captured):
+        version = 3
+    if any(item["path"].endswith("/evaluation/video.py") for item in captured):
+        version = 4
+    return store_object(root, "source", {"version": version, "repository_root": str(repo), "head": before, "files": captured})
 
 
 def capture_scenario(identity: dict, contract: dict, source: dict) -> dict:
@@ -163,8 +191,14 @@ def validate_provenance(identity: dict, config_ref: dict, scenario_ref: dict, co
         raise ValueError("invalid scenario evidence")
     if scenario["contract"] != contract or any(scenario[f] != identity[f] for f in ("task", "run_id")):
         raise ValueError("scenario evidence scope or contract mismatch")
-    source = require_object(scenario["evaluator_source"], root, "source")
-    if source.get("version") != 1 or source.get("repository_root") != identity["source"]["repository_root"]:
+    validate_evaluator_source(identity, scenario["evaluator_source"], live=live)
+
+
+def validate_evaluator_source(identity, reference, *, live=False, deployment=False):
+    source = require_object(reference, run_root(identity), "source")
+    if deployment and source.get("version") != 3:
+        raise ValueError("LW deployment requires version 3 evaluator source")
+    if source.get("version") not in (1, 2, 3, 4) or source.get("repository_root") != identity["source"]["repository_root"]:
         raise ValueError("evaluator source scope mismatch")
     if not re.fullmatch(r"[0-9a-f]{40}", source.get("head", "")) or not source.get("files"):
         raise ValueError("evaluator source missing")
@@ -181,6 +215,13 @@ def validate_provenance(identity: dict, config_ref: dict, scenario_ref: dict, co
             safe_path(path)
             if digest(path.read_bytes()) != entry["sha256"]:
                 raise ValueError(f"live evaluator source drift: {relative}")
+    from algorithm_profiles import lw_task
+    if source["version"] in (2, 3, 4) or (live and lw_task(identity["task"])):
+        if source["version"] not in (2, 3, 4) or not lw_task(identity["task"]):
+            raise ValueError("LW evaluation requires version 2, 3 or 4 evaluator source")
+        files = evaluator_paths(native_lw=True, deployment=source["version"] == 3, video=source["version"] == 4)
+        if not {str(p) for p in files} <= seen:
+            raise ValueError("missing required LW evaluator source files")
     if live:
         required = {
             "scripts/reinforcement_learning/rsl_rl/evaluate_policy.py",

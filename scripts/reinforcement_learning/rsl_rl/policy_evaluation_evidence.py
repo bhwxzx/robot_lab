@@ -18,7 +18,8 @@ from typing import Any
 
 SKILL_SCRIPTS = Path(__file__).resolve().parents[3] / ".agents/skills/monitor-tune-isaaclab-training/scripts"
 sys.path.insert(0, str(SKILL_SCRIPTS))
-from evidence_provenance import require_source_path, validate_provenance
+from algorithm_profiles import check_lw_identity, class_name, lw_task
+from evidence_provenance import read_reference, require_source_path, validate_provenance
 
 
 SAFE_IDENTIFIER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
@@ -54,12 +55,12 @@ def validate_roa_velocity_mode(diagnostic: dict, config_ref: dict | None) -> boo
         if not enabled:
             raise EvaluationEvidenceError("disabled ROA velocity estimation requires effective-config evidence")
         return enabled
-    from capture_effective_training_config import _parse_yaml, _optional_scalar
+    from capture_effective_training_config import _parse_yaml, velocity_switch
     try:
         reference = _validate_reference(config_ref, label="ROA effective config")
         config = _load_json_object(Path(reference["path"]), label="ROA effective config")
         root, _ = _parse_yaml(config["source_files"]["agent"]["content_utf8"], label="ROA agent config")
-        configured = _optional_scalar(root, ("policy", "use_velocity_estimation"), label="ROA agent config")
+        configured = velocity_switch(root, label="ROA agent config")
         configured = True if configured is None else configured
         if type(configured) is not bool or configured != enabled:
             raise EvaluationEvidenceError("ROA velocity estimation mode differs from effective training config")
@@ -159,6 +160,9 @@ def validate_roa_sensor_delay(telemetry: dict, delay_steps: int) -> None:
     samples = telemetry.get("samples", [])
     if not samples:
         raise EvaluationEvidenceError("ROA sensor delay requires samples")
+    width = telemetry.get("roa_diagnostics", {}).get("frame_dim", 39)
+    if width not in (39, 41):
+        raise EvaluationEvidenceError("invalid ROA frame width")
     reset_step = 0
     for step, sample in enumerate(samples):
         if sample.get("step") != step or type(sample.get("done")) is not bool:
@@ -174,14 +178,14 @@ def validate_roa_sensor_delay(telemetry: dict, delay_steps: int) -> None:
             raise EvaluationEvidenceError("ROA sensor source step/age mismatch")
         for name in ("roa_fresh_policy_frame", "roa_delayed_policy_frame"):
             values = sample.get(name)
-            if (not isinstance(values, list) or len(values) != 39
+            if (not isinstance(values, list) or len(values) != width
                     or any(isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x) for x in values)):
                 raise EvaluationEvidenceError("invalid ROA sensor frame")
         fresh = sample["roa_fresh_policy_frame"]
         delayed = sample["roa_delayed_policy_frame"]
         source_frame = samples[source]["roa_fresh_policy_frame"]
         if (any(delayed[i] != source_frame[i] for i in ROA_SENSOR_COLUMNS)
-                or any(delayed[i] != fresh[i] for i in ROA_CURRENT_COLUMNS)):
+                or any(delayed[i] != fresh[i] for i in (*ROA_CURRENT_COLUMNS, *range(39, width)))):
             raise EvaluationEvidenceError("ROA sensor frame does not match source/current channels")
         if sample["done"]:
             reset_step = step + 1
@@ -472,6 +476,25 @@ class EvaluationPlan:
     batch_id: str | None = None
     effective_config: dict | None = None
     scenario_evidence: dict | None = None
+    export_receipt: dict | None = None
+    export_inputs: dict | None = None
+
+
+def _lw_deployment(kind, receipt, checkpoint, artifact, run_identity, config, scenario_ref, scenario):
+    from policy_export_evidence import bound_artifact
+
+    try:
+        if not scenario_ref or read_reference(read_reference(scenario_ref)["evaluator_source"])["version"] not in (3, 4):
+            raise ValueError("LW deployment requires version 3 or 4 evaluator source")
+        from algorithm_profiles import check_deployment_controller
+        check_deployment_controller(scenario["scenario_overrides"])
+        context = dict(path=run_identity["path"], sha256=run_identity["file_sha256"])
+        expected, inputs = bound_artifact(receipt, kind, checkpoint, context, config)
+        if expected != artifact:
+            raise ValueError("artifact does not match the selected export")
+        return inputs
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise EvaluationEvidenceError(str(exc)) from exc
 
 
 def preflight_evaluation(
@@ -494,6 +517,7 @@ def preflight_evaluation(
     batch_id: str | None = None,
     effective_config: dict | None = None,
     scenario_evidence: dict | None = None,
+    export_receipt: dict | None = None,
 ) -> EvaluationPlan:
     if artifact_kind not in {"native", "jit", "onnx"}:
         raise EvaluationEvidenceError("artifact_kind must be native, jit, or onnx")
@@ -547,11 +571,23 @@ def preflight_evaluation(
     if batch_id is not None:
         try:
             validate_provenance(identity, effective_config, scenario_evidence, scenario_contract, live=True)
+            if lw_task(task) and video_path is not None:
+                source = read_reference(scenario_evidence)["evaluator_source"]
+                if read_reference(source)["version"] != 4:
+                    raise ValueError("LW video requires version 4 evaluator source")
         except (ValueError, OSError, KeyError, TypeError) as exc:
             raise EvaluationEvidenceError(str(exc)) from exc
     elif identity["version"] != 1 or effective_config is not None or scenario_evidence is not None:
         raise EvaluationEvidenceError("new provenance requires a batch_id")
+    export_inputs = None
+    if lw_task(task) and artifact_kind != "native":
+        export_inputs = _lw_deployment(artifact_kind, export_receipt, checkpoint, artifact, run_identity,
+                                       effective_config, scenario_evidence, scenario_contract)
+    elif export_receipt is not None or (lw_task(task) and artifact != checkpoint):
+        raise EvaluationEvidenceError("unexpected export receipt or Native checkpoint mismatch")
     return EvaluationPlan(
+        export_receipt=export_receipt,
+        export_inputs=export_inputs,
         repo_root=repo_root,
         task=task,
         run_id=run_id,
@@ -698,6 +734,8 @@ class EvaluationPublisher:
             "telemetry": telemetry_reference,
             "video": video_reference,
         }
+        if lw_task(self.plan.task) and "physics_steps" in result:
+            validate_lw_video(published_result, telemetry, self.plan.scenario_contract)
         _write_new_json(result_work, published_result)
 
         sources_and_targets: list[tuple[Path, Path]] = []
@@ -779,7 +817,10 @@ def validate_evaluation_bundle(
         "result evaluation_id", evaluation.get("evaluation_id")
     )
     _validate_identifier("result candidate_id", evaluation.get("candidate_id"))
-    _validate_identifier("result runner", evaluation.get("runner"))
+    try:
+        _validate_identifier("result runner", class_name(evaluation.get("runner")))
+    except ValueError as exc:
+        raise EvaluationEvidenceError(str(exc)) from exc
     resource_mode = inputs.get("resource_mode")
     if not isinstance(resource_mode, dict):
         raise EvaluationEvidenceError("result resource mode is missing")
@@ -890,10 +931,71 @@ def validate_evaluation_bundle(
         if telemetry.get("inputs") != inputs:
             raise EvaluationEvidenceError("telemetry input binding mismatch")
 
+    native_lw = False
+    if lw_task(task):
+        if result["version"] == 3:
+            source = read_reference(inputs["scenario_evidence"])["evaluator_source"]
+            source_version = read_reference(source)["version"]
+            native_lw = source_version in (2, 3, 4)
+            if native_lw and output_references["video"] and source_version != 4:
+                raise EvaluationEvidenceError("LW video requires version 4 evaluator source")
+            if "physics_steps" in result and not native_lw:
+                raise EvaluationEvidenceError("LW Native result requires version 2, 3 or 4 evaluator source")
+        else:
+            native_lw = "physics_steps" in result
+        if native_lw:
+            try:
+                expected = check_lw_identity(loaded_identity)
+                if artifact["kind"] == "native":
+                    if artifact_reference != checkpoint or "export_receipt" in inputs or "deployment" in result:
+                        raise EvaluationEvidenceError("Native LW checkpoint binding mismatch")
+                else:
+                    export_inputs = _lw_deployment(artifact["kind"], inputs.get("export_receipt"), checkpoint,
+                                                   artifact_reference, bound_identity, inputs.get("effective_config"),
+                                                   inputs.get("scenario_evidence"), scenario_contract)
+                    deployment = result["deployment"]
+                    if (deployment["kind"] != artifact["kind"]
+                            or deployment["artifact_sha256"] != artifact["sha256"]
+                            or deployment["limit"] != export_inputs["parity_contract"]["max_abs_action_error"]
+                            or deployment["reference_device"] != resource_mode["device"]):
+                        raise EvaluationEvidenceError("deployment evidence differs from the bound export")
+                if ((result.get("runner"), result.get("algorithm")) != expected
+                        or class_name(evaluation["runner"]) != expected[0]
+                        or telemetry_reference is None
+                        or resource_mode.get("telemetry_stride") != 1
+                        or resource_mode.get("telemetry_env_index") != telemetry["environment_index"]
+                        or resource_mode.get("num_envs") != scenario_contract["num_envs"]
+                        or resource_mode["idle_gpu_required"] == resource_mode["training_overlap"]
+                        or result.get("seed") != scenario_contract["seed"]
+                        or result.get("duration_steps") != scenario_contract["duration_steps"]
+                        or result.get("scenario_id") != scenario_contract["scenario_id"]
+                        or result.get("artifact") != artifact["kind"]
+                        or result.get("scenario_sha256") != scenario["sha256"]
+                        or result.get("checkpoint_sha256") != checkpoint["sha256"]
+                        or result.get("checkpoint_path") != checkpoint["path"]
+                        or result.get("artifact_sha256") != artifact["sha256"]
+                        or result.get("artifact_path") != artifact["path"]):
+                    raise EvaluationEvidenceError("inconsistent LW Native binding")
+                if result["version"] == 3:
+                    from capture_effective_training_config import lw_replay_options
+                    config = read_reference(inputs["effective_config"])
+                    _, physics, _ = lw_replay_options(loaded_identity, config)
+                    if (result.get("physics") != physics
+                            or Path(checkpoint["path"]).parent != Path(config["log_directory"])):
+                        raise EvaluationEvidenceError("LW physics or checkpoint run mismatch")
+                validate_lw_transition_data(result, telemetry, scenario_contract)
+                validate_lw_video(result, telemetry, scenario_contract)
+            except (KeyError, TypeError, ValueError, IndexError) as exc:
+                raise EvaluationEvidenceError(str(exc)) from exc
+
+    if not native_lw and ("export_receipt" in inputs or "deployment" in result):
+        raise EvaluationEvidenceError("LW deployment evidence requires the Native evaluator")
+    action_key = "native_action" if native_lw and artifact["kind"] != "native" else "action"
     roa_mode = scenario_contract["scenario_overrides"].get("evaluation.roa_mode")
     if roa_mode is not None:
         from policy_evaluation_telemetry import roa_diagnostic_signals
-        if evaluation["runner"] != "OnPolicyRunnerROA" or artifact["kind"] != "native":
+        if ((not native_lw and artifact["kind"] != "native") or (result["algorithm"] not in {"RoaPPO", "AmpRoaPPO"}
+                if native_lw else evaluation["runner"] != "OnPolicyRunnerROA")):
             raise EvaluationEvidenceError("ROA diagnostics require native OnPolicyRunnerROA")
         if telemetry_reference is None:
             raise EvaluationEvidenceError("ROA diagnostics require telemetry")
@@ -922,7 +1024,7 @@ def validate_evaluation_bundle(
                 values = sample.get(name)
                 if not isinstance(values, list) or not values or any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in values):
                     raise EvaluationEvidenceError(f"invalid or missing ROA signal {name}")
-            if sample["action"] != sample[f"roa_{roa_mode}_action"]:
+            if sample[action_key] != sample[f"roa_{roa_mode}_action"]:
                 raise EvaluationEvidenceError("executed action differs from selected ROA branch")
         expected = len(range(0, scenario_contract["duration_steps"], resource_mode["telemetry_stride"]))
         if len(telemetry.get("samples", [])) != expected:
@@ -938,7 +1040,8 @@ def validate_evaluation_bundle(
     dwaq_mode = scenario_contract["scenario_overrides"].get("evaluation.dwaq_mode")
     if dwaq_mode is not None:
         from policy_evaluation_telemetry import DWAQ_DIAGNOSTIC_SIGNALS
-        if evaluation["runner"] != "OnPolicyRunnerDwaq" or artifact["kind"] != "native":
+        if ((not native_lw and artifact["kind"] != "native") or (result["algorithm"] not in {"DwaqPPO", "AmpDwaqPPO"}
+                if native_lw else evaluation["runner"] != "OnPolicyRunnerDwaq")):
             raise EvaluationEvidenceError("DWAQ diagnostics require native OnPolicyRunnerDwaq")
         if telemetry_reference is None:
             raise EvaluationEvidenceError("DWAQ diagnostics require telemetry")
@@ -960,7 +1063,7 @@ def validate_evaluation_bundle(
                 values = sample.get(name)
                 if not isinstance(values, list) or not values or any(not isinstance(x, (int, float)) or isinstance(x, bool) or not math.isfinite(x) for x in values):
                     raise EvaluationEvidenceError(f"invalid or missing DWAQ signal {name}")
-            if sample["action"] != sample[f"dwaq_{dwaq_mode}_action"]:
+            if sample[action_key] != sample[f"dwaq_{dwaq_mode}_action"]:
                 raise EvaluationEvidenceError("executed action differs from selected DWAQ branch")
         expected = len(range(0, scenario_contract["duration_steps"], resource_mode["telemetry_stride"]))
         if len(telemetry.get("samples", [])) != expected:
@@ -1370,3 +1473,219 @@ def validate_motion_physics(result, telemetry, scenario):
     expected_metrics = summarize_motion_physics(samples, telemetry["joint_effort_limits"], dt)
     if result.get("physics_window_metrics") != expected_metrics:
         raise EvaluationEvidenceError("motion physics metrics differ from telemetry")
+
+
+def validate_lw_video(result, telemetry, scenario):
+    """Bind the decoded, hashed video to the same pre-reset transitions and camera request."""
+    ref = result["outputs"]["video"]
+    mode = result["inputs"]["resource_mode"]
+    if ref is None:
+        if (mode.get("video_requested") or mode.get("follow_robot_camera") or "camera_offset_m" in mode
+                or result.get("video_path") or "video" in result or "video" in telemetry):
+            raise EvaluationEvidenceError("unexpected LW video metadata")
+        return
+    from evaluation.video import video_metadata
+
+    try:
+        if (mode["video_requested"] is not True or mode["follow_robot_camera"] is not True
+                or mode["idle_gpu_required"] is not True or mode["training_overlap"] is not False
+                or not re.fullmatch(r"cuda:\d+", mode["device"])
+                or scenario["num_envs"] != 1 or mode["num_envs"] != 1
+                or mode["telemetry_env_index"] != 0 or telemetry["environment_index"] != 0
+                or mode["telemetry_stride"] != 1 or result["video_path"] != ref["path"]):
+            raise EvaluationEvidenceError("inconsistent LW video resources")
+        expected = video_metadata(mode["camera_offset_m"], 1 / telemetry["step_dt_seconds"],
+                                  scenario["duration_steps"], ref["sha256"])
+        if (result["video"] != expected or telemetry["video"] != expected
+                or type(result["video"]["frames"]) is not int
+                or telemetry["sampling_phase"] != expected["sampling_phase"]):
+            raise EvaluationEvidenceError("LW video does not match the telemetry or file hash")
+    except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+        raise EvaluationEvidenceError(f"invalid LW video evidence: {exc}") from exc
+
+
+def validate_lw_transition_data(result, telemetry, scenario):
+    """Check the same physical and temporal invariants on a live result or an offline receipt."""
+    from policy_evaluation_telemetry import TELEMETRY_SIGNALS, ROA_SENSOR_DELAY_OPTION, ROA_FOOT_OPTION
+
+    duration = scenario["duration_steps"]
+    population = scenario["num_envs"]
+    total = duration * population
+    if (result.get("inputs") != telemetry.get("inputs")
+            or type(telemetry.get("environment_index")) is not int
+            or not 0 <= telemetry["environment_index"] < population):
+        raise EvaluationEvidenceError("invalid LW input or environment binding")
+    if (telemetry.get("stride") != 1 or telemetry.get("quaternion_order") != "xyzw"
+            or telemetry.get("sampling_phase") != "post_physics_pre_reset"
+            or len(telemetry.get("samples", [])) != duration or result.get("control_steps") != duration
+            or result.get("physics") not in ("ovphysx", "newton_mjwarp")
+            or result.get("physics_steps") != duration * 4
+            or result.get("physics_dt_s") != .005 or telemetry.get("step_dt_seconds") != .02):
+        raise EvaluationEvidenceError("invalid LW timing or transition count")
+    if (result.get("telemetry_status") != "complete" or telemetry.get("telemetry_status") != "complete"
+            or result.get("telemetry_required_for_complete_assessment") is not True
+            or telemetry.get("telemetry_required_for_complete_assessment") is not True
+            or telemetry.get("missing_required_signals") != [] or result.get("missing_required_signals") != []):
+        raise EvaluationEvidenceError("incomplete LW telemetry")
+    endings, timeouts = result.get("endings"), result.get("timeouts")
+    metrics = result.get("metrics", {})
+    if (type(endings) is not int or type(timeouts) is not int or not 0 <= timeouts <= endings <= total
+            or metrics.get("termination_rate") != (endings - timeouts) / total
+            or metrics.get("timeout_rate") != timeouts / total):
+        raise EvaluationEvidenceError("invalid LW termination totals")
+    limits = result.get("joint_limit_evidence", {})
+    jitter = result.get("body_jitter_evidence", {})
+    if (limits.get("sample_count") != total * 10 or jitter.get("step_dt_seconds") != telemetry["step_dt_seconds"]
+            or jitter.get("whole_run", {}).get("vertical_velocity", {}).get("sample_count") != total
+            or any(metrics.get(k) != v for report in (jitter, limits) for k, v in report["metrics"].items())):
+        raise EvaluationEvidenceError("LW joint or body statistics mismatch")
+    required = set(TELEMETRY_SIGNALS) | {"episode_step", "applied_action", "foot_ground"}
+    deployment = result.get("deployment")
+    if deployment is not None:
+        from policy_evaluation_telemetry import DEPLOYMENT_SIGNALS
+        from evaluation.contracts import MAX_ERROR
+
+        required.update(DEPLOYMENT_SIGNALS)
+        limit = deployment.get("limit")
+        if (telemetry.get("deployment") != deployment or deployment.get("kind") not in ("jit", "onnx")
+                or deployment.get("device") != "cpu" or type(deployment.get("sample_count")) is not int
+                or deployment["sample_count"] != total or not re.fullmatch(r"cpu|cuda:\d+", deployment.get("reference_device", ""))
+                or type(limit) not in (float, int) or not 0 <= limit <= MAX_ERROR
+                or not re.fullmatch("[0-9a-f]{64}", deployment.get("artifact_sha256", ""))
+                or not result.get("metric_availability", {}).get("max_abs_action_error", {}).get("complete")):
+            raise EvaluationEvidenceError("invalid deployment binding or action error coverage")
+        peak = 0.0
+    elif "deployment" in telemetry or "max_abs_action_error" in metrics:
+        raise EvaluationEvidenceError("unexpected deployment metrics for Native")
+    if not required.issubset(telemetry["required_signals"]):
+        raise EvaluationEvidenceError("missing required LW signals")
+    joint_names = telemetry["joint_names"]
+    if len(set(joint_names)) != 10 or len(joint_names) != 10:
+        raise EvaluationEvidenceError("invalid LW joint names")
+    for name in telemetry["required_signals"]:
+        status = telemetry["signal_status"].get(name, {})
+        count = 1 if name in ("joint_names", "joint_effort_limits", "joint_velocity_limits") else duration
+        if not status.get("complete") or status.get("sample_count") != count or status.get("error_count") != 0:
+            raise EvaluationEvidenceError(f"incomplete LW signal: {name}")
+
+    def vector(row, name, size):
+        values = row.get(name)
+        if (not isinstance(values, list) or len(values) != size
+                or any(type(v) not in (float, int) or not math.isfinite(v) for v in values)):
+            raise EvaluationEvidenceError(f"invalid LW vector: {name}")
+        return values
+
+    for name in ("joint_effort_limits", "joint_velocity_limits"):
+        if min(vector(telemetry, name, 10)) <= 0:
+            raise EvaluationEvidenceError("invalid LW joint limit")
+    segments = iter(scenario["command_schedule"])
+    segment = next(segments, None)
+    options = scenario["scenario_overrides"]
+    if result.get("telemetry") != {k: telemetry.get(k) for k in (
+            "telemetry_status", "telemetry_required_for_complete_assessment", "required_signals",
+            "missing_required_signals", "signal_status")}:
+        raise EvaluationEvidenceError("LW signal status binding mismatch")
+    if telemetry.get("contact_links") not in (["left_foot_link", "right_foot_link"],
+                                               ["left_wheel_link", "right_wheel_link"]):
+        raise EvaluationEvidenceError("LW foot or wheel link order mismatch")
+    task = result.get("evaluation", {}).get("task") or result.get("inputs", {}).get("task")
+    if task and ("-wheel-" in task) != (telemetry["contact_links"][0] == "left_wheel_link"):
+        raise EvaluationEvidenceError("LW contact links differ from the task")
+    from policy_evaluation_telemetry import DWAQ_DIAGNOSTIC_SIGNALS, ROA_SENSOR_DELAY_SIGNALS, roa_diagnostic_signals
+    diagnostics = set()
+    if "evaluation.roa_mode" in options:
+        mode = options["evaluation.roa_mode"]
+        flags = result.get("roa_diagnostics", {})
+        diagnostics.update(roa_diagnostic_signals(mode, flags.get("use_velocity_estimation")))
+        if ROA_SENSOR_DELAY_OPTION in options:
+            diagnostics.update(ROA_SENSOR_DELAY_SIGNALS)
+    if "evaluation.dwaq_mode" in options:
+        diagnostics.update(DWAQ_DIAGNOSTIC_SIGNALS)
+    for kind in ("roa", "dwaq"):
+        controller = options.get(f"evaluation.{kind}_mode")
+        if controller is None:
+            continue
+        key = f"{kind}_diagnostics"
+        diagnostic = result.get(key, {})
+        heading = result.get("algorithm") in {"AmpDwaqPPO", "AmpRoaPPO"}
+        if (diagnostic != telemetry.get(key) or diagnostic.get("controller") != controller
+                or diagnostic.get("sampling_phase") != "pre_action" or diagnostic.get("velocity_units") != "m/s"
+                or diagnostic.get("velocity_frame") != ("base_link_origin_heading" if heading else "root_body")
+                or diagnostic.get("velocity_offset") != (471 if heading else 39 if "-wheel-" in (task or "") else 41)):
+            raise EvaluationEvidenceError("LW diagnostic timing, controller or velocity layout mismatch")
+    if not diagnostics.issubset(telemetry["required_signals"]):
+        raise EvaluationEvidenceError("missing required LW diagnostic signals")
+    previous = None
+    recorded_endings = recorded_timeouts = 0
+    for step, row in enumerate(telemetry["samples"]):
+        for name in diagnostics:
+            if not isinstance(row.get(name), list) or not row[name]:
+                raise EvaluationEvidenceError(f"missing LW diagnostic: {name}")
+            width = 10 if name.endswith("_action") else 3 if name.endswith("_velocity_b") else len(
+                telemetry["samples"][0][name])
+            vector(row, name, width)
+        if (row.get("step") != step or type(row.get("done")) is not bool or type(row.get("timeout")) is not bool
+                or row["timeout"] and not row["done"] or type(row.get("episode_step")) is not int
+                or row["episode_step"] < 1 or type(row.get("reward")) not in (float, int)
+                or not math.isfinite(row["reward"])):
+            raise EvaluationEvidenceError("invalid LW step, reward or termination")
+        if row["done"]:
+            vector(row, "reset_root_position_w", 3)
+        recorded_endings += row["done"]
+        recorded_timeouts += row["timeout"]
+        if previous is None or previous["done"]:
+            # A synthetic timeout can be injected on the first action of an episode.
+            if row.get("action_delta") is not None or (row["episode_step"] != 1 and not row["timeout"]):
+                raise EvaluationEvidenceError("invalid first action or episode step after reset")
+        else:
+            delta = vector(row, "action_delta", 10)
+            if any(not math.isclose(d, a-b, abs_tol=1e-6, rel_tol=1e-6)
+                   for d, a, b in zip(delta, row["action"], previous["action"], strict=True)):
+                raise EvaluationEvidenceError("action difference mismatch")
+        previous = row
+        for name in ("command", "root_position_w", "root_linear_velocity_b", "root_angular_velocity_b",
+                     "projected_gravity_b"):
+            vector(row, name, 3)
+        if abs(math.hypot(*vector(row, "root_quaternion_w", 4))-1) > 1e-4:
+            raise EvaluationEvidenceError("invalid LW quaternion")
+        for name in ("action", "applied_action", "applied_torque", "joint_position", "joint_velocity"):
+            vector(row, name, 10)
+        if segment:
+            if step > segment["end_step"]:
+                segment = next(segments)
+            if any(not math.isclose(a, b, abs_tol=1e-6, rel_tol=1e-6)
+                   for a, b in zip(row["command"], segment["command"], strict=True)):
+                raise EvaluationEvidenceError("command schedule mismatch")
+        for link in telemetry["contact_links"]:
+            measurement = row["foot_ground"][link]
+            load, gap, slip = (measurement[k] for k in ("normal_force_n", "sole_clearance_m", "contact_slip_speed_m_s"))
+            if (not math.isfinite(load) or load < 0 or not math.isfinite(gap)
+                    or (slip is not None if not load else slip is None or not math.isfinite(slip) or slip < 0)):
+                raise EvaluationEvidenceError("invalid LW contact, slip or clearance")
+        reference = row["action"]
+        if deployment is not None:
+            reference = vector(row, "native_action", 10)
+            errors = vector(row, "action_error", 10)
+            worst = row.get("max_abs_action_error_all_envs")
+            if (type(worst) not in (float, int) or not max(map(abs, errors)) <= worst <= limit
+                    or population == 1 and worst != max(map(abs, errors))
+                    or any(not math.isclose(err, a-b, abs_tol=1e-10, rel_tol=1e-6)
+                           for err, a, b in zip(errors, row["action"], reference, strict=True))):
+                raise EvaluationEvidenceError("incorrect deployment action error")
+            peak = max(peak, worst)
+        for kind in ("roa", "dwaq"):
+            controller = options.get(f"evaluation.{kind}_mode")
+            if controller and row.get(f"{kind}_{controller}_action") != reference:
+                raise EvaluationEvidenceError("selected controller action mismatch")
+    if deployment is not None and (type(metrics.get("max_abs_action_error")) not in (float, int)
+                                   or metrics["max_abs_action_error"] != peak):
+        raise EvaluationEvidenceError("incorrect deployment peak action error")
+    if (not recorded_timeouts <= timeouts <= recorded_timeouts + total - duration
+            or not recorded_endings <= endings <= recorded_endings + total - duration):
+        raise EvaluationEvidenceError("recorded LW terminations conflict with totals")
+    if ROA_SENSOR_DELAY_OPTION in options:
+        validate_roa_sensor_delay(telemetry, options[ROA_SENSOR_DELAY_OPTION])
+    if ROA_FOOT_OPTION in options:
+        validate_roa_foot_ground(telemetry, duration)
+    canonical_json(result)
+    canonical_json(telemetry)

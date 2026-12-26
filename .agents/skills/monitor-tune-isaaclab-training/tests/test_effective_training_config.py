@@ -137,6 +137,28 @@ class EffectiveTrainingConfigTests(unittest.TestCase):
         self.agent_path.write_text(AGENT_YAML, encoding="utf-8")
         self.identity = run_identity(self.repository_root)
 
+    def test_qualified_runner_algorithm_and_switch_are_bound(self):
+        value = self.identity
+        task = "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0"
+        value.update(task=task, runner="RoaRunner", algorithm="AmpRoaPPO")
+        value["training"]["command"] = ["python", "train.py", "--task", task]
+        value["training"]["hydra_overrides"] = []
+        value.pop("identity_sha256")
+        value["identity_sha256"] = MODULE._sha256_bytes(MODULE._canonical_json(value).encode())
+        yaml = AGENT_YAML.replace("OnPolicyRunnerAmpROA", "robot_lab.rl.runners.roa_runner:RoaRunner")
+        yaml = yaml.replace("AMPROAPPO", "robot_lab.rl.algorithms.amp_roa_ppo:AmpRoaPPO")
+        yaml += "use_velocity_estimation: false\nactor:\n  use_velocity_estimation: false\n"
+        self.agent_path.write_text(yaml)
+        captured = MODULE.capture_effective_config(value, self.log_directory)
+        MODULE.validate_effective_config_evidence(captured, value)
+        for invalid in (yaml.replace("  use_velocity_estimation: false", "  use_velocity_estimation: true"),
+                        yaml.replace("amp_roa_ppo:AmpRoaPPO", "roa_ppo:RoaPPO"),
+                        AGENT_YAML.replace("OnPolicyRunnerAmpROA", "RoaRunner").replace("AMPROAPPO", "RoaPPO"),
+                        yaml.replace("false", '"false"')):
+            self.agent_path.write_text(invalid)
+            with self.assertRaises(MODULE.EffectiveConfigError):
+                MODULE.capture_effective_config(value, self.log_directory)
+
     def test_captures_full_config_reward_weights_and_deterministic_fingerprints(self) -> None:
         first = MODULE.capture_effective_config(self.identity, self.log_directory)
         second = MODULE.capture_effective_config(self.identity, self.log_directory)

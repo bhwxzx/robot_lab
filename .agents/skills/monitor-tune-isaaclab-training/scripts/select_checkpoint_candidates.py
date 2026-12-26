@@ -40,7 +40,8 @@ def _load_object(path: Path, label: str) -> dict[str, Any]:
         ) from exc
     if not isinstance(value, dict):
         raise SelectionError(f"{label} must be a JSON object")
-    if label == "evaluation result" and value.get("version") in {2, 3}:
+    if label == "evaluation result" and (value.get("version") in {2, 3} or "deployment" in value
+                                     or "export_receipt" in value.get("inputs", {})):
         sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/reinforcement_learning/rsl_rl"))
         from policy_evaluation_evidence import validate_evaluation_bundle
         try:
@@ -171,6 +172,14 @@ def compare_evaluations(
     evaluation_results: list[dict[str, Any]],
     metric_directions: dict[str, str],
 ) -> dict[str, Any]:
+    if any("deployment" in row or "physics_steps" in row or "export_receipt" in row.get("inputs", {})
+           for row in evaluation_results):
+        from algorithm_profiles import check_lw_comparison
+
+        try:
+            check_lw_comparison(evaluation_results, one_policy=False)
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise SelectionError(str(exc)) from exc
     by_path: dict[str, dict[str, Any]] = {}
     incomplete_telemetry: dict[str, dict[str, Any]] = {}
     for result in evaluation_results:
@@ -181,10 +190,12 @@ def compare_evaluations(
         resolved_checkpoint = str(Path(checkpoint_path).resolve())
         telemetry_required = (
             result.get("telemetry_required_for_complete_assessment") is True
-            or result.get("runner") == "OnPolicyRunnerAmpROA"
+            or result.get("runner") in {"OnPolicyRunnerAmpROA", "RoaRunner",
+                                        "robot_lab.rl.runners.roa_runner:RoaRunner",
+                                        "robot_lab.rl.runners.roa_runner.RoaRunner"}
         )
-        if telemetry_required and result.get("telemetry_status") != "complete":
-            missing = result.get("missing_required_signals", [])
+        missing = result.get("missing_required_signals", [])
+        if telemetry_required and (result.get("telemetry_status") != "complete" or missing != []):
             incomplete_telemetry[resolved_checkpoint] = {
                 "telemetry_status": result.get("telemetry_status"),
                 "missing_required_signals": missing if isinstance(missing, list) else [],

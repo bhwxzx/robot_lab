@@ -175,6 +175,53 @@ class PolicyEvaluationEvidenceTests(unittest.TestCase):
             "samples": [],
         }
 
+    def test_lw_video_binding_rejects_changed_request_or_file(self):
+        from evaluation.video import video_metadata
+
+        ref = dict(path="/video.mp4", sha256="c"*64)
+        mode = dict(video_requested=True, follow_robot_camera=True, camera_offset_m=[2., -2., 1.2],
+                    num_envs=1, device="cuda:0", idle_gpu_required=True, training_overlap=False,
+                    telemetry_env_index=0, telemetry_stride=1)
+        video = video_metadata(mode["camera_offset_m"], 50., 500, ref["sha256"])
+        data = dict(video=video, sampling_phase="post_physics_pre_reset", environment_index=0, step_dt_seconds=.02)
+        result = dict(video=video, video_path=ref["path"], inputs=dict(resource_mode=mode), outputs=dict(video=ref))
+        MODULE.validate_lw_video(result, data, self.scenario)
+        for field, value in (("fps", 30), ("frames", 499), ("resolution", [640, 480]), ("target", "terrain"),
+                             ("sha256", "7"*64), ("sampling_phase", "post_reset"), ("offset_m", [1., 1., 1.])):
+            bad = dict(video, **{field: value})
+            with self.subTest(field=field), self.assertRaises(MODULE.EvaluationEvidenceError):
+                MODULE.validate_lw_video(dict(result, video=bad), dict(data, video=bad), self.scenario)
+        for field, value in (("device", "cpu"), ("training_overlap", True), ("telemetry_env_index", 1),
+                             ("video_requested", False), ("follow_robot_camera", False)):
+            with self.subTest(field=field), self.assertRaises(MODULE.EvaluationEvidenceError):
+                MODULE.validate_lw_video(dict(result, inputs=dict(resource_mode=dict(mode, **{field: value}))),
+                                         data, self.scenario)
+        with self.assertRaises(MODULE.EvaluationEvidenceError):
+            MODULE.validate_lw_video(dict(result, outputs=dict(video=None)), data, self.scenario)
+
+    def test_deployment_requires_expanded_source_before_opening_any_artifact(self):
+        source = self.repo_root / "source.json"
+        scenario = self.repo_root / "scenario.json"
+        reference = {"path": str(source), "sha256": write_json(source, {"version": 2})}
+        binding = {"path": str(scenario), "sha256": write_json(scenario, {"evaluator_source": reference})}
+        for kind in ("jit", "onnx"):
+            with self.subTest(kind=kind), self.assertRaisesRegex(MODULE.EvaluationEvidenceError, "version 3"):
+                MODULE._lw_deployment(kind, {}, {}, {}, {}, {}, binding, self.scenario)
+
+    def test_native_velocity_switch_reads_nested_config_and_rejects_conflicts(self):
+        agent = self.repo_root / "agent-config.json"
+        for yaml, expected in (("actor: {use_velocity_estimation: false}", False),
+                               ("policy: {use_velocity_estimation: true}", True)):
+            payload = {"source_files": {"agent": {"content_utf8": yaml}}}
+            agent.write_text(json.dumps(payload))
+            reference = {"path": str(agent), "sha256": MODULE.sha256_file(agent)}
+            self.assertEqual(MODULE.validate_roa_velocity_mode({"use_velocity_estimation": expected}, reference), expected)
+            with self.assertRaises(MODULE.EvaluationEvidenceError):
+                MODULE.validate_roa_velocity_mode({"use_velocity_estimation": not expected}, reference)
+        agent.write_text("changed")
+        with self.assertRaises(MODULE.EvaluationEvidenceError):
+            MODULE.validate_roa_velocity_mode({}, reference)
+
     def test_layout_paths_publish_exclusively_and_revalidate(self) -> None:
         plan = self.plan()
         result = self.result(plan)

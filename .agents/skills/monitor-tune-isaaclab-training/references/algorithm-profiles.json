@@ -226,6 +226,102 @@
       }
     },
     {
+      "id": "rsl-rl-lw-dwaq",
+      "profile_version": 1,
+      "is_generic": false,
+      "extends": "rsl-rl-dwaq",
+      "match": {
+        "backends": ["rsl_rl"],
+        "algorithm_names": ["DwaqPPO"],
+        "runner_classes": ["OnPolicyRunner"]
+      },
+      "evaluation_capabilities": {
+        "play_entrypoint": "scripts/reinforcement_learning/rsl_rl/play.py",
+        "supported_artifacts": ["native", "jit", "onnx"],
+        "history_contract": "flat_time_major_history"
+      }
+    },
+    {
+      "id": "rsl-rl-lw-roa",
+      "profile_version": 1,
+      "is_generic": false,
+      "extends": "rsl-rl-roa",
+      "match": {
+        "backends": ["rsl_rl"],
+        "algorithm_names": ["RoaPPO"],
+        "runner_classes": ["RoaRunner"]
+      },
+      "evaluation_capabilities": {
+        "play_entrypoint": "scripts/reinforcement_learning/rsl_rl/play.py",
+        "supported_artifacts": ["native", "jit", "onnx"],
+        "history_contract": "flat_time_major_history"
+      }
+    },
+    {
+      "id": "rsl-rl-lw-amp",
+      "profile_version": 1,
+      "is_generic": false,
+      "extends": "rsl-rl-amp",
+      "match": {
+        "backends": ["rsl_rl"],
+        "algorithm_names": ["AmpPPO"],
+        "runner_classes": ["OnPolicyRunner"]
+      },
+      "evaluation_capabilities": {
+        "play_entrypoint": "scripts/reinforcement_learning/rsl_rl/play.py",
+        "supported_artifacts": ["native", "jit", "onnx"],
+        "history_contract": "flat_time_major_history"
+      }
+    },
+    {
+      "id": "rsl-rl-lw-command-amp",
+      "profile_version": 1,
+      "is_generic": false,
+      "extends": "rsl-rl-amp",
+      "match": {
+        "backends": ["rsl_rl"],
+        "algorithm_names": ["CommandAmpPPO"],
+        "runner_classes": ["OnPolicyRunner"]
+      },
+      "evaluation_capabilities": {
+        "play_entrypoint": "scripts/reinforcement_learning/rsl_rl/play.py",
+        "supported_artifacts": ["native", "jit", "onnx"],
+        "history_contract": "flat_time_major_history"
+      }
+    },
+    {
+      "id": "rsl-rl-lw-amp-dwaq",
+      "profile_version": 1,
+      "is_generic": false,
+      "extends": "rsl-rl-amp-dwaq",
+      "match": {
+        "backends": ["rsl_rl"],
+        "algorithm_names": ["AmpDwaqPPO"],
+        "runner_classes": ["OnPolicyRunner"]
+      },
+      "evaluation_capabilities": {
+        "play_entrypoint": "scripts/reinforcement_learning/rsl_rl/play.py",
+        "supported_artifacts": ["native", "jit", "onnx"],
+        "history_contract": "flat_time_major_history"
+      }
+    },
+    {
+      "id": "rsl-rl-lw-amp-roa",
+      "profile_version": 1,
+      "is_generic": false,
+      "extends": "rsl-rl-amp-roa",
+      "match": {
+        "backends": ["rsl_rl"],
+        "algorithm_names": ["AmpRoaPPO"],
+        "runner_classes": ["RoaRunner"]
+      },
+      "evaluation_capabilities": {
+        "play_entrypoint": "scripts/reinforcement_learning/rsl_rl/play.py",
+        "supported_artifacts": ["native", "jit", "onnx"],
+        "history_contract": "flat_time_major_history"
+      }
+    },
+    {
       "id": "skrl-generic",
       "profile_version": 2,
       "is_generic": true,

@@ -33,6 +33,15 @@ class ExportInterfaceTests(unittest.TestCase):
         self.assertNotIn("--trial_id", result.stdout)
         self.assertNotIn("--candidate_id", result.stdout)
 
+    def test_lw_help_does_not_import_kit(self):
+        task = "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-v0"
+        result = subprocess.run([sys.executable, "-B", str(SCRIPT), "--task", task, "--help"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--physics", result.stdout)
+        self.assertIn("static_batch_1_opset18", result.stdout)
+        self.assertIn("--device", result.stdout)
+
     def test_new_identifiers_are_required_parser_arguments(self) -> None:
         tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
         required: set[str] = set()

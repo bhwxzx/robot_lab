@@ -5,16 +5,15 @@ import unittest
 
 import numpy as np
 import torch
-from tensordict import TensorDict
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "rsl_rl"))
 sys.path.insert(0, str(ROOT / "scripts/reinforcement_learning/rsl_rl"))
-from rsl_rl.modules.actor_critic_roa import ActorCriticROA
+from scripts.reinforcement_learning.rsl_rl.evaluation.diagnostics import capture_roa_diagnostics
+from scripts.tests.test_lw_roa_model import build_runner
 from policy_evaluation_telemetry import (
     BASE_REQUIRED_SIGNALS, ROA_DIAGNOSTIC_SIGNALS, ROA_ABLATION_SIGNALS,
     roa_diagnostic_signals, SignalLedger,
-    capture_roa_diagnostics, telemetry_report,
+    telemetry_report,
     RoaSensorDelay, ROA_SENSOR_DELAY_OPTION, ROA_SENSOR_COLUMNS,
     ROA_CURRENT_COLUMNS, ROA_FOOT_NAMES, foot_ground_measurement,
 )
@@ -71,13 +70,10 @@ class RoaEvaluationTests(unittest.TestCase):
         torch.manual_seed(42)
         torch.set_num_threads(1)
         self.actual = torch.tensor([[.1, -.2, .3], [.4, -.5, .6]])
-        self.obs = TensorDict({"policy": torch.randn(2, 10, 39), "critic": torch.randn(2, 72),
-                               "privileged": torch.randn(2, 33)}, batch_size=[2])
+        runner, obs = build_runner("wheel")
+        self.obs = obs[:2].clone()
         self.obs["critic"][:, 39:42] = self.actual * 2
-        self.policy = ActorCriticROA(self.obs, {"policy": ["policy"], "critic": ["critic"],
-                                    "privileged": ["privileged"]}, 10,
-                                    actor_hidden_dims=[32], critic_hidden_dims=[32],
-                                    priv_encoder_dims=[64, 20], vel_offset=39).eval()
+        self.policy = runner.get_inference_policy()
 
     def test_same_observations_physical_units_and_branch_actions(self):
         before = {k: v.clone() for k, v in self.obs.items()}
@@ -86,10 +82,11 @@ class RoaEvaluationTests(unittest.TestCase):
         torch.testing.assert_close(snapshot["roa_teacher_velocity_b"], self.actual)
         torch.testing.assert_close(snapshot["roa_true_velocity_b"], self.actual)
         with torch.inference_mode():
-            _, scaled_prediction = self.policy.infer_hist_latent(self.obs, return_vel=True)
+            _, scaled_prediction = self.policy.history_encoder(self.obs["policy"])
             torch.testing.assert_close(snapshot["roa_student_velocity_b"], scaled_prediction / 2.)
             for mode in ["teacher", "student"]:
-                expected = self.policy.act_inference(self.obs, hist_encoding=mode == "student")
+                expected = (self.policy(self.obs) if mode == "student" else
+                            self.policy.teacher_output(self.obs, self.actual * 2)[0])
                 torch.testing.assert_close(snapshot[f"roa_{mode}_action"], expected, rtol=0, atol=0)
         for k, v in before.items():
             torch.testing.assert_close(self.obs[k], v, rtol=0, atol=0)
@@ -110,7 +107,7 @@ class RoaEvaluationTests(unittest.TestCase):
         inputs = []
         def capture(module, args):
             inputs.append(args[0].detach().clone())
-        hook = self.policy.actor.register_forward_pre_hook(capture)
+        hook = self.policy.mlp.register_forward_pre_hook(capture)
         try:
             data = capture_roa_diagnostics(self.policy, self.obs, self.actual, 2., include_ablations=True)
         finally:
@@ -125,8 +122,8 @@ class RoaEvaluationTests(unittest.TestCase):
         torch.testing.assert_close(teacher_latent[:, 39:42], student[:, 39:42], rtol=0, atol=0)
         torch.testing.assert_close(teacher_latent[:, 42:], teacher[:, 42:], rtol=0, atol=0)
         with torch.inference_mode():
-            torch.testing.assert_close(data["roa_student_true_velocity_action"], self.policy.actor(true_velocity), rtol=0, atol=0)
-            torch.testing.assert_close(data["roa_student_teacher_latent_action"], self.policy.actor(teacher_latent), rtol=0, atol=0)
+            torch.testing.assert_close(data["roa_student_true_velocity_action"], self.policy.mlp(true_velocity), rtol=0, atol=0)
+            torch.testing.assert_close(data["roa_student_teacher_latent_action"], self.policy.mlp(teacher_latent), rtol=0, atol=0)
 
     def test_old_diagnostics_remain_valid_and_ablation_actions_are_required(self):
         self.assertEqual(roa_diagnostic_signals("student"), ROA_DIAGNOSTIC_SIGNALS)
@@ -176,8 +173,8 @@ class RoaEvaluationTests(unittest.TestCase):
                     adapter.reset(torch.tensor([True, False]))
                 delayed, snapshot = adapter.advance(self.obs, step)
                 self.assertIs(delayed, self.obs)
-                torch.testing.assert_close(self.policy.act_inference(delayed, hist_encoding=True),
-                                           self.policy.act_inference(self.obs, hist_encoding=True), rtol=0, atol=0)
+                torch.testing.assert_close(self.policy(delayed),
+                                           self.policy(self.obs), rtol=0, atol=0)
                 torch.testing.assert_close(snapshot['roa_sensor_age_s'], torch.zeros(2, 1, dtype=torch.float64))
         for key in before.keys():
             torch.testing.assert_close(before[key], self.obs[key], rtol=0, atol=0)
@@ -191,7 +188,7 @@ class RoaEvaluationTests(unittest.TestCase):
         previous = None
         for step in range(14):
             frame = torch.arange(78, dtype=torch.float32).reshape(2, 39) + step * 1000
-            self.obs['policy'] = frame[:, None].repeat(1, 10, 1)
+            self.obs['policy'] = frame.repeat(1, 10)
             untouched = self.obs.clone()
             reset = [step in (0, 6), step == 0]
             if step == 6:
@@ -202,7 +199,7 @@ class RoaEvaluationTests(unittest.TestCase):
                 source = frame[env] if reset[env] else previous[env]
                 target[list(ROA_SENSOR_COLUMNS)] = source[list(ROA_SENSOR_COLUMNS)]
                 expected[env] = [target.clone()] * 10 if reset[env] else (expected[env] + [target])[-10:]
-                torch.testing.assert_close(result['policy'][env], torch.stack(expected[env]), rtol=0, atol=0)
+                torch.testing.assert_close(result['policy'][env], torch.cat(expected[env]), rtol=0, atol=0)
                 torch.testing.assert_close(snapshot['roa_delayed_policy_frame'][env, list(ROA_CURRENT_COLUMNS)],
                                            frame[env, list(ROA_CURRENT_COLUMNS)], rtol=0, atol=0)
                 self.assertEqual(snapshot['roa_sensor_source_step'][env].item(), step if reset[env] else step - 1)

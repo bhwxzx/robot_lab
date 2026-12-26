@@ -131,7 +131,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Rough-LW-leg-Amp-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    entry_point="robot_lab.tasks.manager_based.locomotion.velocity.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.rough_env_cfg:LWLegRoughAmpEnvCfg",
@@ -151,7 +151,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    entry_point="robot_lab.tasks.manager_based.locomotion.velocity.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:LWLegFlatAmpEnvCfg",
@@ -171,7 +171,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
-    entry_point=f"{__name__}.command_amp_env:LWLegCommandAmpEnv",
+    entry_point="robot_lab.tasks.manager_based.locomotion.velocity.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:LWLegFlatCommandAmpEnvCfg",
@@ -193,7 +193,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Rough-LW-leg-Amp-Dwaq-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    entry_point="robot_lab.tasks.manager_based.locomotion.velocity.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.rough_env_cfg:LWLegRoughAmpDwaqEnvCfg",
@@ -213,7 +213,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Dwaq-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    entry_point="robot_lab.tasks.manager_based.locomotion.velocity.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:LWLegFlatAmpDwaqEnvCfg",
@@ -233,7 +233,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Rough-LW-leg-Amp-Roa-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    entry_point="robot_lab.tasks.manager_based.locomotion.velocity.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.rough_env_cfg:LWLegRoughAmpRoaEnvCfg",
@@ -253,7 +253,7 @@ gym.register(
 
 gym.register(
     id="RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
+    entry_point="robot_lab.tasks.manager_based.locomotion.velocity.amp_env:AmpEnv",
     disable_env_checker=True,
     kwargs={
         "env_cfg_entry_point": f"{__name__}.flat_env_cfg:LWLegFlatAmpRoaEnvCfg",

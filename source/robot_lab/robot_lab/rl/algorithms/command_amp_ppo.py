@@ -17,8 +17,6 @@ class CommandAmpPPO(AmpPPO):
     def _init_amp(self):
         if self.discriminator is not None:
             return
-        if self.amp_cfg["amp_rsi_probability"] != 0:
-            raise NotImplementedError("Native CommandAMP RSI is pending. Set agent.amp_rsi_probability=0 explicitly.")
         super()._init_amp()
         self.step_command = torch.zeros(self.storage.num_envs, 2, device=self.device)
         self.episode_steps = torch.zeros(self.storage.num_envs, dtype=torch.long, device=self.device)
@@ -26,8 +24,7 @@ class CommandAmpPPO(AmpPPO):
 
     @torch.no_grad()
     def act(self, obs):
-        if self.discriminator is None:
-            self._init_amp()
+        self._init_amp()
         raw = obs["amp_command"]
         if raw.shape != (self.storage.num_envs, 3) or not (raw[:, 1] == 0).all():
             raise ValueError("Expected pre-action [vx, 0, wz] commands")

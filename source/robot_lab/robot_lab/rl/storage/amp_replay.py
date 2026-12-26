@@ -74,7 +74,11 @@ class AmpReplay:
     def sample(self, size: int) -> torch.Tensor:
         return self.sample_batch(size)[0]
 
-    def clear(self) -> None:
+    def clear_history(self) -> None:
+        """Break continuity without discarding valid teacher windows."""
         self.history.zero_()
         self.lengths.zero_()
+
+    def clear(self) -> None:
+        self.clear_history()
         self.cursor = self.size = 0

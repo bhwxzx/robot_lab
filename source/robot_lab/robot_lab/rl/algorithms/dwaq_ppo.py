@@ -24,7 +24,10 @@ class DwaqPPO(PPO):
         super().__init__(actor, critic, storage, **kwargs)
         if self.rnd or self.symmetry or self.use_mixed_precision:
             raise ValueError("LW DWAQ only implements full-precision PPO without RND or symmetry augmentation")
-        if critic.obs_groups != ["critic"] or critic.obs_dim < actor.frame_dim + actor.velocity_dim:
+        self.velocity_offset = actor.frame_dim
+        if getattr(critic, "privileged_dim", None):
+            self.velocity_offset += (critic.history_length - 1) * critic.frame_dim
+        elif critic.obs_groups != ["critic"] or critic.obs_dim < actor.frame_dim + actor.velocity_dim:
             raise ValueError("DWAQ expects critic features beginning with the policy frame and base_lin_vel")
         extend_storage(storage, actor.code_dim)
         self.vae_beta = vae_beta
@@ -54,7 +57,7 @@ class DwaqPPO(PPO):
     def vae_losses(self, obs: TensorDict) -> dict[str, torch.Tensor]:
         """Supervise the current frame, retaining the legacy mean over the entire masked batch."""
         history = obs["policy"]
-        start = self.actor.frame_dim
+        start = self.velocity_offset
         velocity = obs["critic"][:, start : start + self.actor.velocity_dim].detach()
         live = obs[LIVE].to(history.dtype)
         # This differentiable sample belongs only to the VAE objective.

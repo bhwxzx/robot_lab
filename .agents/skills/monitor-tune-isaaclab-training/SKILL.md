@@ -40,8 +40,25 @@ Read only the references needed for the current action:
 Resolve the most specific profile in `references/algorithm-profiles.json`.
 A generic profile may parse progress but cannot supply missing algorithm-specific
 observation, normalization, history, reset or deployment contracts.
-Use `conda run -n isaacsim-5.1` for IsaacLab/RSL-RL commands and their validation;
-this does not apply to the independent Sim2Sim mode or its packaging tests.
+On the Isaac Lab 3.1 branch run LW velocity evaluation with the project's Python
+3.12 interpreter directly. On this workstation use
+`/home/young/miniconda3/envs/isaaclab-3.1/bin/python -B`. An isolated environment
+from the project lock also works. Keep the legacy RSL-RL tree off the import path.
+Use the matching legacy environment on older branches and for the existing
+BeyondMimic route. Independent Sim2Sim reporting still uses its own environment.
+
+For LW velocity tasks use the exact training ID and telemetry stride 1.
+Keep video off for numerical comparisons unless visual evidence is requested.
+Start checkpoint selection with Native. For an authorized deployment comparison
+use a JIT or ONNX case with the exact LW v5 export receipt and retain the
+reference checkpoint. Each deployment step compares both policies on the same
+input, with the selected artifact driving physics.
+The evaluator disables reference resets and uses the recorded actor or student
+architecture. Training randomization and actuator delays stay in effect unless
+the scenario changes them. Use a new batch for each comparison and bind both
+effective YAML files. Check the algorithm class alongside the runner since
+`OnPolicyRunner` and `RoaRunner` each support several algorithms.
+See [LW Native evaluation](references/evidence-layout.md#lw-native-evaluation).
 
 ## Preserve identity and evidence
 
@@ -70,8 +87,12 @@ Use `scripts/summarize_evaluation_batch.py` to group already completed evaluatio
 without moving or rewriting them. Read the run's `index.md` first; it is mutable
 navigation, never hash-bound evidence. Finished reports and manifests are immutable.
 
-Start video work with a short Native robot-in-frame smoke test. A terrain-only
-video is not motion evidence. Only generate plots when they answer the question.
+For LW video require an idle CUDA GPU and one environment. Run a short Native
+case with `video: true` first. Check the beginning, middle, end and both sides
+of any reset manually before expanding the matrix. Reject terrain-only, blank,
+frozen or off-target recordings as motion evidence. Frame counts and hashes
+alone cannot establish visibility. Keep training and physics unchanged.
+Only generate plots when they answer the question.
 For turns, distinguish body yaw-rate tracking from accumulated world heading;
 state averaging windows, resets and command transitions. One seed cannot prove a
 universal speed threshold. Missing contact telemetry cannot establish foot contact.
@@ -88,6 +109,11 @@ complete required telemetry for complete assessment or Pareto eligibility.
 Missing signals are unknown, never zero. Simulation evidence is not hardware readiness.
 
 ## Export and archive a selected policy
+
+For LW velocity on Isaac Lab 3.1, use the v5 route in
+[policy-export.md](references/policy-export.md#lw-velocity-on-isaac-lab-31).
+The teacher policy needs privileged inputs. Keep the old LW v4 files read-only.
+Treat the archive and any changes to an external deployment as separate actions.
 
 ROA/AMP-ROA and BeyondMimic use the transactional export and archive workflow in
 [policy-export.md](references/policy-export.md). An authorized bounded export may

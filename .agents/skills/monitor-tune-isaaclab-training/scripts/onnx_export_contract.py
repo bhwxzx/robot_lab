@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from typing import Any
 
 
 STATIC_BATCH_1_SIMPLIFIED = "static_batch_1_simplified"
 DYNAMIC_BATCH = "dynamic_batch"
+STATIC_BATCH_1_OPSET18 = "static_batch_1_opset18"
 
 _PROFILES: dict[str, dict[str, Any]] = {
     STATIC_BATCH_1_SIMPLIFIED: {
@@ -16,6 +18,16 @@ _PROFILES: dict[str, dict[str, Any]] = {
         "batch_contract": "static_batch_1",
         "opset_version": 17,
         "simplified": True,
+        "input_name": "obs",
+        "output_name": "actions",
+        "input_dtype": "float32",
+        "output_dtype": "float32",
+    },
+    STATIC_BATCH_1_OPSET18: {
+        "profile": STATIC_BATCH_1_OPSET18,
+        "batch_contract": "static_batch_1",
+        "opset_version": 18,
+        "simplified": False,
         "input_name": "obs",
         "output_name": "actions",
         "input_dtype": "float32",
@@ -79,6 +91,8 @@ def _tensor_shape(value: Any) -> list[int | str]:
 def _inspect_model(model: Any, contract: dict[str, Any]) -> dict[str, Any]:
     import onnx
 
+    if any(t.data_location == onnx.TensorProto.EXTERNAL for t in model.graph.initializer):
+        raise OnnxExportContractError("external ONNX weights are not bound to the model hash")
     onnx.checker.check_model(model)
     if len(model.graph.input) != 1 or len(model.graph.output) != 1:
         raise OnnxExportContractError("ONNX model must have exactly one input and output")
@@ -127,7 +141,17 @@ def export_onnx_policy(
     *,
     contract: dict[str, Any],
 ) -> dict[str, Any]:
-    """Export one policy and return evidence from the reloaded final model."""
+    """Publish one self-contained graph in the caller's private attempt directory."""
+    data, evidence = export_onnx_bytes(model, example_input, contract=contract)
+    with output_path.open("xb") as stream:
+        stream.write(data)
+    if output_path.read_bytes() != data:
+        raise OnnxExportContractError("ONNX output changed during publication")
+    return evidence
+
+
+def export_onnx_bytes(model, example_input, *, contract):
+    """Validate the serialized graph even when a synthetic test stays in memory."""
     import onnx
     import torch
 
@@ -147,16 +171,16 @@ def export_onnx_policy(
             contract["input_name"]: {0: "batch"},
             contract["output_name"]: {0: "batch"},
         }
-    torch.onnx.export(
-        model,
-        example_input,
-        str(output_path),
-        input_names=[contract["input_name"]],
-        output_names=[contract["output_name"]],
-        dynamic_axes=dynamic_axes,
-        opset_version=contract["opset_version"],
-    )
-    exported_model = onnx.load(str(output_path))
+    kwargs = dict(input_names=[contract["input_name"]], output_names=[contract["output_name"]],
+                  opset_version=contract["opset_version"], verbose=False)
+    if contract["profile"] == STATIC_BATCH_1_OPSET18:
+        program = torch.onnx.export(model, (example_input,), f=None, dynamo=True, **kwargs)
+        exported_model = program.model_proto
+    else:
+        # Keep literal opset 17 and the named dynamic batch axis of the legacy profiles.
+        buffer = io.BytesIO()
+        torch.onnx.export(model, example_input, buffer, dynamo=False, dynamic_axes=dynamic_axes, **kwargs)
+        exported_model = onnx.load_from_string(buffer.getvalue())
     pre_simplify = _inspect_model(exported_model, contract)
     simplifier_check: bool | None = None
     if contract["simplified"]:
@@ -165,8 +189,9 @@ def export_onnx_policy(
         simplified_model, simplifier_check = simplify(exported_model)
         if simplifier_check is not True:
             raise OnnxExportContractError("onnxsim validation failed")
-        onnx.save(simplified_model, str(output_path))
-    final_model = onnx.load(str(output_path))
+        exported_model = simplified_model
+    data = exported_model.SerializeToString()
+    final_model = onnx.load_from_string(data)
     final = _inspect_model(final_model, contract)
     if final["input_shape"] != pre_simplify["input_shape"]:
         raise OnnxExportContractError("onnxsim changed the input shape")
@@ -174,7 +199,7 @@ def export_onnx_policy(
         raise OnnxExportContractError("onnxsim changed the output shape")
     if final["node_count"] > pre_simplify["node_count"]:
         raise OnnxExportContractError("onnxsim increased the ONNX node count")
-    return {
+    return data, {
         "contract": contract,
         "input_shape": final["input_shape"],
         "output_shape": final["output_shape"],

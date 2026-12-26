@@ -38,8 +38,6 @@ class AmpConfigTests(unittest.TestCase):
             with self.subTest(task=name):
                 cfg = load_cfg_from_registry(name, "env_cfg_entry_point")
                 self.assertEqual(cfg.commands.base_velocity.resampling_time_range, (3.0, 12.0))
-                if any(deferred in name for deferred in ("-Amp-Dwaq-", "-Amp-Roa-")):
-                    continue
                 agent = load_cfg_from_registry(name, ENTRY)
                 agent.validate()
                 self.assertTrue(callable(resolve_callable(str(agent.algorithm.class_name))))
@@ -120,30 +118,43 @@ class AmpConfigTests(unittest.TestCase):
         original = sys.argv
         for task in (COMMAND, PREFIX + "Flat-LW-leg-Amp-v0", PREFIX + "Rough-LW-leg-Amp-v0"):
             args = native_argv([f"--task={task}", "--headless", "--num_envs=4", "agent.use_velocity_estimation=false"])
-            if task == COMMAND:
-                with self.assertRaisesRegex(NotImplementedError, "amp_rsi_probability"):
-                    amp_train_argv(task, args)
-                args.append("agent.amp_rsi_probability=0")
             for backend in ("ovphysx", "newton_mjwarp"):
                 prepared = amp_train_argv(task, [*args, f"physics={backend}"])
                 self.assertTrue(prepared[-1].startswith("--experiment_name=LW_leg_"))
                 self.assertFalse(prepared[-1].endswith("_velocity"))
                 self.assertIs(original, sys.argv)
             explicit = [*args, "--experiment_name=custom"]
-            self.assertEqual(amp_train_argv(task, explicit), explicit)
+            configured = amp_train_argv(task, explicit)
+            self.assertEqual(configured[:-1], explicit)
+            self.assertTrue(configured[-1].startswith("env.amp_rsi="))
+            zero = [*explicit, "agent.amp_rsi_probability=0", 'agent.amp_rsi_path="/missing"']
+            self.assertEqual(amp_train_argv(task, zero), zero)
+            for value in ("-0.001", "1.1", "true"):
+                with self.assertRaisesRegex(ValueError, "amp_rsi_probability"):
+                    amp_train_argv(task, [*args, "agent.amp_rsi_probability=" + value])
+            with self.assertRaisesRegex(FileNotFoundError, "Missing AMP RSI"):
+                amp_train_argv(task, [*args, 'agent.amp_rsi_path="/missing"'])
 
     def test_command_alias_and_local_rsi_path(self):
         agent = load_cfg_from_registry(COMMAND, "rsl_rl_velocity_cfg_entry_point")
         self.assertTrue(agent.use_velocity_estimation)
         ordinary = load_cfg_from_registry(PREFIX + "Flat-LW-leg-Amp-v0", ENTRY)
         self.assertNotEqual(agent.algorithm.class_name, ordinary.algorithm.class_name)
-        cfg = load_cfg_from_registry(COMMAND, "env_cfg_entry_point")
-        self.assertIsNone(cfg.command_amp_rsi)
-        cfg.configure_command_amp_rsi(agent, Path("/unused"))
-        package = Path(cfg.command_amp_rsi["package"])
-        self.assertEqual(package.name, agent.amp_dataset_version + "_rsi")
-        self.assertTrue((package / "manifest.json").is_file())
-        self.assertEqual(len(list((package / "motion_rsi").glob("*.npz"))), 153)
+        for task, entry in ((COMMAND, "rsl_rl_velocity_cfg_entry_point"), (COMMAND, ENTRY),
+                            (PREFIX + "Flat-LW-leg-Amp-v0", ENTRY), (PREFIX + "Rough-LW-leg-Amp-v0", ENTRY)):
+            cli = [f"--task={task}", f"--agent={entry}", "--viz=none"]
+            for probability in (0.5, 1.0):
+                args = cli if probability == 0.5 else [*cli, "agent.amp_rsi_probability=1.0"]
+                prepared = amp_train_argv(task, args)
+                cfg, runner = resolve_task_config(task, entry, overrides=[s for s in prepared if not s.startswith("--")])
+                self.assertEqual(cfg.amp_rsi["probability"], probability)
+                self.assertEqual(cfg.amp_rsi["ground_clearance"], 0.001)
+                self.assertEqual(cfg.amp_rsi["max_support_gap"], 0.01)
+                self.assertEqual(cfg.amp_rsi["max_resample_attempts"], 3)
+                package = Path(cfg.amp_rsi["package"])
+                self.assertEqual(package.name, runner.amp_dataset_version + "_rsi")
+                self.assertTrue((package / "manifest.json").is_file())
+                self.assertEqual(len(list((package / "motion_rsi").glob("*.npz"))), 153)
 
 
 if __name__ == "__main__":

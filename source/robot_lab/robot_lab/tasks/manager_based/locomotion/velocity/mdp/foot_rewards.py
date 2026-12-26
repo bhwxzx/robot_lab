@@ -144,6 +144,15 @@ def _newton_contact_motion(
     wp.atomic_add(weighted_speed, i, foot, fz * wp.length(wp.vec2(velocity[0], velocity[1])))
 
 
+def foot_link_paths(env, robot, body_ids):
+    """Resolve rigid bodies on the first USD instance in the caller's requested order."""
+    first_env = env.scene.env_prim_paths[0]
+    root = robot.cfg.prim_path.replace(env.scene.env_regex_ns, first_env)
+    links = {prim.GetName(): str(prim.GetPath()) for prim in Usd.PrimRange(env.sim.stage.GetPrimAtPath(root))
+             if prim.HasAPI(UsdPhysics.RigidBodyAPI)}
+    return [links[robot.body_names[i]] for i in body_ids]
+
+
 class _FootGround:
     """Shared per-point ground loads and slip in the requested link order."""
 
@@ -155,10 +164,7 @@ class _FootGround:
         self.body_ids = list(body_ids)
         ground_paths = [str(p.GetPath()) for p in _terrain_colliders(env)]
         first_env = env.scene.env_prim_paths[0]
-        root = robot.cfg.prim_path.replace(env.scene.env_regex_ns, first_env)
-        links = {prim.GetName(): str(prim.GetPath()) for prim in Usd.PrimRange(env.sim.stage.GetPrimAtPath(root))
-                 if prim.HasAPI(UsdPhysics.RigidBodyAPI)}
-        self.link_paths = [links[robot.body_names[i]] for i in body_ids]
+        self.link_paths = foot_link_paths(env, robot, body_ids)
         # Bind by full path. Neither backend's native body order is the policy order.
         paths = [[link.replace(first_env + "/", path + "/", 1) for path in env.scene.env_prim_paths]
                  for link in self.link_paths]

@@ -29,7 +29,10 @@ OPERATORS: dict[str, Callable[[float, float], bool]] = {
     "<": lambda actual, limit: actual < limit,
     ">": lambda actual, limit: actual > limit,
 }
-RUNNERS_REQUIRING_COMPLETE_TELEMETRY = {"OnPolicyRunnerAmpROA"}
+RUNNERS_REQUIRING_COMPLETE_TELEMETRY = {
+    "OnPolicyRunnerAmpROA", "RoaRunner", "robot_lab.rl.runners.roa_runner:RoaRunner",
+    "robot_lab.rl.runners.roa_runner.RoaRunner",
+}
 
 
 def load_object(path: Path, label: str) -> dict[str, Any]:
@@ -43,7 +46,8 @@ def load_object(path: Path, label: str) -> dict[str, Any]:
         ) from exc
     if not isinstance(value, dict):
         raise AssessmentError(f"{label} must be a JSON object")
-    if label == "Play result" and value.get("version") in {2, 3}:
+    if label == "Play result" and (value.get("version") in {2, 3} or "deployment" in value
+                                     or "export_receipt" in value.get("inputs", {})):
         sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/reinforcement_learning/rsl_rl"))
         from policy_evaluation_evidence import validate_evaluation_bundle
         try:
@@ -211,8 +215,18 @@ def _play_gate_results(
             "eligible_for_convergence": False,
         }
     checks: list[dict[str, Any]] = []
+    if any("deployment" in row or "physics_steps" in row or "export_receipt" in row.get("inputs", {})
+           for row in play_results):
+        from algorithm_profiles import check_lw_comparison
+
+        try:
+            check_lw_comparison(play_results, one_policy=True)
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise AssessmentError(str(exc)) from exc
     telemetry_checks: list[dict[str, Any]] = []
-    telemetry_required = runner in RUNNERS_REQUIRING_COMPLETE_TELEMETRY
+    telemetry_required = runner in RUNNERS_REQUIRING_COMPLETE_TELEMETRY or any(
+        r.get("telemetry_required_for_complete_assessment") is True for r in play_results
+    )
     for result_index, result in enumerate(play_results):
         metrics = result.get("metrics")
         if result.get("status") != "completed" or not isinstance(metrics, dict):
@@ -237,16 +251,14 @@ def _play_gate_results(
             checks.append(check)
         telemetry_status = result.get("telemetry_status")
         missing_signals = result.get("missing_required_signals", [])
-        if not isinstance(missing_signals, list):
-            missing_signals = []
-        telemetry_complete = not telemetry_required or telemetry_status == "complete"
+        telemetry_complete = not telemetry_required or (telemetry_status == "complete" and missing_signals == [])
         telemetry_checks.append(
             {
                 "result_index": result_index,
                 "runner": runner,
                 "status": telemetry_status,
                 "complete": telemetry_complete,
-                "missing_required_signals": missing_signals,
+                "missing_required_signals": missing_signals if isinstance(missing_signals, list) else [],
             }
         )
     metrics_passed = bool(checks) and all(

@@ -55,6 +55,13 @@ def _sha256_file(path: Path) -> str:
 
 
 def _validate_identifier(name: str, value: Any) -> None:
+    if name in {"algorithm", "runner", "run_identity.algorithm", "run_identity.runner"} and isinstance(value, str) and ":" in value:
+        from algorithm_profiles import class_name
+        try:
+            class_name(value)
+        except ValueError as exc:
+            raise RunIdentityError(str(exc)) from exc
+        return
     if not isinstance(value, str) or not SAFE_IDENTIFIER_RE.fullmatch(value):
         raise RunIdentityError(f"{name} must be a safe ASCII identifier")
 
@@ -397,6 +404,15 @@ def capture_run_identity(
     patch_evidence_path: Path | None = None,
 ) -> dict[str, Any]:
     """Capture a host-local identity using only read-only Git queries."""
+    # Events and identifiers use short names. Keep full callable strings in
+    # the hash-bound YAML and normalize only known class-valued arguments.
+    from algorithm_profiles import class_name, lw_task
+    if isinstance(task, str) and lw_task(task):
+        try:
+            algorithm = class_name(algorithm)
+            runner = class_name(runner)
+        except ValueError as exc:
+            raise RunIdentityError(str(exc)) from exc
     for name, value in (
         ("task", task),
         ("run-id", run_id),

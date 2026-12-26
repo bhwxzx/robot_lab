@@ -77,7 +77,16 @@ class RoaActor(MLPModel):
         width = self.history_length * self.frame_dim
         if obs["policy"].shape[1:] != (width,):
             raise ValueError(f"Expected flat oldest-first ROA history [N, {width}]")
-        if obs["privileged"].ndim != 2 or obs["critic"].shape[1:] != (self.vel_offset + 3 + obs["privileged"].size(1),):
+        if obs["privileged"].ndim != 2:
+            raise ValueError("Expected current privileged parameters")
+        if "privileged" in obs_groups["critic"]:
+            # AMP supplies one separate privileged vector and an oldest-first motion history.
+            total = obs["critic"].size(1)
+            frame, remainder = divmod(total, self.history_length)
+            if remainder or frame < self.frame_dim + 3:
+                raise ValueError("Invalid AMP critic history")
+            self.vel_offset = total - frame + self.frame_dim
+        elif obs["critic"].shape[1:] != (self.vel_offset + 3 + obs["privileged"].size(1),):
             raise ValueError("Expected critic to contain current frame, linear velocity and privileged features")
         return ["policy"], self.frame_dim + self.velocity_dim + self.latent_dim
 

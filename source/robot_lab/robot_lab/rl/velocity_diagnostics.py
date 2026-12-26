@@ -140,17 +140,25 @@ def critic_diagnostic_layout(env, policy):
         raise ValueError("velocity diagnostics require uncorrupted critic observations")
     if not group.concatenate_terms or group.concatenate_dim not in (-1, 0):
         raise ValueError("velocity diagnostics require concatenated critic vectors")
-    if group.history_length not in (None, 0):
-        raise ValueError("velocity diagnostics require current-frame critic observations")
-    layout, offset = {}, 0
+    steps = group.history_length or 1
+    if steps > 1 and not (
+        getattr(group, "history_order", None) == "time" and group.flatten_history_dim
+        and group.history_newest_first is False and "base_lin_vel_heading" in names
+    ):
+        raise ValueError("velocity diagnostics require current-frame critic observations or time-first AMP history")
+    width = sum(math.prod(shape) for shape in dimensions) // steps
+    layout, offset = {}, (steps - 1) * width
     required = {"base_lin_vel", "base_ang_vel", "velocity_commands"}
     for name, shape in zip(names, dimensions):
         if len(shape) != 1 or shape[0] <= 0:
             raise ValueError("velocity diagnostics require one-dimensional critic terms")
-        size = math.prod(shape)
-        if name in required:
+        size, remainder = divmod(math.prod(shape), steps)
+        if remainder:
+            raise ValueError("Invalid time-first critic metadata")
+        key = "base_lin_vel" if name == "base_lin_vel_heading" else name
+        if key in required:
             term = getattr(group, name)
-            if tuple(shape) != (3,) or getattr(term, "history_length", 0) not in (None, 0):
+            if size != 3 or getattr(term, "history_length", 0) not in (None, 0, steps):
                 raise ValueError(f"diagnostics require a current-frame 3-vector: {name}")
             if getattr(term, "modifiers", None):
                 raise ValueError(f"cannot undo observation modifiers for {name}")
@@ -162,7 +170,7 @@ def critic_diagnostic_layout(env, policy):
                 if len(clip) != 2 or not clip[0] < clip[1]:
                     raise ValueError(f"invalid observation clip for {name}")
                 clip = tuple(clip)
-            layout[name] = CriticDiagnosticTerm(offset, scale, clip)
+            layout[key] = CriticDiagnosticTerm(offset, scale, clip)
         offset += size
     if set(layout) != required or layout["base_lin_vel"].offset != policy.vel_offset:
         raise ValueError("velocity diagnostic terms missing or policy velocity offset mismatched")

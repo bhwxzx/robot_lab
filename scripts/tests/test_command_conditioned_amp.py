@@ -385,7 +385,7 @@ class CommandAmpTests(unittest.TestCase):
 
     def test_invalid_commands_and_rsi_guard(self):
         runner, obs = build(command=True, rsi=.5)
-        with self.assertRaisesRegex(NotImplementedError, "amp_rsi_probability"):
+        with self.assertRaisesRegex(ValueError, "amp_rsi_probability"):
             runner.alg.train_mode()
         self.assertIsNone(runner.alg.expert)
         runner, obs = build(command=True)

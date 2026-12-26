@@ -41,6 +41,115 @@ all completed, failed and not-run cases in one manifest; recommendations and
 optional plot/video links belong in its report. Avoid parallel `summary.json` or
 per-case prose. Training log summaries remain separate machine evidence when needed.
 
+## LW Native evaluation
+
+On the Isaac Lab 3.1 branch set
+`PYTHON=/home/young/miniconda3/envs/isaaclab-3.1/bin/python` on the workstation,
+or use the Python 3.12 executable from an isolated project environment. The
+original BeyondMimic route still requires its matching legacy branch and
+interpreter. Sim2Sim reports are independent.
+
+Use the registered LW velocity training ID without `-Play-`. Declare the
+training library as `rsl_rl` and supply the actual class names. The identity
+capture helper accepts known module qualifiers and stores short names. The
+effective YAML preserves the exact callables. Keep ordered `env.*`, `agent.*`
+and physics overrides from the original argv. Never guess them from YAML.
+
+| Algorithm | Runner | Policy input |
+| --- | --- | --- |
+| PPO | OnPolicyRunner | Registered normal policy history or single teacher observation |
+| Distillation | DistillationRunner | Student, ten frames flattened separately per term |
+| DwaqPPO | OnPolicyRunner | Five chronological frames |
+| RoaPPO | RoaRunner | Ten chronological frames |
+| AmpPPO, CommandAmpPPO, AmpDwaqPPO | OnPolicyRunner | Ten chronological 39-value frames |
+| AmpRoaPPO | RoaRunner | Ten chronological 39-value frames |
+
+Use a matching RSL-RL 6.x `model_<iteration>.pt` in the captured log directory.
+Native loading selects the actor or student, including its normalizers, and
+leaves training state and expert data alone. Legacy weights require separate
+conversion. Physics comes from the saved environment, either OvPhysX or Newton
+MJWarp. The Native baseline uses the checkpoint directly. Use `video: false`
+for evaluation without rendering. The runner checks the idle GPU unless an
+explicitly authorized overlap contract meets its stricter limits.
+
+For a requested LW video set the case's `video` to `true` and the scenario's
+`num_envs` to 1. The batch passes `--video_path` and `--follow_robot_camera`.
+Use idle CUDA only. The headless Newton GL camera follows environment 0's
+`robot` root in world coordinates on either physics backend. The direct CLI
+accepts `--follow_camera_offset_json '[2.0,-2.0,1.2]'` in meters. The same
+offset is the default. The telemetry recorder captures one 640 × 384 RGB frame
+per control step after physics and before reset. A terminal frame follows
+`root_position_w`. The next step follows the new episode.
+For Newton MJWarp the viewer draws the existing collision geometry. Loading
+additional visual-only shapes would change the link-to-material mapping used
+by LW observations. OvPhysX uses a separate Newton GL scene representation.
+
+Use the Isaac Lab 3.1 video dependencies in the active environment. The LW
+writer streams to the FFmpeg executable bundled with `imageio-ffmpeg` instead
+of buffering a full episode. It checks H.264 decoding, timestamps, resolution
+and frame count before publication. The result and telemetry bind camera
+settings, capture phase, frame count, FPS and MP4 digest. Check the robot in
+the first short Native recording manually before a larger batch. Retain
+failed attempts separately. Never infer visibility from a successful encode.
+
+Source snapshot version 2 for these cases binds the evaluator package, common
+helpers, batch, identity, config, layout, report, event and algorithm profile
+sources. The original source snapshot version 1 remains readable with its
+historical validators. Every launch verifies live hashes, then every completed
+result references the captured scenario and compressed telemetry.
+
+For JIT and ONNX add `artifact_kind` and `export_receipt` to the case in the
+version-1 batch contract. A minimal addition to an existing case looks like
+
+```json
+{
+  "artifact_kind": "onnx",
+  "export_receipt": {
+    "path": "/absolute/run/evidence/export/export-id/receipt.json",
+    "sha256": "<whole-file SHA-256>"
+  }
+}
+```
+
+The default kind is `native`, which accepts no export receipt. The batch
+retains its original checkpoint. Both `jit` and `onnx` require a validated LW
+v5 receipt for that checkpoint, context and effective configuration. The
+batch derives the artifact path and digest from the receipt before reserving
+any attempt and passes `--export_receipt_reference_json` to the evaluator.
+A deployment batch without video captures source snapshot v3, adding the export,
+contract, parity, artifact loader and receipt validation code to the v2 set.
+Any LW batch containing video captures v4, which adds `evaluation/video.py` to
+that full set. Export receipts remain v5 and retain their own source snapshot.
+
+The artifact runs on CPU and drives physics. The Native policy sees the
+same observation at each step. The selected environment records
+`native_action`, `action` and `action_error` (artifact minus Native). Each row
+also stores `max_abs_action_error_all_envs`. The run metric
+`max_abs_action_error` is the peak across all actions, environments and steps.
+The limit is bound to export parity and cannot exceed `1e-5`. A mismatch
+fails that attempt. Deployment supports the ROA student and estimated-velocity
+DWAQ controller. Interventions require Native. Compare candidates within one
+artifact kind and assess one exported policy at a time.
+
+Commands are applied before the policy reads each observation. Action and
+diagnostic fields describe that observation. Physical state, contact, torque
+and reward describe the resulting transition before automatic reset. A done
+row includes the new reset position separately. Quaternion order is XYZW.
+Torque utilization uses live actuator effort clamps. Speed utilization uses
+LW rated speeds. Airborne contact slip has no value. The per-transition contact
+sample uses the final physical substep. Body acceleration excludes reset and
+command boundaries. Aggregate metrics cover all environments. Raw samples
+cover the selected environment at every control step.
+
+For diagnostics choose one of `evaluation.dwaq_mode` (estimated_velocity,
+true_velocity) or `evaluation.roa_mode` (student, teacher,
+student_true_velocity, student_teacher_latent). Velocity-input interventions
+require an enabled head. Standalone labels use body velocity. AMP labels use
+the heading-frame velocity of the base link origin. Read the diagnostic
+`velocity_frame`, offset and scale before comparing velocities in m/s.
+The optional student sensor delay keeps commands, action feedback and gait
+phase current and refills only reset rows.
+
 ## Capture reusable provenance
 
 Run `capture_run_identity.py` with the confirmed host/argv/config flags described
@@ -48,7 +157,7 @@ in `run-identity.md`, omitting `--scenario-contract-json` and `--output` for con
 v2. It prints `{path, sha256}` for `provenance/context-<hash>.json`. Then run:
 
 ```bash
-conda run -n isaacsim-5.1 python \
+"$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/capture_effective_training_config.py \
   "$CONTEXT_PATH" --log-dir "$ABSOLUTE_RUN_LOG_DIRECTORY"
 ```
@@ -94,10 +203,10 @@ match the run. Maximum safeguards: 32 cases, 64 environments, 100,000 steps per 
 The runner accepts no arbitrary shell commands and never adapts cases after failures.
 
 ```bash
-conda run -n isaacsim-5.1 python \
+"$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/run_evaluation_batch.py \
   "$BATCH_CONTRACT" --validate-only
-conda run -n isaacsim-5.1 python \
+"$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/run_evaluation_batch.py \
   "$BATCH_CONTRACT"
 ```
@@ -122,7 +231,7 @@ telemetry or establish approved convergence criteria.
 ## Group existing evidence without migration
 
 ```bash
-conda run -n isaacsim-5.1 python \
+"$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/summarize_evaluation_batch.py \
   --run-root "$RUN_ROOT" --batch-id turning-review-001 \
   --result "$LEFT_RESULT" --result "$RIGHT_RESULT" \
@@ -245,8 +354,10 @@ or the presence of a partial work file.
 Checkpoint selection receipts and export artifacts use their own immutable
 directories. Create a selection receipt only after explicit user choice. The
 exporter writes only below its private `.attempt/`, publishes JIT and ONNX with
-non-overwriting hard links, and publishes the version-4 `receipt.json` last.
-The validator remains backward-compatible with completed version-3 receipts.
+non-overwriting hard links, and publishes `receipt.json` last. LW velocity
+on Isaac Lab 3.1 uses v5. Complete v4 export bundles remain readable. The
+export validator rejects v3 receipts. Evaluation results v3 with telemetry
+v4 are a separate schema and remain supported.
 See [`policy-export.md`](policy-export.md) for the complete source, parity, and
 archive validation contract.
 

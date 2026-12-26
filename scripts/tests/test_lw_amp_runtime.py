@@ -10,8 +10,10 @@ wp.config.enable_backward = False
 
 import gymnasium as gym
 import torch
+from contextlib import nullcontext
+from unittest.mock import patch
 from isaaclab.app import launch_simulation
-from isaaclab.utils.math import quat_apply_inverse, yaw_quat
+from isaaclab.utils.math import quat_apply, quat_apply_inverse, yaw_quat
 from isaaclab_rl.entrypoints.backends.runner_rsl_rl import (
     configure_rsl_rl_env_cfg,
     create_rsl_rl_runner,
@@ -53,7 +55,11 @@ def check_current(raw, obs):
         body.flatten(1),
     ), dim=-1)
     heading = yaw_quat(data.root_link_quat_w.torch)
-    linear = quat_apply_inverse(heading, data.root_link_lin_vel_w.torch)
+    # Reconstruct the origin velocity independently of the observation's link accessor.
+    base = robot.body_names.index("base_link")
+    lever = quat_apply(data.root_link_quat_w.torch, data.body_com_pos_b.torch[:, base])
+    velocity = data.root_com_lin_vel_w.torch - torch.cross(data.root_link_ang_vel_w.torch, lever, dim=-1)
+    linear = quat_apply_inverse(heading, velocity)
     command = raw.command_manager.get_command("base_velocity")
     if "amp_command" in obs:
         torch.testing.assert_close(obs["amp_command"], command)
@@ -82,7 +88,7 @@ def check_history(previous, current, done):
 
 
 @torch.inference_mode()
-def collect(env, runner, args):
+def collect(env, runner, args, audit=None):
     raw, alg = env.unwrapped, runner.alg
     assert isinstance(runner, OnPolicyRunner) and isinstance(alg, AmpPPO)
     assert raw.step_dt == 0.02 and raw.sim.get_physics_dt() == 0.005
@@ -93,6 +99,8 @@ def collect(env, runner, args):
         "off" if args.play else "random"
     )
     feet = check_feet(raw)
+    if audit:
+        audit.check(raw)
     obs = env.get_observations()
     shapes = {k: list(v.shape) for k, v in obs.items()}
     print("OBS", shapes, "FEET", feet, flush=True)
@@ -123,7 +131,7 @@ def collect(env, runner, args):
     stable = torch.zeros_like(lengths)
     previous = torch.zeros(4, 2, device=env.device)
     check_current(raw, obs)
-    for t in range(48):
+    for t in range(96):
         if t == 15:
             cmd.time_left[1] = 0.0
             counter = cmd.command_counter[1].item()
@@ -138,6 +146,8 @@ def collect(env, runner, args):
             values = alg.transition.values.squeeze(-1).clone()
         assert actions.shape == (4, 10) and torch.isfinite(actions).all()
         obs, task, dones, extras = env.step(actions)
+        if audit:
+            audit.check(raw)
         done = dones.bool()
         check_history(prev, obs, done)
         check_current(raw, obs)
@@ -195,25 +205,33 @@ def collect(env, runner, args):
                 assert torch.isfinite(alg.symmetry.compute_loss(alg.actor, batch, size))
             alg.storage.clear()
     steps = raw.sim.get_physics_step_count() - start
-    assert steps == 192 and not alg.optimizer.state and runner.current_learning_iteration == 0
+    assert steps == 384 and not alg.optimizer.state and runner.current_learning_iteration == 0
     if args.play:
         assert alg.discriminator is alg.replay is alg.expert is None
     else:
         assert alg.replay.size == inserted > 0 and terminal_windows >= 2 and not alg.disc_optimizer.state
     assert all(p.grad is None and torch.equal(p, saved) for p, saved in zip(parameters, before, strict=True))
     return dict(
-        control_steps=48, physics_steps=steps, observations=shapes, feet=feet, endings=endings, timeouts=timeouts,
+        control_steps=96, physics_steps=steps, observations=shapes, feet=feet, endings=endings, timeouts=timeouts,
         velocity=args.velocity, contract=alg.contract, valid_windows=valid,
         replay_windows=inserted, terminal_windows=terminal_windows, updates=0, actor_only=args.play,
     )
 
 
 def main(command=False):
+    if not __package__:
+        # Direct script runs lack the project root that Python supplies for "python -m".
+        import sys
+        from pathlib import Path
+
+        sys.path.append(str(Path(__file__).resolve().parents[2]))
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--terrain", choices=("Flat", "Rough"), default="Flat", required=not command)
     parser.add_argument("--velocity", choices=("on", "off"), default="on")
     parser.add_argument("--physics", choices=("ovphysx", "newton_mjwarp"), required=True)
     parser.add_argument("--play", action="store_true")
+    parser.add_argument("--rsi-probability", type=float, choices=(0.0, 0.5, 1.0))
     args = parser.parse_args()
     args.command = command
     if command and args.terrain != "Flat":
@@ -222,13 +240,22 @@ def main(command=False):
     task = f"RobotLab-Isaac-Velocity-{args.terrain}-LW-leg-{kind}{'-Play' if args.play else ''}-v0"
     overrides = [] if args.physics == "ovphysx" else ["physics=newton_mjwarp"]
     overrides.append(f"agent.use_velocity_estimation={str(args.velocity == 'on').lower()}")
-    if command and not args.play:
-        overrides.append("agent.amp_rsi_probability=0.0")
+    if args.play:
+        overrides.extend(['agent.amp_rsi_path="/missing/rsi"', 'agent.amp_motion_files=["/missing/*.txt"]'])
+    else:
+        from scripts.reinforcement_learning.rsl_rl.cli_args import amp_train_argv
+
+        if args.rsi_probability is not None:
+            overrides.append(f"agent.amp_rsi_probability={args.rsi_probability}")
+        if args.rsi_probability == 0:
+            overrides.append('agent.amp_rsi_path="/missing/rsi"')
+        argv = amp_train_argv(task, [f"--task={task}", "--viz=none", *overrides])
+        overrides = [item for item in argv if not item.startswith("--")]
     cfg, agent = resolve_task_config(task, "rsl_rl_cfg_entry_point", play_mode=args.play, overrides=overrides)
     agent.resolve_amp_policy()
     agent.validate()
-    if command and not args.play:
-        assert agent.amp_rsi_probability == 0 and cfg.command_amp_rsi is None
+    expected = 0 if args.play else (0.5 if args.rsi_probability is None else args.rsi_probability)
+    assert (cfg.amp_rsi["probability"] if cfg.amp_rsi else 0) == expected
     cfg.scene.num_envs = 4
     cfg.seed = agent.seed = 42
     cfg.sim.device = agent.device = "cuda:0"
@@ -241,9 +268,22 @@ def main(command=False):
                 assert type(manager).__name__ == "OvPhysxManager"
             else:
                 assert type(manager.backend.solver_ops).__name__ == "MJWarpSolver"
-            env = wrap_rsl_rl_env(raw, agent)
-            runner = create_rsl_rl_runner(env, agent, inference=args.play)
-            result = collect(env, runner, args)
+            reset = getattr(raw.unwrapped, "amp_rsi", None)
+            assert bool(reset) == bool(expected)
+            audit = None
+            if reset:
+                from scripts.tests.test_lw_amp_rsi_runtime import ResetAudit
+
+                audit = ResetAudit(raw.unwrapped)
+            with patch.object(reset, "apply", audit.capture) if audit else nullcontext():
+                env = wrap_rsl_rl_env(raw, agent)
+                runner = create_rsl_rl_runner(env, agent, inference=args.play)
+                result = collect(env, runner, args, audit)
+            result["probability"] = expected
+            if audit:
+                result["rsi"] = audit.report()
+                result["rsi_totals"] = reset.stats.totals.tolist()
+                result["metrics"] = {k: v.item() for k, v in raw.unwrapped.extras["log"].items() if k.startswith("RSI/")}
         finally:
             close_env(raw)
     print("PASS", json.dumps(dict(task=task, physics=args.physics, seed=42, **result), sort_keys=True))

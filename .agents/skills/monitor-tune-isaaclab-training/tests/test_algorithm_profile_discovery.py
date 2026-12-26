@@ -98,11 +98,44 @@ def bind_config(value: dict, repository_root: Path, config: Path) -> dict:
 
 
 class AlgorithmProfileDiscoveryTests(unittest.TestCase):
+    def test_lw_rejects_legacy_tree_shadowing_installed_runner(self):
+        import algorithm_profiles
+
+        official = SimpleNamespace(version="6.0.0.2", locate_file=lambda name: Path("/site-packages") / name)
+        with (patch("importlib.metadata.distribution", return_value=official),
+              patch("importlib.metadata.version", return_value="52.2.1"),
+              patch("importlib.util.find_spec", return_value=SimpleNamespace(origin="/repo/rsl_rl/__init__.py")),
+              self.assertRaisesRegex(ValueError, "official RSL-RL")):
+            algorithm_profiles.require_lw_runtime()
+
     def setUp(self) -> None:
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary_directory.cleanup)
         self.directory = Path(self.temporary_directory.name).resolve()
         self.registry = MODULE.load_registry()
+
+    def test_native_shared_runners_and_qualified_names(self):
+        from algorithm_profiles import LW_MODULES, check_lw_identity, match_profile
+        for suffix, alg, runner, name in (
+            ("Amp", "AmpPPO", "OnPolicyRunner", "amp"),
+            ("CommandAmp", "CommandAmpPPO", "OnPolicyRunner", "command-amp"),
+            ("Amp-Dwaq", "AmpDwaqPPO", "OnPolicyRunner", "amp-dwaq"),
+            ("Amp-Roa", "AmpRoaPPO", "RoaRunner", "amp-roa"),
+            ("Roa", "RoaPPO", "RoaRunner", "roa"),
+            ("Dwaq", "DwaqPPO", "OnPolicyRunner", "dwaq"),
+        ):
+            with self.subTest(alg=alg):
+                qualified = f"{LW_MODULES[alg]}:{alg}"
+                profile = match_profile(self.registry, "rsl_rl", qualified, f"{LW_MODULES[runner]}.{runner}")
+                self.assertEqual(profile["id"], "rsl-rl-lw-" + name)
+                self.assertEqual(profile["evaluation_capabilities"]["supported_artifacts"], ["native", "jit", "onnx"])
+                identity = dict(task=f"RobotLab-Isaac-Velocity-Flat-LW-leg-{suffix}-v0",
+                                backend="rsl_rl", runner=runner, algorithm=qualified)
+                self.assertEqual(check_lw_identity(identity), (runner, alg))
+                with self.assertRaises(ValueError):
+                    check_lw_identity(dict(identity, runner="DistillationRunner"))
+                with self.assertRaises(ValueError):
+                    check_lw_identity(dict(identity, algorithm="unrelated.module:" + alg))
 
     def test_exact_run_identity_matches_specific_profile(self) -> None:
         result = MODULE.discover(run_identity(), self.registry, None, None)

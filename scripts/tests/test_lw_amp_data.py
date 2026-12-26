@@ -4,6 +4,7 @@
 import hashlib
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import numpy as np
@@ -11,6 +12,7 @@ import torch
 
 import robot_lab.tasks  # noqa: F401
 from robot_lab.rl.amp_data import AmpExpert, motion_segment
+from robot_lab.rl.amp_rsi_data import AmpReferenceStates, rsi_settings
 from robot_lab.tasks.manager_based.locomotion.velocity.config.LW.LW_Leg.agents.rsl_rl_amp_cfg import LWFlatAmpRunnerCfg
 
 
@@ -22,6 +24,23 @@ class ExpertTests(unittest.TestCase):
         cls.expert = AmpExpert(cls.cfg, 0.02, "cpu")
         cls.root = Path(cls.cfg["amp_motion_files"][0]).parent.parent
         cls.paths = sorted((cls.root / "motion_amp_expert").glob("motion_*.txt"))
+
+    def test_reference_path_override_and_corruption(self):
+        local = rsi_settings(self.cfg)
+        cfg = rsi_settings({**self.cfg, "amp_rsi_dataset_version": "missing", "amp_rsi_path": local["package"]})
+        self.assertEqual(cfg, local)
+        missing = {**cfg, "package": "/missing/lw_rsi"}
+        with self.assertRaisesRegex(FileNotFoundError, "amp_rsi_path"):
+            AmpReferenceStates(missing, .02, "cpu")
+        original = Path.read_bytes
+        for extension in (".txt", ".npz", ".json"):
+            def damaged(path):
+                raw = original(path)
+                return raw + b"!" if path.suffix == extension else raw
+
+            with self.subTest(extension=extension), patch.object(Path, "read_bytes", damaged):
+                with self.assertRaisesRegex(ValueError, "checksum"):
+                    AmpReferenceStates(cfg, .02, "cpu")
 
     def test_pairing_and_feature_projection(self):
         rsi = self.root.with_name(self.root.name + "_rsi")

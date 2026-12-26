@@ -3,8 +3,8 @@
 Selection/export/archive validators accept both legacy v1 identity/config paths and
 new content-addressed v2 provenance through `evidence_provenance.require_source_path`.
 Closed-loop result v3/gzip bundles are fully revalidated alongside legacy v2 bundles.
-Selection and export receipt formats and lifecycle directories stay unchanged; this
-is compatibility with additional validated inputs, not a relaxed parity/reset gate.
+LW velocity exports on Isaac Lab 3.1 use v5 in the existing lifecycle directories.
+Completed v4 export bundles remain readable. Export receipt v3 is retired.
 
 
 ## Contents
@@ -32,12 +32,62 @@ Allocate a fresh selection ID and export ID with
 Never reuse either ID. Existing final files, a claim, or a partial export
 directory are evidence of an earlier attempt, not permission to overwrite it.
 
+## LW velocity on Isaac Lab 3.1
+
+Use the project's Python 3.12 interpreter and installed RSL-RL 6.x.
+Run `policy_export_evidence.py record-selection` only for a checkpoint the
+user chose. Supply the immutable v2 training context and effective configuration
+and one or more completed Native v3 evaluation results with complete telemetry.
+An artifact replay cannot authorize its own export. Use
+`--tensor-contract-json auto` to derive the full contract from the validated
+YAML, or supply the exact reviewed JSON. Read the resulting selection's
+`history_contract`, `normalization_contract` and `reset_contract` from
+`tensor_contract` for the exporter flags.
+
+| Policy | Float32 policy input | Layout |
+| --- | --- | --- |
+| Leg normal PPO | 410 | Ten frames per term |
+| Leg / wheel distilled student | 410 / 390 | Ten frames per term |
+| Leg / wheel teacher | 258 / 256 | One privileged frame |
+| Leg / wheel DWAQ | 205 / 195 | Five chronological frames |
+| Leg / wheel ROA | 410 / 390 | Ten chronological frames |
+| AMP, CommandAMP, AMP-DWAQ, AMP-ROA | 390 | Ten chronological frames without gait phase |
+
+History runs from oldest to newest and is managed by the environment. Each
+model produces ten actions, eight joint positions followed by two wheel
+velocities, in policy order. Use the stored offsets, scales, clipping and
+joint names. Equal tensor widths alone cannot establish compatibility.
+ROA uses the student branch, distillation uses the student weights, and
+the teacher requires privileged observations. Preserve normalization
+buffers and the velocity estimation switch. No actor-only replay needs
+expert data, training updates, Kit or video.
+
+Use the [export transaction](#export-transaction) arguments below with
+`/home/young/miniconda3/envs/isaaclab-3.1/bin/python -B` instead of the
+legacy interpreter. For the bounded 7.2 check select
+`--onnx_export_profile static_batch_1_opset18 --num_envs 4 --parity_steps 32
+--reset_step 16 --minimum_parity_samples 128 --max_abs_action_error 1e-5
+--require_idle_gpu` and use the recorded seed, task, agent and physics.
+The launcher reconstructs the recorded overrides and checks them against
+the live policy before simulation. The profile writes one self-contained
+opset 18 graph with batch size one, without simplification. ONNX Runtime
+evaluates larger batches one row at a time. Use the documented opset 17
+profile only when requested by the consumer.
+
+The v5 receipt also binds the exact algorithm, physics, version-3 export
+source snapshot and per-format byte and output hashes. The same bounded
+error limit applies to Native device versus CPU and CPU versus each artifact.
+Use [LW evaluation](evidence-layout.md#lw-native-evaluation) to test the
+export in closed loop. A synthetic acceptance receipt cannot stand in for
+a user selection or authorize an archive or hardware deployment.
+
 ## Record the user selection
 
 Run `policy_export_evidence.py record-selection` only after the user explicitly
 chooses one stable checkpoint. Supply the exact checkpoint-selection report and
 SHA-256, checkpoint path/hash/filename stem, source identity, effective config,
-every supporting version-2 evaluation result, and the reviewed tensor contract.
+every supporting evaluation result and the reviewed tensor contract. Follow
+the LW section above for v3 evaluations. The legacy path uses v2 results.
 
 The checkpoint must be one stable inventory entry named
 `model_<iteration>.pt`; `checkpoint_id` must equal its filename stem. The
@@ -45,7 +95,7 @@ receipt revalidates all evaluation bundles and requires their task, run,
 runner, checkpoint path, and checkpoint hash to match. AMP-ROA also requires
 complete evaluation telemetry.
 
-The runner-specific tensor contracts are deterministic:
+The following descriptions apply to historical runners on their matching branches.
 
 - ROA/AMP-ROA: flattened time-major history, current-frame-only normalization,
   environment history reset, actor input `[current_obs, code_vel, hist_latent]`;
@@ -155,9 +205,10 @@ these validated artifacts requires no export or simulation rerun.
 
 An authorized ROA/AMP-ROA or BeyondMimic export may run while training occupies
 the selected GPU. Complete GPU idleness is not an export/archive prerequisite.
-The JIT/ONNX conversion and artifact parity use CPU, but this export entrypoint
-also initializes Isaac Sim and samples real observations for Native parity and
-reset coverage. Budget for that simulation overhead, not just the actor weights.
+The JIT/ONNX conversion and artifact parity use CPU. Native parity and reset
+coverage require a simulation, using the recorded physics backend for LW
+velocity or Isaac Sim for the legacy entrypoint. Include simulation memory
+in the resource check.
 Archiving an already validated pair launches no simulator and needs no GPU wait.
 This allowance is for bounded export parity; full evaluation batches and video
 work keep their existing resource and authorization rules.
@@ -221,7 +272,7 @@ bounded parity contract. For ROA/AMP-ROA or BeyondMimic, the example below uses 
 GPU headroom route above. Add `--require_idle_gpu` when idle-only execution is
 required; other profiles retain their existing resource policy.
 
-Before Isaac Sim starts, the exporter validates all source evidence and takes
+Before simulation starts, the exporter validates the input evidence and takes
 an exclusive `.publish-claim`. JIT, ONNX, and receipt work files are generated
 inside its owned `.attempt/`. It loads both artifacts, completes every parity
 gate, and revalidates all input evidence before publishing. JIT and ONNX are
@@ -250,8 +301,8 @@ conda run -n isaacsim-5.1 python \
 
 ## ONNX export contract
 
-Choose the profile explicitly; there is no implicit default. Use
-`static_batch_1_simplified` for a single-robot deployment. It fixes input and
+Select a profile explicitly. LW velocity uses `static_batch_1_opset18` for
+7.2 acceptance. The legacy `static_batch_1_simplified` profile fixes input and
 output batch dimensions at 1, uses stable `obs` and `actions` names, exports
 with opset 17, requires `onnxsim` to pass its model check, then reloads and
 validates the final ONNX graph. Use `dynamic_batch` only when a consumer truly
@@ -279,7 +330,7 @@ not deployment or hardware qualification.
 
 ## Export receipt and validation
 
-A newly completed version-4 receipt binds:
+Both v4 and v5 bind the following fields.
 
 - task, run, runner, checkpoint ID, and export ID;
 - complete run identity and effective-config reference/fingerprints;
@@ -293,8 +344,9 @@ A newly completed version-4 receipt binds:
 Use `policy_export_evidence.py validate-export RECEIPT` before any downstream
 use. Missing receipt, source drift, hash mismatch, incomplete boundaries,
 parity failure, or a changed artifact invalidates the entire export.
-Completed version-3 receipts created before this contract upgrade remain
-validation-compatible, but every new export must publish version 4.
+Keep complete historical LW v4 bundles read-only. BeyondMimic retains its
+legacy v4 path. LW velocity v5 is required for new artifact evaluations.
+The validator rejects v3 export receipts.
 
 ## Archive gate
 

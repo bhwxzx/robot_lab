@@ -18,6 +18,29 @@ if TYPE_CHECKING:
     from isaaclab_rl.rsl_rl import RslRlBaseRunnerCfg
 
 
+def is_lw_velocity(task: str) -> bool:
+    return task.startswith("RobotLab-Isaac-Velocity-") and "-LW-" in task
+
+
+def lw_evaluation_args(parser, argv):
+    """Select the native parser before importing the Kit launcher or legacy runners."""
+    probe = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    probe.add_argument("--task", default="")
+    if not is_lw_velocity(probe.parse_known_args(argv)[0].task):
+        return False
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--physics", choices=("ovphysx", "newton_mjwarp"))
+    return True
+
+
+def check_lw_replay_args(args):
+    """Disallow training options consumed by the shared legacy parser."""
+    if any(getattr(args, key, None) for key in ("resume", "load_run", "logger", "log_project_name",
+                                               "experiment_name", "run_name")):
+        raise ValueError("LW inference requires the selected checkpoint and saved run configuration")
+
+
 def native_argv(argv: list[str]) -> list[str]:
     """Translate flags used by the project launch scripts to Isaac Lab 3.1 options."""
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
@@ -45,6 +68,10 @@ def amp_train_argv(task: str, argv: list[str]) -> list[str]:
         "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-v0",
         "RobotLab-Isaac-Velocity-Rough-LW-leg-Amp-v0",
         "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+        "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Dwaq-v0",
+        "RobotLab-Isaac-Velocity-Rough-LW-leg-Amp-Dwaq-v0",
+        "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0",
+        "RobotLab-Isaac-Velocity-Rough-LW-leg-Amp-Roa-v0",
     } or any(option in argv for option in ("-h", "--help")):
         return argv
 
@@ -64,9 +91,29 @@ def amp_train_argv(task: str, argv: list[str]) -> list[str]:
         _, agent = resolve_task_config(args.task, args.agent)
     finally:
         sys.argv = original
-    if getattr(agent, "amp_rsi_probability", 0) != 0:
-        raise NotImplementedError("Native CommandAMP RSI is pending. Set agent.amp_rsi_probability=0 explicitly.")
+    from robot_lab.rl.amp_rsi_data import rsi_settings
+
+    # The native launcher re-resolves the task. Carry the final settings into that environment
+    # as a Python literal (Isaac Lab's preset parser uses literal_eval for env.* options).
+    if any(arg.startswith(("env.amp_rsi=", "env.amp_rsi.")) for arg in argv):
+        raise ValueError("Use agent.amp_rsi_* overrides to configure reference resets")
+    settings = rsi_settings(agent.to_dict())
+    if settings is not None:
+        from pathlib import Path
+
+        if not (Path(settings["package"]) / "manifest.json").is_file():
+            raise FileNotFoundError(
+                f"Missing AMP RSI package at {settings['package']}. Set agent.amp_rsi_path or agent.amp_rsi_probability=0."
+            )
+        argv = [*argv, f"env.amp_rsi={settings!r}"]
+    if not hasattr(agent, "resolve_amp_policy"):
+        return argv
     previous = agent.experiment_name
+    if hasattr(agent.actor, "use_velocity_estimation"):
+        # The native launcher resolves the preset again when it saves the effective configuration.
+        if agent.actor.use_velocity_estimation != agent.use_velocity_estimation:
+            value = str(agent.use_velocity_estimation).lower()
+            argv = [*argv, f"agent.actor.use_velocity_estimation={value}"]
     agent.resolve_amp_policy()
     if args.experiment_name is None and agent.experiment_name != previous:
         return [*argv, f"--experiment_name={agent.experiment_name}"]

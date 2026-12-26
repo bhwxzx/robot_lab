@@ -42,6 +42,9 @@ class AmpDiscriminator(nn.Module):
         self.reward_coef = cfg["amp_reward_coef"]
         self.task_weight = cfg["amp_task_reward_lerp"]
         self.grad_penalty = cfg["disc_grad_penalty"]
+        self.penalty_batch = cfg.get("amp_grad_pen_batch_size")
+        if self.penalty_batch is not None and type(self.penalty_batch) is not int:
+            raise ValueError("amp_grad_pen_batch_size must be an integer or None")
         if not 0.0 <= self.task_weight <= 1.0:
             raise ValueError("amp_task_reward_lerp must be in [0, 1]")
         self.normalizer = FrameNormalizer(frame_dim, cfg["disc_normalizer_epsilon"], cfg["disc_normalizer_clip"])
@@ -87,6 +90,12 @@ class AmpDiscriminator(nn.Module):
         expert_input = self.normalizer(expert).detach().requires_grad_(True)
         expert_score = self(expert_input, command)
         policy_score = self(self.normalizer(policy), command)
-        gradient = torch.autograd.grad(expert_score.sum(), expert_input, create_graph=True)[0]
+        # Keep least-squares supervision on the full batch even when ROA limits the gradient penalty.
+        if self.penalty_batch and 0 < self.penalty_batch < len(expert_input):
+            expert_input = expert_input[:self.penalty_batch]
+            expert_score_for_grad = self(expert_input)
+        else:
+            expert_score_for_grad = expert_score
+        gradient = torch.autograd.grad(expert_score_for_grad.sum(), expert_input, create_graph=True)[0]
         penalty = self.grad_penalty * gradient.square().sum(dim=1).mean()
         return self.least_squares(policy_score, expert_score), penalty

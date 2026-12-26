@@ -65,6 +65,29 @@ def motion_segment(motion: dict, step_dt: float, *, conditioned: bool = False) -
     return frames, not conditioned and motion["LoopMode"] == "Wrap" and len(frames) > 1 and _continuous(frames)
 
 
+def motion_release(patterns: list[str], dataset_version: str) -> tuple[list[Path], dict[str, str], str]:
+    """Resolve exactly one complete expert release, in the same order for AMP and RSI."""
+    paths = sorted(Path(p) for pattern in patterns for p in glob.glob(pattern))
+    if not paths:
+        raise FileNotFoundError(f"No AMP expert files for {patterns}")
+    root = paths[0].parent.parent
+    checksums = (root / "SHA256SUMS").read_bytes()
+    entries = (line.split(maxsplit=1) for line in checksums.decode().splitlines())
+    manifest = {name: digest for digest, name in entries}
+    expected = sorted(root / name for name in manifest if name.startswith("motion_amp_expert/"))
+    if paths != expected or root.name != dataset_version:
+        raise ValueError("AMP files must match the complete configured release")
+    return paths, manifest, hashlib.sha256(checksums).hexdigest()
+
+
+def phase_offsets(counts: torch.Tensor, phases: torch.Tensor) -> torch.Tensor:
+    """Draw phase first, then a valid repetition. Counts can cover windows or individual reset frames."""
+    draw = torch.rand(len(counts), device=counts.device) * phases
+    phase = draw.long()
+    repeats = 1 + (counts - 1 - phase) // phases
+    return phase + (draw.frac() * repeats).long() * phases
+
+
 class AmpExpert:
     """Select clips by MotionWeight, then select a stride phase and a valid start within the clip."""
 
@@ -78,18 +101,9 @@ class AmpExpert:
             raise ValueError("CommandAMP samples on demand and requires zero preload")
         if self.history < 1 or preload < 0:
             raise ValueError("Invalid AMP history or preload count")
-        paths = sorted(Path(p) for pattern in cfg["amp_motion_files"] for p in glob.glob(pattern))
-        if not paths:
-            raise FileNotFoundError(f"No AMP expert files for {cfg['amp_motion_files']}")
-        root = paths[0].parent.parent
-        checksums = (root / "SHA256SUMS").read_bytes()
-        entries = (line.split(maxsplit=1) for line in checksums.decode().splitlines())
-        manifest = {name: digest for digest, name in entries}
-        expected = sorted(root / name for name in manifest if name.startswith("motion_amp_expert/"))
-        if paths != expected or root.name != cfg["amp_dataset_version"]:
-            raise ValueError("AMP files must match the complete configured release")
+        paths, manifest, checksum = motion_release(cfg["amp_motion_files"], cfg["amp_dataset_version"])
         self.identity = dict(
-            version=root.name, sha256=hashlib.sha256(checksums).hexdigest(), step_dt=step_dt,
+            version=cfg["amp_dataset_version"], sha256=checksum, step_dt=step_dt,
             history=self.history, layout=_LAYOUT if self.conditioned else _LAYOUT[2:],
             sampling="command" if self.conditioned else "motion_weight",
             phase_balanced=cfg["amp_phase_balanced_sampling"],
@@ -98,7 +112,7 @@ class AmpExpert:
         offset = 0
         for path in paths:
             raw = path.read_bytes()
-            if hashlib.sha256(raw).hexdigest() != manifest[path.relative_to(root).as_posix()]:
+            if hashlib.sha256(raw).hexdigest() != manifest[f"motion_amp_expert/{path.name}"]:
                 raise ValueError(f"AMP checksum mismatch in {path}")
             try:
                 motion = json.loads(raw)
@@ -147,12 +161,7 @@ class AmpExpert:
         return self.window_starts(clips)
 
     def window_starts(self, clips: torch.Tensor) -> torch.Tensor:
-        size = len(clips)
-        phases = self.phases[clips]
-        draw = torch.rand(size, device=clips.device) * phases
-        phase = draw.long()
-        repeats = 1 + (self.counts[clips] - 1 - phase) // phases
-        return self.starts[clips] + phase + (draw.frac() * repeats).long() * phases
+        return self.starts[clips] + phase_offsets(self.counts[clips], self.phases[clips])
 
     def sample(self, size: int) -> torch.Tensor:
         if self.preloaded is None:

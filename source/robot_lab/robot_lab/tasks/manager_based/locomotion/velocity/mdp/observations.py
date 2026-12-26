@@ -21,7 +21,10 @@ def base_link_velocity_heading(
     """Root link origin velocity in the heading frame, with angular velocity appended unless linear_only."""
     asset: Articulation = env.scene[asset_cfg.name]
     heading = yaw_quat(asset.data.root_link_quat_w.torch)
-    linear = quat_apply_inverse(heading, asset.data.root_link_lin_vel_w.torch)
+    # On OVPhysX root_link_lin_vel_w reads the COM velocity. Both backends expose the
+    # link origin through the per-body view, matching the LW expert and RSI frame.
+    base = asset.body_names.index("base_link")
+    linear = quat_apply_inverse(heading, asset.data.body_link_lin_vel_w.torch[:, base])
     if linear_only:
         return linear
     angular = quat_apply_inverse(heading, asset.data.root_link_ang_vel_w.torch)

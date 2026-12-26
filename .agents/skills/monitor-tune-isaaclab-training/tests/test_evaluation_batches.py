@@ -86,6 +86,115 @@ class EvaluationBatchTests(unittest.TestCase):
         self.publish(contract, case, {"play_result": arg("--result_path"), "telemetry": arg("--telemetry_path")})
         return 0, None
 
+    def native_case(self):
+        task = "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0"
+        context = copy.deepcopy(self.context)
+        context.update(task=task, runner="RoaRunner", algorithm="AmpRoaPPO")
+        tokens = ["env.observations.policy.enable_corruption=false", "agent.num_steps_per_env=18"]
+        context["training"].update(command=["python", "train.py", "--task", task, *tokens],
+                                   hydra_overrides=tokens)
+        self.rehash(context)
+        root = P.run_root(context)
+        (self.log_dir / "params/env.yaml").write_text(fixture.ENV_YAML +
+            "sim:\n  physics:\n    class_type: isaaclab_newton.physics.newton_manager:NewtonManager\n"
+            "    solver_cfg: {solver_type: mujoco_warp}\n")
+        (self.log_dir / "params/agent.yaml").write_text(
+            "seed: 42\nexperiment_name: export-test\nclass_name: robot_lab.rl.runners.roa_runner:RoaRunner\n"
+            "algorithm:\n  class_name: robot_lab.rl.algorithms.amp_roa_ppo:AmpRoaPPO\n"
+            "use_velocity_estimation: false\nactor: {use_velocity_estimation: false}\n")
+        config = CONFIG.capture_effective_config(context, self.log_dir)
+        contract = self.contract(count=1)
+        contract.update(run_identity=P.store_object(root, "context", context),
+                        effective_config=P.store_object(root, "config", config))
+        contract["cases"][0]["scenario"]["scenario_overrides"] = {"evaluation.roa_mode": "student"}
+        return contract, context
+
+    def test_native_batch_replays_configuration_and_refuses_cross_run_inputs(self):
+        contract, context = self.native_case()
+        self.assertEqual(B.validate_contract(contract), context)
+        paths = {"play_result": "/tmp/result.json", "telemetry": "/tmp/telemetry.json.gz"}
+        argv = B.evaluation_argv(contract, context, contract["cases"][0], paths, self.source)
+        self.assertEqual(argv[argv.index("--physics") + 1], "newton_mjwarp")
+        self.assertIn("agent.use_velocity_estimation=false", argv)
+        i = argv.index("env.observations.policy.enable_corruption=false")
+        self.assertEqual(argv[i:i+2], context["training"]["hydra_overrides"])
+        bad = copy.deepcopy(contract)
+        bad["cases"][0]["video"] = True
+        bad["cases"][0]["scenario"]["num_envs"] = 2
+        with self.assertRaisesRegex(ValueError, "video"):
+            B.validate_contract(bad)
+        bad = copy.deepcopy(contract)
+        bad["cases"][0]["scenario"]["scenario_overrides"] = {"evaluation.dwaq_mode": "true_velocity"}
+        with self.assertRaisesRegex(ValueError, "algorithm"):
+            B.validate_contract(bad)
+        other = self.repo_root / "model_10.pt"
+        other.write_bytes(self.checkpoint.read_bytes())
+        contract["checkpoint"]["path"] = str(other)
+        with self.assertRaisesRegex(ValueError, "training run"):
+            B.validate_contract(contract)
+
+    def test_lw_follow_video_is_single_env_and_idle_only(self):
+        contract, context = self.native_case()
+        case = contract["cases"][0]
+        case.update(video=True)
+        case["scenario"]["num_envs"] = 1
+        self.assertEqual(B.validate_contract(contract), context)
+        paths = dict(play_result="result.json", telemetry="telemetry.json.gz", video="video.mp4")
+        argv = B.evaluation_argv(contract, context, case, paths, self.source)
+        self.assertEqual(argv[-3:], ["--video_path", "video.mp4", "--follow_robot_camera"])
+        self.assertIn("--require_idle_gpu", argv)
+        with self.assertRaisesRegex(ValueError, "video"):
+            B.validate_contract(dict(contract, resource_mode="training_overlap"))
+
+    def test_artifacts_require_receipt_and_cannot_select_privileged_controllers(self):
+        contract, _ = self.native_case()
+        case = contract["cases"][0]
+        for kind in ("jit", "onnx"):
+            case.update(artifact_kind=kind)
+            with self.assertRaisesRegex(ValueError, "receipt"):
+                B.validate_contract(contract)
+        case.update(export_receipt={"path": "unknown", "sha256": "1"*64})
+        case["scenario"]["scenario_overrides"]["evaluation.roa_mode"] = "teacher"
+        with self.assertRaisesRegex(ValueError, "intervention"):
+            B.validate_contract(contract)
+        case.update(artifact_kind="native")
+        with self.assertRaisesRegex(ValueError, "checkpoint"):
+            B.validate_contract(contract)
+
+    def test_native_source_scope_and_live_drift(self):
+        contract, context = self.native_case()
+        root = P.run_root(context)
+        case = contract["cases"][0]["scenario"]
+        paths = [self.repo_root / entry for entry in P.evaluator_paths(native_lw=True)]
+        for path in paths:
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text("source fixture")
+        def capture(paths):
+            with patch.object(P.subprocess, "check_output", return_value="1"*40):
+                source = P.capture_evaluator_source(root, self.repo_root, paths)
+            return P.capture_scenario(context, case, source)
+        scenario = capture(paths)
+        P.validate_provenance(context, contract["effective_config"], scenario, case, live=True)
+        video_paths = [self.repo_root / entry for entry in P.evaluator_paths(native_lw=True, video=True)]
+        for path in set(video_paths) - set(paths):
+            path.write_text("extra source")
+        video = capture(video_paths)
+        P.validate_provenance(context, contract["effective_config"], video, case, live=True)
+        self.assertEqual(P.read_reference(P.read_reference(video)["evaluator_source"])["version"], 4)
+        with self.assertRaisesRegex(ValueError, "required LW"):
+            P.validate_provenance(context, contract["effective_config"],
+                                  capture([p for p in video_paths if p.name != "artifacts.py"]), case)
+        next(p for p in video_paths if p.name == "video.py").write_text("changed viewer")
+        with self.assertRaisesRegex(ValueError, "drift"):
+            P.validate_provenance(context, contract["effective_config"], video, case, live=True)
+        incomplete = capture([path for path in paths if path.name != "commands.py"])
+        with self.assertRaisesRegex(ValueError, "required LW"):
+            P.validate_provenance(context, contract["effective_config"], incomplete, case)
+        next(p for p in paths if p.name == "velocity.py").write_text("changed")
+        with self.assertRaisesRegex(ValueError, "drift"):
+            P.validate_provenance(context, contract["effective_config"], scenario, case, live=True)
+        P.validate_provenance(context, contract["effective_config"], scenario, case)
+
     def test_six_cases_one_event_failure_and_retry_preserve_evidence(self):
         self.active_contract = self.contract()
         with patch.object(B, "REPO_ROOT", self.repo_root), patch.dict(os.environ, {"CONDA_DEFAULT_ENV": "isaacsim-5.1"}), patch.object(B, "capture_evaluator_source", return_value=self.source):
@@ -109,6 +218,21 @@ class EvaluationBatchTests(unittest.TestCase):
         telemetry.write_bytes(telemetry.read_bytes() + b"tamper")
         with self.assertRaises(ValueError):
             S.validate_batch(Path(receipt["batch"]["path"]))
+
+    def test_native_incomplete_signals_block_selection_and_assessment(self):
+        from assess_training_run import _play_gate_results
+        from select_checkpoint_candidates import compare_evaluations
+
+        path = str(self.checkpoint.resolve())
+        for missing in (["applied_torque"], None, {}):
+            result = dict(status="completed", runner="RoaRunner", checkpoint_path=path,
+                          metrics={"termination_rate": 0.}, telemetry_status="complete",
+                          missing_required_signals=missing)
+            selection = compare_evaluations([{"path": path}], [result], {"termination_rate": "minimize"})
+            self.assertIn(path, selection["incomplete_telemetry"])
+            gates = {"termination_rate": {"op": "<=", "value": .1}}
+            assessment = _play_gate_results([result], gates, runner=result["runner"])
+            self.assertFalse(assessment["eligible_for_convergence"])
 
     def test_lossless_gzip_and_new_selection_validator(self):
         contract = self.contract(count=1)

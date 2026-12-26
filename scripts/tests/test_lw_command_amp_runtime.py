@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: BSD-3-Clause
-"""Run the native AMP checks with command conditioning and explicit zero RSI on rollout."""
+"""Run the native AMP checks with command conditioning and optional reference resets."""
 
 if __name__ == "__main__":
     if __package__:
