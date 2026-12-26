@@ -3,7 +3,7 @@
 
 import gymnasium as gym
 
-from . import agents, dynamic_env_cfg, flat_env_cfg
+from . import agents
 
 ##
 # Register Gym environments.

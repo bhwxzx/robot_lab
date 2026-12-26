@@ -8,7 +8,10 @@ from typing import TYPE_CHECKING, Literal
 
 import isaaclab.utils.math as math_utils
 from isaaclab.assets import Articulation, RigidObject
-from isaaclab.managers import SceneEntityCfg
+from isaaclab.envs.mdp.events import reset_root_state_uniform as _ResetRootStateUniform
+from isaaclab.managers import EventTermCfg, ManagerTermBase, SceneEntityCfg
+
+from robot_lab.assets.LW import lw_rated_joint_speeds, reset_lw_actuator_delays
 
 from .utils import is_env_assigned_to_terrain
 
@@ -200,73 +203,73 @@ def _randomize_prop_by_op(
     return data
 
 
-def reset_root_state_uniform(
+def randomize_lw_actuator_delays(
     env: ManagerBasedEnv,
-    env_ids: torch.Tensor,
-    pose_range: dict[str, tuple[float, float]],
-    velocity_range: dict[str, tuple[float, float]],
+    env_ids: torch.Tensor | slice | None,
+    strategy: Literal["random", "fixed", "off"],
+    fixed_steps: dict[str, int],
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
-):
-    """Reset the asset root state to a random position and velocity uniformly within the given ranges.
+) -> None:
+    """Run after native actuator state reset, independently of gain randomization."""
+    reset_lw_actuator_delays(env.scene[asset_cfg.name], env_ids, strategy=strategy, fixed_steps=fixed_steps)
 
-    This function randomizes the root position and velocity of the asset.
 
-    * It samples the root position from the given ranges and adds them to the default root position, before setting
-      them into the physics simulation.
-    * It samples the root orientation from the given ranges and sets them into the physics simulation.
-    * It samples the root velocity from the given ranges and sets them into the physics simulation.
+class reset_lw_joints_by_offset(ManagerTermBase):
+    """Apply the usual position and velocity offsets with LW rated speed bounds."""
 
-    The function takes a dictionary of pose and velocity ranges for each axis and rotation. The keys of the
-    dictionary are ``x``, ``y``, ``z``, ``roll``, ``pitch``, and ``yaw``. The values are tuples of the form
-    ``(min, max)``. If the dictionary does not contain a key, the position or velocity is set to zero for that axis.
+    def __init__(self, cfg: EventTermCfg, env: ManagerBasedEnv):
+        super().__init__(cfg, env)
+        self.robot = env.scene["robot"]
+        self.speeds = torch.tensor(lw_rated_joint_speeds(self.robot.cfg), device=env.device)
 
-    Note: If "pits" terrain exists, environments on pit terrain will be reset to default state without random
-    perturbations to avoid the robot falling into the pit.
-    """
-    # extract the used quantities (to enable type-hinting)
-    asset: RigidObject | Articulation = env.scene[asset_cfg.name]
-
-    # Separate pit and non-pit environments
-    # Check which environments are assigned to pit terrain (not random reset)
-    assigned_to_pits = is_env_assigned_to_terrain(env, "pits")
-    pit_env_ids = env_ids[assigned_to_pits[env_ids]]
-    non_pit_env_ids = env_ids[~assigned_to_pits[env_ids]]
-
-    # Reset pit environments to default state (no random perturbations)
-    if len(pit_env_ids) > 0:
-        root_states = asset.data.default_root_state[pit_env_ids].clone()
-        positions = root_states[:, 0:3] + env.scene.env_origins[pit_env_ids]
-        orientations = root_states[:, 3:7]
-        velocities = torch.zeros_like(root_states[:, 7:13])
-        asset.write_root_pose_to_sim(torch.cat([positions, orientations], dim=-1), env_ids=pit_env_ids)
-        asset.write_root_velocity_to_sim(velocities, env_ids=pit_env_ids)
-
-    # Reset non-pit environments with random perturbations
-    if len(non_pit_env_ids) > 0:
-        root_states = asset.data.default_root_state[non_pit_env_ids].clone()
-
-        # poses
-        range_list = [pose_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
-        ranges = torch.tensor(range_list, device=asset.device)
-        rand_samples = math_utils.sample_uniform(
-            ranges[:, 0], ranges[:, 1], (len(non_pit_env_ids), 6), device=asset.device
+    def __call__(
+        self,
+        env: ManagerBasedEnv,
+        env_ids: torch.Tensor | slice,
+        position_range: tuple[float, float],
+        velocity_range: tuple[float, float],
+    ) -> None:
+        data = self.robot.data
+        pos = data.default_joint_pos.torch[env_ids]
+        vel = data.default_joint_vel.torch[env_ids]
+        limits = data.soft_joint_pos_limits.torch[env_ids]
+        pos = pos + math_utils.sample_uniform(*position_range, pos.shape, env.device)
+        vel = vel + math_utils.sample_uniform(*velocity_range, vel.shape, env.device)
+        self.robot.write_joint_position_to_sim_index(
+            position=pos.clamp(limits[..., 0], limits[..., 1]), env_ids=env_ids
         )
+        self.robot.write_joint_velocity_to_sim_index(velocity=vel.clamp(-self.speeds, self.speeds), env_ids=env_ids)
 
-        positions = root_states[:, 0:3] + env.scene.env_origins[non_pit_env_ids] + rand_samples[:, 0:3]
-        orientations_delta = math_utils.quat_from_euler_xyz(rand_samples[:, 3], rand_samples[:, 4], rand_samples[:, 5])
-        orientations = math_utils.quat_mul(root_states[:, 3:7], orientations_delta)
-        # velocities
-        range_list = [velocity_range.get(key, (0.0, 0.0)) for key in ["x", "y", "z", "roll", "pitch", "yaw"]]
-        ranges = torch.tensor(range_list, device=asset.device)
-        rand_samples = math_utils.sample_uniform(
-            ranges[:, 0], ranges[:, 1], (len(non_pit_env_ids), 6), device=asset.device
-        )
 
-        velocities = root_states[:, 7:13] + rand_samples
+class reset_root_state_uniform(_ResetRootStateUniform):
+    """Use the native root reset except on pits, where the nominal pose is required."""
 
-        # set into the physics simulation
-        asset.write_root_pose_to_sim(torch.cat([positions, orientations], dim=-1), env_ids=non_pit_env_ids)
-        asset.write_root_velocity_to_sim(velocities, env_ids=non_pit_env_ids)
+    def __call__(
+        self,
+        env: ManagerBasedEnv,
+        env_ids: torch.Tensor | slice,
+        pose_range: dict[str, tuple[float, float]],
+        velocity_range: dict[str, tuple[float, float]],
+        asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    ) -> None:
+        generator = env.scene.terrain.cfg.terrain_generator
+        if generator is not None and "pits" in generator.sub_terrains:
+            if isinstance(env_ids, slice):
+                env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+            mask = is_env_assigned_to_terrain(env, "pits")[env_ids]
+            pits, env_ids = env_ids[mask], env_ids[~mask]
+            if len(pits):
+                asset = env.scene[asset_cfg.name]
+                pose = asset.data.default_root_pose.torch[pits].clone()
+                pose[:, :3] += env.scene.env_origins[pits]
+                asset.write_root_pose_to_sim_index(root_pose=pose, env_ids=pits)
+                asset.write_root_velocity_to_sim_index(
+                    root_velocity=pose.new_zeros((len(pits), 6)), env_ids=pits
+                )
+            if not len(env_ids):
+                return
+        super().__call__(env, env_ids, pose_range, velocity_range, asset_cfg)
+
 
 def apply_external_force_torque_stochastic(
     env: ManagerBasedEnv,
@@ -318,7 +321,7 @@ def apply_external_force_torque_stochastic(
 
 def randomize_joint_default_pos(
     env: ManagerBasedEnv,
-    env_ids: torch.Tensor | None,
+    env_ids: torch.Tensor | slice | None,
     asset_cfg: SceneEntityCfg,
     pos_distribution_params: tuple[float, float] | None = None,
     operation: Literal["add", "scale", "abs"] = "abs",
@@ -330,46 +333,16 @@ def randomize_joint_default_pos(
     # extract the used quantities (to enable type-hinting)
     asset: Articulation = env.scene[asset_cfg.name]
 
-    # save nominal value for export
-    asset.data.default_joint_pos_nominal = torch.clone(asset.data.default_joint_pos[0])
-
-    # resolve environment ids
+    defaults = asset.data.default_joint_pos.torch
+    if not hasattr(asset.data, "default_joint_pos_nominal"):
+        asset.data.default_joint_pos_nominal = defaults[0].clone()
+    if pos_distribution_params is None:
+        return
     if env_ids is None:
-        env_ids = torch.arange(env.scene.num_envs, device=asset.device)
-
-    # resolve joint indices
-    if asset_cfg.joint_ids == slice(None):
-        joint_ids = slice(None)  # for optimization purposes
-    else:
-        joint_ids = torch.tensor(asset_cfg.joint_ids, dtype=torch.int, device=asset.device)
-
-    if pos_distribution_params is not None:
-        pos = asset.data.default_joint_pos.to(asset.device).clone()
-        pos = _randomize_prop_by_op(
-            pos, pos_distribution_params, env_ids, joint_ids, operation=operation, distribution=distribution
-        )[env_ids][:, joint_ids]
-
-        if env_ids != slice(None) and joint_ids != slice(None):
-            env_ids_view = env_ids[:, None]
-        else:
-            env_ids_view = env_ids
-
-        # 更新物理引擎底层的 default_joint_pos
-        asset.data.default_joint_pos[env_ids_view, joint_ids] = pos
-        
-        # ==================== 核心修复部分 ====================
-        # 安全地更新 action_manager 的 _offset
-        try:
-            action_term = env.action_manager.get_term("joint_pos")
-            # 获取 action_term 实际控制的关节在底层 URDF 中的绝对索引
-            action_joint_ids = action_term._joint_ids
-            
-            # 直接从刚刚更新过的 asset.data.default_joint_pos 中提取属于该 action 的最新偏移量
-            # 避免相对索引与绝对索引的映射错乱
-            updated_offsets = asset.data.default_joint_pos[env_ids[:, None], action_joint_ids]
-            action_term._offset[env_ids, :] = updated_offsets
-            
-        except ValueError:
-            # 如果环境中根本没有 "joint_pos" 这个动作项，忽略即可
-            pass
-        # ====================================================
+        env_ids = slice(None)
+    if isinstance(env_ids, slice):
+        env_ids = torch.arange(env.scene.num_envs, device=asset.device)[env_ids]
+    # JointPositionAction.reset refreshes offsets from these defaults after events.
+    _randomize_prop_by_op(
+        defaults, pos_distribution_params, env_ids, asset_cfg.joint_ids, operation=operation, distribution=distribution
+    )

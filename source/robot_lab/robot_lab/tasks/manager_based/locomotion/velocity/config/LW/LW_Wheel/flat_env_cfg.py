@@ -82,6 +82,7 @@ class LWWheelFlatDwaqEnvCfg_Play(LWWheelFlatDwaqEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-1.5, 1.5)
         self.commands.base_velocity.ranges.heading = (-math.pi/3, math.pi/3)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None
@@ -168,6 +169,7 @@ class LWWheelFlatRoaEnvCfg_Play(LWWheelFlatRoaEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-1.5, 1.5)
         self.commands.base_velocity.ranges.heading = (-math.pi/3, math.pi/3)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None

@@ -1,18 +1,214 @@
 # robot_lab
 
-[![IsaacSim](https://img.shields.io/badge/IsaacSim-5.1.0-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
-[![Isaac Lab](https://img.shields.io/badge/IsaacLab-2.3.0-silver)](https://isaac-sim.github.io/IsaacLab)
-[![Python](https://img.shields.io/badge/python-3.11-blue.svg)](https://docs.python.org/3/whatsnew/3.11.html)
-[![Linux platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/22.04/)
-[![Windows platform](https://img.shields.io/badge/platform-windows--64-orange.svg)](https://www.microsoft.com/en-us/)
-[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://pre-commit.com/)
+[![Isaac Lab](https://img.shields.io/badge/Isaac_Lab-3.1.0-silver)](https://isaac-sim.github.io/IsaacLab/v3.1.0/)
+[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://docs.python.org/3.12/)
+![Linux x86-64](https://img.shields.io/badge/platform-linux--64-orange.svg)
 [![License](https://img.shields.io/badge/license-Apache2.0-yellow.svg)](https://opensource.org/license/apache-2-0)
 
-## Overview
+## Migration status
 
-**robot_lab** is a RL extension library for robots, based on IsaacLab. It allows you to develop in an isolated environment, outside of the core Isaac Lab repository.
+This branch runs the Isaac Lab 3.1 framework without launching Isaac Sim Kit. The project
+physics preset defaults to **OvPhysX** and also supports **Newton MJWarp**.
 
-The table below lists all available environments:
+| Capability | Coverage through phase 4 |
+|---|---|
+| Task discovery | 95 Gymnasium registrations, including 45 LW entries. Configuration loading is deferred. |
+| GPU simulation | Upstream flat Go2 with the project physics preset, zero and random actions, resets and finite tensor checks |
+| Visualization | Newton Viewer in OpenGL and RTX modes with both physics backends |
+| LW asset | Leg and wheel poses, native delayed PD, collision filters, contacts and partial resets on flat ground |
+| LW tasks | Task observations, commands, rewards, randomization and termination logic still need porting |
+| Training and evaluation | Existing training scripts, custom runners, policy exports and checkpoints still need porting |
+
+**Use the tests below to validate this branch.** Listing an ID establishes discovery only.
+The previous training workflow and its documentation are available on `main`
+(baseline `814b563`, Conda `isaacsim-5.1`). Both environments use editable source.
+Save changes and finish running jobs before switching branches, then activate the matching environment.
+
+## Install from source
+
+Use Python 3.12, uv 0.14 and Linux x86-64 with a CUDA 13 capable NVIDIA driver.
+Check the [upstream system requirements](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/isaaclab/installation.html#system-requirements).
+Keep a Git LFS checkout of [Isaac Lab v3.1.0](https://github.com/isaac-sim/IsaacLab/tree/v3.1.0)
+next to this repository. The lock uses relative paths to that checkout. Its commit is
+`ea68a5be7af4e4bc6d8f9d8d24f51c2a189af278`.
+
+```text
+parent/
+├── IsaacLab-3.1.0/
+└── robot_lab/
+    ├── pyproject.toml
+    ├── uv.lock
+    └── source/robot_lab/
+        ├── data/
+        └── robot_lab/
+```
+
+### Fresh isolated environment
+
+Run these commands from the root of `robot_lab`. Use the default dependency groups
+to include the upstream development package and NVIDIA runtime. The first sync
+needs access to the configured package indexes or a populated uv cache.
+
+```bash
+unset UV_PROJECT_ENVIRONMENT PYTHONPATH
+git -C ../IsaacLab-3.1.0 rev-parse HEAD
+uv lock --check
+uv sync --frozen --python 3.12
+uv sync --frozen --check
+source .venv/bin/activate
+isaaclab list_envs
+```
+
+The lock selects NumPy 2.4.6 to satisfy Numba 0.64.0. Isaac Lab's component
+distributions have their own version numbers. In particular, the `isaaclab`
+component of v3.1.0 is 52.2.1. The [upstream packaging override](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/pyproject.toml#L462-L464)
+is pinned to 26.4 here. `uv pip check` therefore reports the OvPhysX `packaging<24`
+constraint even when the environment matches the lock. Investigate any additional warnings.
+
+### Existing workstation
+
+The validated Conda environment already contains the 158 runtime dependencies.
+Activate it and use its interpreter directly. A new checkout of this branch needs
+one editable installation from the repository root.
+
+```bash
+conda activate isaaclab-3.1
+unset PYTHONPATH UV_PROJECT_ENVIRONMENT
+uv pip install --python "$CONDA_PREFIX/bin/python" --no-deps -e .
+python scripts/tools/list_envs.py
+```
+
+Keep both the upstream and project `uv sync` commands out of this shared Conda prefix.
+Do not add the legacy `rsl_rl/` directory to `PYTHONPATH`. The installed
+`rsl-rl-lib-extras` distribution provides the `rsl_rl` module. The editable install
+keeps assets under `source/robot_lab/data` and registers `robot_lab.tasks` via
+[Isaac Lab's external project entry point](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/developer-tools/template_generator.html).
+
+## Verify the framework
+
+From the repository root, with the matching environment active, run the CPU checks.
+
+```bash
+python scripts/tests/test_isaaclab_imports.py
+python scripts/tests/test_task_registry.py
+python scripts/tests/test_physics_presets.py
+```
+
+The GPU checks need the upstream Go2 assets. When reusing the existing workstation
+cache, set `ISAACSIM_ASSET_ROOT` to `$HOME/.cache/isaaclab/assets/6.3`. On a new host
+configure the asset source separately. Python package installation does not download the robot data.
+
+```bash
+python scripts/tools/zero_agent.py --task Isaac-Velocity-Flat-UnitreeGo2 --physics ovphysx --viz none --num_envs 4 --max_steps 12
+python scripts/tools/random_agent.py --task Isaac-Velocity-Flat-UnitreeGo2 --physics newton_mjwarp --viz none --num_envs 4 --max_steps 12
+```
+
+These wrappers use the upstream task's own defaults. To test **Robot Lab's default**,
+use the process-local Go2 fixture below. Each call runs both zero and random actions
+with a reset between them. The default budget is 16 environments and 1,000 control
+steps per policy. The test never changes the registered project tasks.
+
+```bash
+python scripts/tests/test_isaaclab_runtime.py
+python scripts/tests/test_isaaclab_runtime.py --physics newton_mjwarp
+```
+
+For a visible viewer use a graphical desktop and a writable log directory.
+
+```bash
+root="$PWD"
+mkdir -p logs/viewer
+(
+  cd logs/viewer
+  for backend in ovphysx newton_mjwarp; do
+    for viewer in newton newton_rtx; do
+      python "$root/scripts/tests/test_isaaclab_runtime.py" --physics "$backend" --viz "$viewer" --num_envs 1 --steps 32
+    done
+  done
+)
+```
+
+## Check the LW asset
+
+Use the active 3.1 environment and start from the repository root. The tool uses the
+project physics presets and a flat ground plane. Each control step advances four
+5 ms physics steps. The open-loop command changes direction every 25 control
+steps, with the robot reset between windows. These checks exercise contact and
+reset behavior without requiring a balancing policy.
+
+```bash
+python scripts/tests/test_lw_asset_cfg.py
+python scripts/tests/test_lw_collision.py
+python scripts/tools/check_lw_asset.py --mode leg --num_envs 1 --steps 1000
+python scripts/tools/check_lw_asset.py --mode wheel --physics newton_mjwarp --num_envs 16 --steps 2000
+
+for backend in ovphysx newton_mjwarp; do
+  for mode in leg wheel; do
+    for test in actuators contacts dynamics; do
+      python -m "scripts.tests.test_lw_${test}" --physics "$backend" --mode "$mode"
+    done
+  done
+done
+```
+
+To inspect one robot, use `--num_envs 1 --viz newton` or `--num_envs 1 --viz newton_rtx`.
+Launch from a writable log directory using the absolute script path as in the viewer
+example above. The optional `--capture_dir` takes an existing directory and refuses
+to overwrite a frame. Use a fresh capture directory for each repeat.
+
+### Integrating LW in a 3.1 scene
+
+Use [make_lw_cfg](source/robot_lab/robot_lab/assets/LW.py) or copy `LW_LEG_CFG` /
+`LW_WHEEL_CFG` with `.replace(prim_path="{ENV_REGEX_NS}/Robot")`. Both modes expose the
+same public joint order. Right precedes left for each of hip, thigh, shank, foot
+and wheel. The first eight channels use position targets and the last two use
+velocity targets. Look up contact sensors by name separately from body indices.
+
+| Actuator group | Kp | Kd | Effort cap (N·m) | Rated speed (rad/s) | Delay in 5 ms steps |
+|---|---:|---:|---:|---:|---|
+| `legs` | 90 | 3 | 120 | 20 | 0–3 in leg mode, 0–6 in wheel mode |
+| `foots` | 28 | 1.4 | 27 | 10 | 0–3 |
+| `wheels` | 0 | 0.5 | 40 | 33 | 0–3 |
+
+Keep the default native actuator path. During each reset call
+`reset_lw_actuator_delays(robot, env_ids)` after clearing the scene buffers and before
+the first command. Pass a device tensor of selected rows or `None` for the full batch.
+The [standalone fixture](scripts/tools/check_lw_asset.py) shows this integration.
+Loading the asset alone leaves the [native fixed delay](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/concepts/actuators.html)
+at its configured maximum. The helper samples one lag per environment and group and writes
+it through the public Newton actuator API on both backends.
+
+Use `lw_rated_joint_speeds(robot.cfg)` for task speed thresholds. Native delayed PD
+returned zeros in `soft_joint_vel_limits` on this stack. The solver limits come from
+the USD. OvPhysX enforces the wheel speed limit and
+[MJWarp ignores that constraint](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/how-to/prepare_asset_for_newton.html).
+Inspect the separate driven and external-torque tests before comparing policies.
+
+All collision edits apply only to the spawned scene. Newton requires collision schemas
+on the eleven convex meshes. OvPhysX needs its group slot for environment isolation,
+so the spawner expands the four authored groups into 45 equivalent body-pair exclusions.
+The source USD layers and geometry stay unchanged. Keep environment collision filtering enabled.
+
+## Adding a task
+
+Keep `gym.register` in a task package's `__init__.py`. Use import strings for
+environment and agent configurations to keep discovery independent of training code.
+Create the simulation configuration with the [project preset](source/robot_lab/robot_lab/sim/physics_cfg.py).
+
+```python
+from isaaclab.sim import SimulationCfg
+from robot_lab.sim import RobotLabPhysicsCfg
+
+sim = SimulationCfg(dt=0.005, render_interval=4, physics=RobotLabPhysicsCfg())
+```
+
+Select `--physics ovphysx` or `--physics newton_mjwarp` independently from
+`--viz none`, `--viz newton` or `--viz newton_rtx`. Use `renderer=ovrtx` for
+tasks configured with RTX sensors. See [Backends and presets](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/concepts/backends_and_presets.html).
+
+## Registered robot examples
+
+This selection is a catalog of historical task IDs. Use `isaaclab list_envs` for the full registry.
 
 | Category   | Robot Model         | Environment Name (ID)                                      | Screenshot |
 |------------|---------------------|------------------------------------------------------------|------------|
@@ -45,399 +241,15 @@ The table below lists all available environments:
 >
 > Discuss in [Github Discussion](https://github.com/fan-ziqi/robot_lab/discussions) or [Discord](http://www.robotsfan.com/dc_robot_lab).
 
-## Version Dependency
+## Motion data credits
 
-| robot_lab Version | Isaac Lab Version             | Isaac Sim Version         |
-|------------------ | ----------------------------- | ------------------------- |
-| `main` branch     | `main` branch                 | Isaac Sim 4.5 / 5.0 / 5.1 |
-| `v2.3.0`          | `v2.3.0`                      | Isaac Sim 4.5 / 5.0 / 5.1 |
-| `v2.2.2`          | `v2.2.1`                      | Isaac Sim 4.5 / 5.0       |
-| `v2.1.1`          | `v2.1.1`                      | Isaac Sim 4.5             |
-| `v1.1`            | `v1.4.1`                      | Isaac Sim 4.2             |
+The original Unitree G1 examples used the following sources. Follow their respective licenses.
 
-## Installation
-
-- Install Isaac Lab by following the [installation guide](https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/index.html). We recommend using the conda installation as it simplifies calling Python scripts from the terminal.
-
-- Clone this repository separately from the Isaac Lab installation (i.e. outside the `IsaacLab` directory):
-
-  ```bash
-  git clone https://github.com/fan-ziqi/robot_lab.git
-  ```
-
-- Using a python interpreter that has Isaac Lab installed, install the library
-
-  ```bash
-  python -m pip install -e source/robot_lab
-  ```
-
-- Verify that the extension is correctly installed by running the following command to print all the available environments in the extension:
-
-  ```bash
-  python scripts/tools/list_envs.py
-  ```
-
-<details>
-
-<summary>Set up IDE (Optional, click to expand)</summary>
-
-To setup the IDE, please follow these instructions:
-
-- Run VSCode Tasks, by pressing `Ctrl+Shift+P`, selecting `Tasks: Run Task` and running the `setup_python_env` in the drop down menu. When running this task, you will be prompted to add the absolute path to your Isaac Sim installation.
-
-If everything executes correctly, it should create a file .python.env in the `.vscode` directory. The file contains the python paths to all the extensions provided by Isaac Sim and Omniverse. This helps in indexing all the python modules for intelligent suggestions while writing code.
-
-</details>
-
-<details>
-
-<summary>Setup as Omniverse Extension (Optional, click to expand)</summary>
-
-We provide an example UI extension that will load upon enabling your extension defined in `source/robot_lab/robot_lab/ui_extension_example.py`.
-
-To enable your extension, follow these steps:
-
-1. **Add the search path of your repository** to the extension manager:
-    - Navigate to the extension manager using `Window` -> `Extensions`.
-    - Click on the **Hamburger Icon** (☰), then go to `Settings`.
-    - In the `Extension Search Paths`, enter the absolute path to `robot_lab/source`
-    - If not already present, in the `Extension Search Paths`, enter the path that leads to Isaac Lab's extension directory directory (`IsaacLab/source`)
-    - Click on the **Hamburger Icon** (☰), then click `Refresh`.
-
-2. **Search and enable your extension**:
-    - Find your extension under the `Third Party` category.
-    - Toggle it to enable your extension.
-
-</details>
-
-## Docker setup
-
-<details>
-
-<summary>Click to expand</summary>
-
-### Building Isaac Lab Base Image
-
-Currently, we don't have the Docker for Isaac Lab publicly available. Hence, you'd need to build the docker image
-for Isaac Lab locally by following the steps [here](https://isaac-sim.github.io/IsaacLab/main/source/deployment/index.html).
-
-Once you have built the base Isaac Lab image, you can check it exists by doing:
-
-```bash
-docker images
-
-# Output should look something like:
-#
-# REPOSITORY                       TAG       IMAGE ID       CREATED          SIZE
-# isaac-lab-base                   latest    28be62af627e   32 minutes ago   18.9GB
-```
-
-### Building robot_lab Image
-
-Following above, you can build the docker container for this project. It is called `robot-lab`. However,
-you can modify this name inside the [`docker/docker-compose.yaml`](docker/docker-compose.yaml).
-
-```bash
-cd docker
-docker compose --env-file .env.base --file docker-compose.yaml build robot-lab
-```
-
-You can verify the image is built successfully using the same command as earlier:
-
-```bash
-docker images
-
-# Output should look something like:
-#
-# REPOSITORY                       TAG       IMAGE ID       CREATED             SIZE
-# robot-lab                        latest    00b00b647e1b   2 minutes ago       18.9GB
-# isaac-lab-base                   latest    892938acb55c   About an hour ago   18.9GB
-```
-
-### Running the container
-
-After building, the usual next step is to start the containers associated with your services. You can do this with:
-
-```bash
-docker compose --env-file .env.base --file docker-compose.yaml up
-```
-
-This will start the services defined in your `docker-compose.yaml` file, including robot-lab.
-
-If you want to run it in detached mode (in the background), use:
-
-```bash
-docker compose --env-file .env.base --file docker-compose.yaml up -d
-```
-
-### Interacting with a running container
-
-If you want to run commands inside the running container, you can use the `exec` command:
-
-```bash
-docker exec --interactive --tty -e DISPLAY=${DISPLAY} robot-lab /bin/bash
-```
-
-### Shutting down the container
-
-When you are done or want to stop the running containers, you can bring down the services:
-
-```bash
-docker compose --env-file .env.base --file docker-compose.yaml down
-```
-
-This stops and removes the containers, but keeps the images.
-
-</details>
-
-## Try examples
-
-You can use the following commands to run all environments:
-
-RSL-RL:
-
-```bash
-# Train
-python scripts/reinforcement_learning/rsl_rl/train.py --task=<ENV_NAME> --headless
-
-# Play
-python scripts/reinforcement_learning/rsl_rl/play.py --task=<ENV_NAME>
-```
-
-CusRL (**Experimental**):
-
-```bash
-# Train
-python scripts/reinforcement_learning/cusrl/train.py --task=<ENV_NAME> --headless
-
-# Play
-python scripts/reinforcement_learning/cusrl/play.py --task=<ENV_NAME>
-```
-
-BeyondMimic for Unitree G1:
-
-- Gather the reference motion datasets (please follow the original licenses), we use the same convention as .csv of Unitree's dataset
-
-  - Unitree-retargeted LAFAN1 Dataset is available
+- Unitree-retargeted LAFAN1 Dataset is available
     on [HuggingFace](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset)
-  - Sidekicks are from [KungfuBot](https://kungfu-bot.github.io/)
-  - Christiano Ronaldo celebration is from [ASAP](https://github.com/LeCAR-Lab/ASAP).
-  - Balance motions are from [HuB](https://hub-robot.github.io/)
-
-- Convert retargeted motions to include the maximum coordinates information (body pose, body velocity, and body acceleration) via forward kinematics
-
-  ```bash
-  python scripts/tools/beyondmimic/csv_to_npz.py -f path_to_input.csv --input_fps 60 --headless
-  ```
-
-- Replaying the motion in Isaac Sim:
-
-  ```bash
-  python scripts/tools/beyondmimic/replay_npz.py -f path_to_motion.npz
-  ```
-
-- Training and Evaluation
-
-  ```bash
-  # Train
-  python scripts/reinforcement_learning/rsl_rl/train.py --task=RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0 --headless
-
-  # Play
-  python scripts/reinforcement_learning/rsl_rl/play.py --task=RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0 --num_envs 2
-  ```
-
-Others (**Experimental**)
-
-- Train AMP Dance for Unitree G1
-
-  ```bash
-  # Train
-  python scripts/reinforcement_learning/skrl/train.py --task=RobotLab-Isaac-G1-AMP-Dance-Direct-v0 --algorithm AMP --headless
-
-  # Play
-  python scripts/reinforcement_learning/skrl/play.py --task=RobotLab-Isaac-G1-AMP-Dance-Direct-v0 --algorithm AMP --num_envs=32
-  ```
-
-- Train Handstand for Unitree A1
-
-  ```bash
-  # Train
-  python scripts/reinforcement_learning/rsl_rl/train.py --task=RobotLab-Isaac-Velocity-Flat-HandStand-Unitree-A1-v0 --headless
-
-  # Play
-  python scripts/reinforcement_learning/rsl_rl/play.py --task=RobotLab-Isaac-Velocity-Flat-HandStand-Unitree-A1-v0
-  ```
-
-- Train Anymal D with symmetry
-
-  ```bash
-  # Train
-  python scripts/reinforcement_learning/rsl_rl/train.py --task=RobotLab-Isaac-Velocity-Rough-Anymal-D-v0 --headless --agent=rsl_rl_with_symmetry_cfg_entry_point --run_name=ppo_with_symmetry_data_augmentation agent.algorithm.symmetry_cfg.use_data_augmentation=true
-
-  # Play
-  python scripts/reinforcement_learning/rsl_rl/play.py --task=RobotLab-Isaac-Velocity-Rough-Anymal-D-v0 --agent=rsl_rl_with_symmetry_cfg_entry_point --run_name=ppo_with_symmetry_data_augmentation agent.algorithm.symmetry_cfg.use_data_augmentation=true
-  ```
-
-- Training and distilling Anymal D
-
-  ```bash
-  # Train the teacher agent
-  python scripts/reinforcement_learning/rsl_rl/train.py --task=RobotLab-Isaac-Velocity-Flat-Anymal-D-v0 --headless
-
-  # Distill the teacher agent into a student agent
-  python scripts/reinforcement_learning/rsl_rl/train.py --task=RobotLab-Isaac-Velocity-Flat-Anymal-D-v0 --headless --agent=rsl_rl_distillation_cfg_entry_point --load_run teacher_run_folder_name
-
-  # Play the student agent
-  python scripts/reinforcement_learning/rsl_rl/play.py --task=RobotLab-Isaac-Velocity-Flat-Anymal-D-v0 --num_envs 64 --agent rsl_rl_distillation_cfg_entry_point
-  ```
-
-> [!NOTE]
-> If you want to control a **SINGLE ROBOT** with the keyboard during playback, add `--keyboard` at the end of the play script.
->
-> ```
-> Key bindings:
-> ====================== ========================= ========================
-> Command                Key (+ve axis)            Key (-ve axis)
-> ====================== ========================= ========================
-> Move along x-axis      Numpad 8 / Arrow Up       Numpad 2 / Arrow Down
-> Move along y-axis      Numpad 4 / Arrow Right    Numpad 6 / Arrow Left
-> Rotate along z-axis    Numpad 7 / Z              Numpad 9 / X
-> ====================== ========================= ========================
-> ```
-
-* You can change `Rough` to `Flat` in the above configs.
-* Record video of a trained agent (requires installing `ffmpeg`), add `--video --video_length 200`
-* Play/Train with 32 environments, add `--num_envs 32`
-* Play on specific folder or checkpoint, add `--load_run run_folder_name --checkpoint /PATH/TO/model.pt`
-* Resume training from folder or checkpoint, add `--resume --load_run run_folder_name --checkpoint /PATH/TO/model.pt`
-* To train with multiple GPUs, use the following command, where --nproc_per_node represents the number of available GPUs:
-    ```bash
-    python -m torch.distributed.run --nnodes=1 --nproc_per_node=2 scripts/reinforcement_learning/rsl_rl/train.py --task=<ENV_NAME> --headless --distributed
-    ```
-* To scale up training beyond multiple GPUs on a single machine, it is also possible to train across multiple nodes. To train across multiple nodes/machines, it is required to launch an individual process on each node.
-
-    For the master node, use the following command, where --nproc_per_node represents the number of available GPUs, and --nnodes represents the number of nodes:
-    ```bash
-    python -m torch.distributed.run --nproc_per_node=2 --nnodes=2 --node_rank=0 --rdzv_id=123 --rdzv_backend=c10d --rdzv_endpoint=localhost:5555 scripts/reinforcement_learning/rsl_rl/train.py --task=<ENV_NAME> --headless --distributed
-    ```
-    Note that the port (`5555`) can be replaced with any other available port.
-    For non-master nodes, use the following command, replacing `--node_rank` with the index of each machine:
-    ```bash
-    python -m torch.distributed.run --nproc_per_node=2 --nnodes=2 --node_rank=1 --rdzv_id=123 --rdzv_backend=c10d --rdzv_endpoint=ip_of_master_machine:5555 scripts/reinforcement_learning/rsl_rl/train.py --task=<ENV_NAME> --headless --distributed
-    ```
-
-## Add your own robot
-
-Using the core framework developed as part of Isaac Lab, we provide various learning environments for robotics research.
-These environments follow the `gym.Env` API from OpenAI Gym version `0.21.0`. The environments are registered using
-the Gym registry.
-
-Each environment's name is composed of `Isaac-<Task>-<Robot>-v<X>`, where `<Task>` indicates the skill to learn
-in the environment, `<Robot>` indicates the embodiment of the acting agent, and `<X>` represents the version of
-the environment (which can be used to suggest different observation or action spaces).
-
-The environments are configured using either Python classes (wrapped using `configclass` decorator) or through
-YAML files. The template structure of the environment is always put at the same level as the environment file
-itself. However, its various instances are included in directories within the environment directory itself.
-This looks like as follows:
-
-```tree
-source/robot_lab/assets/
-├── __init__.py
-└── unitree.py  # <- this is where we define robot assets
-
-source/robot_lab/tasks/manager_based/locomotion/
-├── __init__.py
-└── velocity
-    ├── config
-    │   └── unitree_a1
-    │       ├── agent  # <- this is where we store the learning agent configurations
-    │       ├── __init__.py  # <- this is where we register the environment and configurations to gym registry
-    │       ├── flat_env_cfg.py
-    │       └── rough_env_cfg.py
-    ├── __init__.py
-    └── velocity_env_cfg.py  # <- this is the base task configuration
-```
-
-The environments are then registered in the `source/robot_lab/tasks/manager_based/locomotion/velocity/config/unitree_a1/__init__.py`:
-
-```python
-gym.register(
-    id="RobotLab-Isaac-Velocity-Flat-Unitree-A1-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{__name__}.flat_env_cfg:UnitreeA1FlatEnvCfg",
-        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:UnitreeA1FlatPPORunnerCfg",
-        "cusrl_cfg_entry_point": f"{agents.__name__}.cusrl_ppo_cfg:UnitreeA1FlatTrainerCfg",
-    },
-)
-
-gym.register(
-    id="RobotLab-Isaac-Velocity-Rough-Unitree-A1-v0",
-    entry_point="isaaclab.envs:ManagerBasedRLEnv",
-    disable_env_checker=True,
-    kwargs={
-        "env_cfg_entry_point": f"{__name__}.rough_env_cfg:UnitreeA1RoughEnvCfg",
-        "rsl_rl_cfg_entry_point": f"{agents.__name__}.rsl_rl_ppo_cfg:UnitreeA1RoughPPORunnerCfg",
-        "cusrl_cfg_entry_point": f"{agents.__name__}.cusrl_ppo_cfg:UnitreeA1RoughTrainerCfg",
-    },
-)
-```
-
-## Tensorboard
-
-To view tensorboard, run:
-
-```bash
-tensorboard --logdir=logs
-```
-
-## Code formatting
-
-A pre-commit template is given to automatically format the code.
-
-To install pre-commit:
-
-```bash
-pip install pre-commit
-```
-
-Then you can run pre-commit with:
-
-```bash
-pre-commit run --all-files
-```
-
-## Troubleshooting
-
-### Pylance Missing Indexing of Extensions
-
-In some VsCode versions, the indexing of part of the extensions is missing. In this case, add the path to your extension in `.vscode/settings.json` under the key `"python.analysis.extraPaths"`.
-
-**Note: Replace `<path-to-isaac-lab>` with your own IsaacLab path.**
-
-```json
-{
-    "python.languageServer": "Pylance",
-    "python.analysis.extraPaths": [
-        "${workspaceFolder}/source/robot_lab",
-        "/<path-to-isaac-lab>/source/isaaclab",
-        "/<path-to-isaac-lab>/source/isaaclab_assets",
-        "/<path-to-isaac-lab>/source/isaaclab_mimic",
-        "/<path-to-isaac-lab>/source/isaaclab_rl",
-        "/<path-to-isaac-lab>/source/isaaclab_tasks",
-    ]
-}
-```
-
-### Clean USD Caches
-
-Temporary USD files are generated in `/tmp/IsaacLab/usd_{date}_{time}_{random}` during simulation runs. These files can consume significant disk space and can be cleaned by:
-
-```bash
-rm -rf /tmp/IsaacLab/usd_*
-```
+- Sidekicks are from [KungfuBot](https://kungfu-bot.github.io/)
+- Cristiano Ronaldo celebration is from [ASAP](https://github.com/LeCAR-Lab/ASAP).
+- Balance motions are from [HuB](https://hub-robot.github.io/)
 
 ## Citation
 

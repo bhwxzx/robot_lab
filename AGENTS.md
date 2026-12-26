@@ -34,7 +34,10 @@ compactions, use the `self-improvement` skill and follow
   Stop expanding the old session unless the user explicitly asks to continue.
 
 ## Environment Requirements
-- The required conda environment for running this project (IsaacLab/RSL-RL) is `isaacsim-5.1`. Do NOT use `isaaclab` or base environments as they may contain incorrect dependency versions.
+- This branch targets Isaac Lab 3.1.0 and Python 3.12. Use Conda `isaaclab-3.1` for the existing workstation or an isolated environment built from this project's `uv.lock` for reproducibility tests. Keep the older Isaac Sim environment on its matching branch.
+- Use native Isaac Lab APIs without requiring Isaac Sim Kit. Project physics defaults to `ovphysx` and must also support `newton_mjwarp`. Keep visualization and sensor rendering independent of physics.
+- Use the official RSL-RL 6.x package. Keep the legacy `rsl_rl/` directory off the import path. New project-specific extensions belong under `robot_lab`.
+- Never synchronize the upstream checkout's lock into the shared Conda environment. Use the active interpreter directly there. Run project lock rebuilds and frozen syncs in an isolated environment.
 
 ## Installation and Deletion Workflow
 **CRITICAL RULE**: Explicit user consent is strictly required before installing or deleting any packages, libraries, or files.

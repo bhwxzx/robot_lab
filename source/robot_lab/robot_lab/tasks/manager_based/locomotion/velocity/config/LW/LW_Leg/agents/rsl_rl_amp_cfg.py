@@ -1,15 +1,17 @@
 from importlib.resources import files
 
 from isaaclab.utils import configclass
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlSymmetryCfg
 
-from isaaclab_rl.rsl_rl import RslRlPpoActorCriticCfg, RslRlSymmetryCfg
-from rsl_rl.modules.actor_critic_command_amp import command_amp_actor_name
 from robot_lab.utils.wrappers.rsl_rl.rl_amp_cfg import (
     RslRlAlgorithmAmpCfg,
-    RslRlOnPolicyRunnerAmpCfg
+    RslRlAmpActorCfg,
+    RslRlAmpCriticCfg,
+    RslRlOnPolicyRunnerAmpCfg,
 )
 
-_COMMAND_AMP_EXPERIMENT = "LW_leg_flat_command_amp"
+_DATASET = "lw_grid153_125hz_tracking_002_heading_velocity"
+_EXPERIMENTS = ("LW_leg_flat_amp", "LW_leg_rough_amp", "LW_leg_flat_command_amp")
 
 
 @configclass
@@ -18,14 +20,26 @@ class LWRoughAmpRunnerCfg(RslRlOnPolicyRunnerAmpCfg):
     max_iterations = 50000
     save_interval = 1000
     experiment_name = "LW_leg_rough_amp"
-    policy = RslRlPpoActorCriticCfg(
-        init_noise_std=1.0,
-        actor_hidden_dims=[512, 256, 128],
-        critic_hidden_dims=[512, 256, 128],
-        state_dependent_std=False,
-        actor_obs_normalization=False,
-        critic_obs_normalization=False,
+    compute_final_obs = True
+    use_velocity_estimation = True
+    velocity_estimation_loss_coef = 1.0
+    # Match native PPO's adaptive schedule for the joint PPO + velocity loss.
+    velocity_lr_limits = (1.0e-5, 1.0e-2)
+    velocity_lr_factor = 1.5
+    velocity_kl_factor = 2.0
+    obs_groups = {"actor": ["policy"], "critic": ["critic", "terrain"]}
+    actor = RslRlAmpActorCfg(
+        history_length=10,
+        frame_dim=39,
+        velocity_estimator_hidden_dims=[128, 64],
+        hidden_dims=[512, 256, 128],
         activation="elu",
+        obs_normalization=False,
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0, std_type="scalar"),
+    )
+    critic = RslRlAmpCriticCfg(
+        history_length=10, frame_dim=48, terrain_dim=187,
+        hidden_dims=[512, 256, 128], activation="elu", obs_normalization=False,
     )
     algorithm = RslRlAlgorithmAmpCfg(
         value_loss_coef=1.0,
@@ -44,63 +58,64 @@ class LWRoughAmpRunnerCfg(RslRlOnPolicyRunnerAmpCfg):
             use_data_augmentation=True,
             use_mirror_loss=True,
             mirror_loss_coeff=0.2,
-            data_augmentation_func="robot_lab.tasks.manager_based.locomotion.velocity.mdp.symmetry.lw_leg:compute_symmetric_states"
+            data_augmentation_func=(
+                "robot_lab.tasks.manager_based.locomotion.velocity.mdp.symmetry.lw_leg:compute_amp_symmetric_states"
+            ),
         ),
     )
-    amp_history_length=10
-    amp_discr_hidden_dims=[1024, 512, 256]
-    amp_motion_files=["source/robot_lab/robot_lab/datasets/LW_Leg/motion_amp_expert/motion_*.txt"]
-    amp_num_preload_transitions=200000
-    amp_replay_buffer_size=100000
-    disc_learning_rate=1.0e-4
-    amp_reward_coef=0.3
-    amp_task_reward_lerp=0.7
+    amp_dataset_version = _DATASET
+    amp_motion_files = [
+        str(files("robot_lab").joinpath("datasets", "LW", _DATASET, "motion_amp_expert", "motion_*.txt"))
+    ]
+    amp_history_length = 10
+    amp_phase_balanced_sampling = True
+    amp_discr_hidden_dims = [1024, 512, 256]
+    amp_num_preload_transitions = 200000
+    amp_replay_buffer_size = 100000
+    disc_learning_rate = 1.0e-4
+    disc_weight_decay = (1.0e-4, 1.0e-2)
+    disc_grad_penalty = 10.0
+    disc_normalizer_epsilon = 1.0e-4
+    disc_normalizer_clip = 10.0
+    amp_reward_coef = 2.0
+    amp_task_reward_lerp = 0.3
+
+    def __post_init__(self):
+        self.resolve_amp_policy()
+
+    def resolve_amp_policy(self):
+        """Select the default experiment after overrides. Respect a custom experiment name."""
+        if type(self.use_velocity_estimation) is not bool:
+            raise ValueError("AMP use_velocity_estimation must be a boolean")
+        base = self.experiment_name.removesuffix("_velocity")
+        if base in _EXPERIMENTS:
+            self.experiment_name = base + ("_velocity" if self.use_velocity_estimation else "")
+
 
 @configclass
 class LWFlatAmpRunnerCfg(LWRoughAmpRunnerCfg):
-    def __post_init__(self):
-        super().__post_init__()
-
-        self.max_iterations = 50000
-        self.experiment_name = "LW_leg_flat_amp"
+    experiment_name = "LW_leg_flat_amp"
+    obs_groups = {"actor": ["policy"], "critic": ["critic"]}
+    critic = LWRoughAmpRunnerCfg().critic.replace(terrain_dim=0)
 
 
 @configclass
 class LWFlatCommandAmpRunnerCfg(LWFlatAmpRunnerCfg):
-    use_velocity_estimation: bool = True  # True 启用基座三轴线速度估计。
-    amp_dataset_version: str = "lw_grid153_125hz_tracking_002_heading_velocity"
+    experiment_name = "LW_leg_flat_command_amp"
+    algorithm = LWRoughAmpRunnerCfg().algorithm.replace(
+        class_name="robot_lab.rl.algorithms.command_amp_ppo:CommandAmpPPO"
+    )
     amp_stand_threshold: float = 0.1
-    amp_phase_balanced_sampling: bool = True  # 先均匀选步态相位，再均匀选该相位的巡航窗口。
-    # Only train.py enables these resets. A probability of zero needs no RSI data.
+    # The CommandAMP reset hook is separate from ordinary AMP collection and Play.
     amp_rsi_probability: float = 0.5
-    amp_rsi_dataset_version: str = "lw_grid153_125hz_tracking_002_heading_velocity_rsi_v1"
-    amp_rsi_path: str = ""  # Override the package directory in the sibling LW_datasets checkout.
+    amp_rsi_dataset_version: str = _DATASET + "_rsi"
+    amp_rsi_path: str = ""  # Override the package directory in robot_lab.
     amp_rsi_phase_balanced_sampling: bool = True
     amp_rsi_cruise_only: bool = True
     amp_rsi_ground_clearance: float = 0.001
     amp_rsi_max_support_gap: float = 0.005
     amp_rsi_max_resample_attempts: int = 3
-    amp_reward_coef=2.0
-    amp_task_reward_lerp=0.3
     amp_num_preload_transitions = 0  # Windows are gathered from the selected clip during each AMP update.
-
-    def __post_init__(self):
-        super().__post_init__()
-        self.experiment_name = _COMMAND_AMP_EXPERIMENT
-        self.resolve_command_amp_policy()
-        self.algorithm.class_name = "CommandConditionedAMPPPO"
-        self.algorithm.symmetry_cfg.data_augmentation_func = (
-            "robot_lab.tasks.manager_based.locomotion.velocity.mdp.symmetry.lw_leg:compute_flat_amp_symmetric_states"
-        )
-        release = files("robot_lab").joinpath("datasets", "LW", self.amp_dataset_version)
-        self.amp_motion_files = [str(release.joinpath("motion_amp_expert", "motion_*.txt"))]
-
-    def resolve_command_amp_policy(self):
-        """Apply the effective switch before selecting a checkpoint directory or saving agent.yaml."""
-        self.policy.class_name = command_amp_actor_name(self.policy.class_name, self.use_velocity_estimation)
-        velocity_experiment = f"{_COMMAND_AMP_EXPERIMENT}_velocity"
-        if self.experiment_name in (_COMMAND_AMP_EXPERIMENT, velocity_experiment):
-            self.experiment_name = velocity_experiment if self.use_velocity_estimation else _COMMAND_AMP_EXPERIMENT
 
 
 def flat_command_amp_velocity_cfg() -> LWFlatCommandAmpRunnerCfg:

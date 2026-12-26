@@ -9,11 +9,68 @@
 from __future__ import annotations
 
 import argparse
+import json
 import random
+import sys
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from isaaclab_rl.rsl_rl import RslRlBaseRunnerCfg
+
+
+def native_argv(argv: list[str]) -> list[str]:
+    """Translate flags used by the project launch scripts to Isaac Lab 3.1 options."""
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--load_run")
+    parser.add_argument("--use_pretrained_checkpoint", action="store_true")
+    args, remaining = parser.parse_known_args(argv)
+    if args.headless:
+        if any(arg.split("=", 1)[0] in ("--viz", "--visualizer") for arg in remaining):
+            parser.error("Choose either --headless or an explicit --viz")
+        remaining.append("--viz=none")
+    if args.resume:
+        remaining.append("agent.resume=true")
+    if args.load_run:
+        remaining.append(f"agent.load_run={json.dumps(args.load_run)}")
+    if args.use_pretrained_checkpoint:
+        remaining.append("--checkpoint=pretrained")
+    return remaining
+
+
+def amp_train_argv(task: str, argv: list[str]) -> list[str]:
+    """Resolve the LW AMP experiment before the backend looks up a resume directory."""
+    if task.split(":")[-1] not in {
+        "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-v0",
+        "RobotLab-Isaac-Velocity-Rough-LW-leg-Amp-v0",
+        "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
+    } or any(option in argv for option in ("-h", "--help")):
+        return argv
+
+    from isaaclab_rl.entrypoints.backends import train_rsl_rl
+    from isaaclab_tasks.utils import resolve_task_config
+
+    import robot_lab.tasks  # noqa: F401
+
+    # Read the same preset and Hydra arguments as Isaac Lab, without launching simulation.
+    # External task registration, if requested, belongs to the actual launcher only.
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--external_callback")
+    _, probe = parser.parse_known_args(argv)
+    original = sys.argv
+    try:
+        args = train_rsl_rl._parse_args(probe)
+        _, agent = resolve_task_config(args.task, args.agent)
+    finally:
+        sys.argv = original
+    if getattr(agent, "amp_rsi_probability", 0) != 0:
+        raise NotImplementedError("Native CommandAMP RSI is pending. Set agent.amp_rsi_probability=0 explicitly.")
+    previous = agent.experiment_name
+    agent.resolve_amp_policy()
+    if args.experiment_name is None and agent.experiment_name != previous:
+        return [*argv, f"--experiment_name={agent.experiment_name}"]
+    return argv
 
 
 def add_rsl_rl_args(parser: argparse.ArgumentParser):
@@ -71,8 +128,8 @@ def update_rsl_rl_cfg(agent_cfg: RslRlBaseRunnerCfg, args_cli: argparse.Namespac
         The updated configuration for RSL-RL agent based on inputs.
     """
     # Hydra writes overrides after the config object's __post_init__ has run.
-    if hasattr(agent_cfg, "resolve_command_amp_policy"):
-        agent_cfg.resolve_command_amp_policy()
+    if hasattr(agent_cfg, "resolve_amp_policy"):
+        agent_cfg.resolve_amp_policy()
     # override the default configuration with CLI arguments
     if hasattr(args_cli, "seed") and args_cli.seed is not None:
         # randomly sample a seed if seed = -1

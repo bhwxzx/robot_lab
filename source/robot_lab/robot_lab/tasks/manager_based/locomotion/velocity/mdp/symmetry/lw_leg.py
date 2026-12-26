@@ -13,7 +13,10 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from omni.isaac.lab.envs import ManagerBasedRLEnv
 
-__all__ = ["compute_symmetric_states", "compute_roa_symmetric_states", "compute_flat_amp_symmetric_states"]
+__all__ = [
+    "compute_symmetric_states", "compute_roa_symmetric_states",
+    "compute_flat_amp_symmetric_states", "compute_amp_symmetric_states",
+]
 
 
 @lru_cache(maxsize=4)
@@ -44,19 +47,23 @@ def compute_roa_symmetric_states(env, obs: TensorDict | None = None, actions: to
     obs_aug = None
     if obs is not None:
         policy, critic, privileged = obs["policy"], obs["critic"], obs["privileged"]
-        if (policy.shape[-1], critic.shape[-1], privileged.shape[-1]) != (41, 74, 30):
-            raise ValueError("Flat LW_Leg ROA symmetry expects 41 policy, 74 critic and 30 privileged features")
+        if policy.ndim != 2 or not policy.shape[1] or policy.shape[1] % 41:
+            raise ValueError("Flat LW_Leg ROA symmetry expects a flat history of 41-column frames")
+        if (critic.shape[-1], privileged.shape[-1]) != (74, 30):
+            raise ValueError("Flat LW_Leg ROA symmetry expects 74 critic and 30 privileged features")
         unknown = set(obs.keys()) - {"policy", "critic", "privileged", "_roa_actor_velocity", "_roa_estimated_velocity_mask"}
         if unknown:
             raise ValueError(f"Undefined Flat LW_Leg ROA symmetry for observation groups {unknown}")
         gain_order = _gain_mirror_order(tuple(env.unwrapped.scene["robot"].joint_names))
         batch = obs.batch_size[0]
         obs_aug = obs.repeat(2)
-        for key, original in (("policy", policy), ("critic", critic)):
-            mirrored = _transform_policy_obs_left_right(env.unwrapped, original[..., :41])
+        # Mirror each time step independently and the current critic frame only once.
+        for key, frames in (("policy", policy.unflatten(1, (-1, 41))), ("critic", critic[:, :41])):
+            mirrored = _transform_policy_obs_left_right(env.unwrapped, frames)
             # Exchanging the stance leg advances the sin/cos clock by half a stride.
             mirrored[..., 39:41].neg_()
-            obs_aug[key][batch:, ..., :41] = mirrored
+            flat = mirrored.flatten(1)
+            obs_aug[key][batch:, : flat.shape[1]] = flat
         obs_aug["critic"][batch:, 42].neg_()  # body-frame lateral linear velocity
         obs_aug["critic"][batch:, 44:] = _mirror_roa_privileged(critic[..., 44:], gain_order)
         obs_aug["privileged"][batch:] = _mirror_roa_privileged(privileged, gain_order)
@@ -149,6 +156,47 @@ def _append_flat_amp_mirror(values: torch.Tensor, terms, history: int) -> torch.
     columns, signs = _flat_amp_mirror_map(terms, history, values.device, values.dtype)
     mirrored = values.index_select(-1, columns).mul_(signs)
     return torch.cat((values, mirrored), dim=0)
+
+
+# GridPatternCfg(indexing="xy") flattens 11 y rows of 17 x samples.
+_HEIGHT_MIRROR = (tuple(y * 17 + x for y in reversed(range(11)) for x in range(17)), (1,) * 187)
+_LEG_MIRROR = (tuple(i ^ 1 for i in range(8)), (-1,) * 8)
+
+
+@torch.no_grad()
+def compute_amp_symmetric_states(env, obs: TensorDict | None = None, actions: torch.Tensor | None = None):
+    """Reflect motion features within each frame and reverse the current height grid along Y."""
+    augmented = None
+    if obs is not None:
+        policy = obs["policy"]
+        critic = obs["critic"]
+        if policy.ndim != 2 or policy.shape[1] % 39 or critic.ndim != 2 or critic.shape[1] % 48:
+            raise ValueError("Expected flat AMP histories with 39 policy and 48 critic features per frame")
+        critic_terms = (*_FLAT_AMP_OBS_MIRROR, _LINEAR_VELOCITY_MIRROR, _FEET_POSITION_MIRROR)
+        # Repeat the complete frame map, never an individual term's history.
+        groups = {
+            "policy": _append_flat_amp_mirror(policy, _FLAT_AMP_OBS_MIRROR * (policy.shape[1] // 39), 1),
+            "critic": _append_flat_amp_mirror(critic, critic_terms * (critic.shape[1] // 48), 1),
+        }
+        if "terrain" in obs:
+            if obs["terrain"].shape != (len(obs), 187):
+                raise ValueError("Expected only the latest LW height grid")
+            groups["terrain"] = _append_flat_amp_mirror(obs["terrain"], (_HEIGHT_MIRROR,), 1)
+        if "amp" in obs:
+            terms = (_LEG_MIRROR, _LEG_MIRROR, _FEET_POSITION_MIRROR)
+            if "amp_command" in obs:
+                # Heading-frame linear and angular velocities precede the joint and foot features.
+                terms = (_LINEAR_VELOCITY_MIRROR, _FLAT_AMP_OBS_MIRROR[0], *terms)
+                groups["amp_command"] = _append_flat_amp_mirror(obs["amp_command"], (_FLAT_AMP_OBS_MIRROR[2],), 1)
+            if obs["amp"].shape != (len(obs), 28 if "amp_command" in obs else 22):
+                raise ValueError("Expected a single AMP motion frame")
+            groups["amp"] = _append_flat_amp_mirror(obs["amp"], terms, 1)
+        augmented = TensorDict(groups, batch_size=[2 * len(obs)], device=obs.device)
+    if actions is not None:
+        if actions.shape[-1] != 10:
+            raise ValueError("Expected ten LW Leg actions")
+        actions = _append_flat_amp_mirror(actions, (_LW_JOINT_MIRROR,), 1)
+    return augmented, actions
 
 
 @torch.no_grad()

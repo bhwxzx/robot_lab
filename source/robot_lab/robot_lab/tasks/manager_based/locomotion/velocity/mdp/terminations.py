@@ -21,10 +21,10 @@ def base_illegal_contact(env: ManagerBasedRLEnv, threshold: float, sensor_cfg: S
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     
     # 获取总受力矢量 (Shape: [env, history, body, 3])
-    net_forces_vec = contact_sensor.data.net_forces_w_history[:, :, sensor_cfg.body_ids, :]
+    net_forces_vec = contact_sensor.data.net_normal_forces_w_history.torch[:, :, sensor_cfg.body_ids, :]
     
     # 获取自碰撞受力矢量 (Shape: [env, history, body, filtered_bodies, 3])
-    self_forces_vec_matrix = contact_sensor.data.force_matrix_w_history[:, :, sensor_cfg.body_ids, :, :]
+    self_forces_vec_matrix = contact_sensor.data.normal_force_matrix_w_history.torch[:, :, sensor_cfg.body_ids, :, :]
     self_forces_vec_sum = torch.sum(self_forces_vec_matrix, dim=3)
     terrain_forces_vec = net_forces_vec - self_forces_vec_sum
     terrain_force_mag = torch.norm(terrain_forces_vec, dim=-1) # Shape: [env, history, body]

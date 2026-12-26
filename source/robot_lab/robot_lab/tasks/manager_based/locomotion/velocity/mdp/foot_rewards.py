@@ -99,43 +99,143 @@ def terrain_height_below(env, points_w, height_scanner_cfg=None):
     return floor
 
 
+@wp.kernel
+def _newton_contact_motion(
+    count: wp.array(dtype=wp.int32),
+    shape0: wp.array(dtype=wp.int32),
+    shape1: wp.array(dtype=wp.int32),
+    point0: wp.array(dtype=wp.vec3),
+    point1: wp.array(dtype=wp.vec3),
+    offset0: wp.array(dtype=wp.vec3),
+    offset1: wp.array(dtype=wp.vec3),
+    normals: wp.array(dtype=wp.vec3),
+    forces: wp.array(dtype=wp.spatial_vector),
+    slots: wp.array(dtype=wp.int32),
+    state: wp.array3d(dtype=wp.float32),
+    load: wp.array2d(dtype=wp.float32),
+    weighted_speed: wp.array2d(dtype=wp.float32),
+):
+    """Reduce only foot/terrain pairs, using Newton's per-contact force on shape 0."""
+    j = wp.tid()
+    if j >= count[0] or shape0[j] < 0 or shape1[j] < 0:
+        return
+    a = slots[shape0[j]]
+    b = slots[shape1[j]]
+    if not ((a >= 0 and b == -2) or (b >= 0 and a == -2)):
+        return
+    slot = wp.max(a, b)
+    i = slot // state.shape[1]
+    foot = slot % state.shape[1]
+    normal = wp.normalize(normals[j])
+    force = wp.spatial_top(forces[j])
+    fz = wp.dot(force, normal) * normal[2] * wp.where(a >= 0, 1.0, -1.0)
+    if fz <= 0.0:
+        return
+    origin = wp.vec3(state[i, foot, 0], state[i, foot, 1], state[i, foot, 2])
+    rotation = wp.quat(state[i, foot, 3], state[i, foot, 4], state[i, foot, 5], state[i, foot, 6])
+    linear = wp.vec3(state[i, foot, 7], state[i, foot, 8], state[i, foot, 9])
+    angular = wp.vec3(state[i, foot, 10], state[i, foot, 11], state[i, foot, 12])
+    # Newton stores local surface points. The static terrain uses the world frame.
+    p0 = point0[j] + offset0[j]
+    p1 = point1[j] + offset1[j]
+    arm = 0.5 * (wp.quat_rotate(rotation, wp.where(a >= 0, p0, p1)) + wp.where(a >= 0, p1, p0) - origin)
+    velocity = linear + wp.cross(angular, arm)
+    wp.atomic_add(load, i, foot, fz)
+    wp.atomic_add(weighted_speed, i, foot, fz * wp.length(wp.vec2(velocity[0], velocity[1])))
+
+
 class _FootGround:
-    """One terrain-filtered contact view per foot, shared by both reward terms."""
+    """Shared per-point ground loads and slip in the requested link order."""
 
     def __init__(self, env, robot, body_ids):
+        from isaaclab_newton.physics import NewtonCfg
+        from isaaclab_ov.physics import OvPhysxCfg
+
         self.robot = robot
         self.body_ids = list(body_ids)
         ground_paths = [str(p.GetPath()) for p in _terrain_colliders(env)]
-        links = robot.root_physx_view.link_paths[0]
-        self.link_paths = [links[body] for body in body_ids]
         first_env = env.scene.env_prim_paths[0]
-        env_pattern = env.scene.env_regex_ns.replace(".*", "*")
-        self.views = [
-            env.sim.physics_sim_view.create_rigid_contact_view(
-                path.replace(first_env + "/", env_pattern + "/", 1), ground_paths,
-                max_contact_data_count=128 * env.num_envs,
-            ) for path in self.link_paths
-        ]
-        if any(view.sensor_count != env.num_envs or view.filter_count != len(ground_paths) for view in self.views):
-            raise ValueError(f"Could not bind feet {self.link_paths} to terrain {ground_paths} in every environment")
+        root = robot.cfg.prim_path.replace(env.scene.env_regex_ns, first_env)
+        links = {prim.GetName(): str(prim.GetPath()) for prim in Usd.PrimRange(env.sim.stage.GetPrimAtPath(root))
+                 if prim.HasAPI(UsdPhysics.RigidBodyAPI)}
+        self.link_paths = [links[robot.body_names[i]] for i in body_ids]
+        # Bind by full path. Neither backend's native body order is the policy order.
+        paths = [[link.replace(first_env + "/", path + "/", 1) for path in env.scene.env_prim_paths]
+                 for link in self.link_paths]
         self.load = torch.zeros((env.num_envs, len(body_ids)), device=env.device)
         self.speed = torch.zeros_like(self.load)
         self.step = -1
+        self.views = []
+        manager = env.sim.backend_manager
+        if isinstance(env.sim.cfg.physics, OvPhysxCfg):
+            physx = manager.get_physx_instance()
+            for sensors in paths:
+                view = physx.create_contact_binding(
+                    sensor_patterns=sensors, filter_patterns=ground_paths * env.num_envs,
+                    filters_per_sensor=len(ground_paths), max_contact_data_count=128 * env.num_envs,
+                )
+                if list(view.sensor_paths) != sensors or view.filter_count != len(ground_paths):
+                    raise ValueError(f"Unexpected OvPhysX contact selection for {sensors[0]}")
+                self.views.append(view)
+            capacity = self.views[0].max_contact_data_count
+            self.buffers = tuple(
+                torch.empty((capacity, width), device=env.device) for width in (1, 3, 3, 1)
+            ) + tuple(
+                torch.empty((env.num_envs, len(ground_paths)), device=env.device, dtype=torch.int32) for _ in range(2)
+            )
+        elif isinstance(env.sim.cfg.physics, NewtonCfg):
+            backend = manager.backend
+            model = backend.model
+            by_path = {path: i * len(body_ids) + foot for foot, sensors in enumerate(paths)
+                       for i, path in enumerate(sensors)}
+            # Non-foot shapes are -1 and static ground shapes are -2.
+            slots = np.full(model.shape_count, -1, dtype=np.int32)
+            for j, body in enumerate(model.shape_body.numpy()):
+                if body >= 0:
+                    slots[j] = by_path.get(model.body_label[body], -1)
+                elif model.shape_label[j] in ground_paths:
+                    slots[j] = -2
+            if -2 not in slots or set(slots[slots >= 0]) != set(by_path.values()):
+                raise ValueError("Newton contact shapes do not cover the terrain and all selected feet")
+            self.slots = wp.array(slots, dtype=wp.int32, device=env.device)
+        else:
+            raise ValueError("Foot-ground measurements require OvPhysX or Newton")
 
     def update(self, env):
         if self.step == env.common_step_counter:
             return
-        state = self.robot.data.body_link_state_w
-        for foot, (body, view) in enumerate(zip(self.body_ids, self.views)):
-            forces, points, normals, _, counts, offsets = view.get_contact_data(env.physics_dt)
+        data = self.robot.data
+        state = torch.cat((data.body_link_pose_w.torch[:, self.body_ids],
+                           data.body_link_vel_w.torch[:, self.body_ids]), dim=-1)
+        stream = wp.stream_from_torch(state.device) if state.is_cuda else None
+        if self.views:
+            forces, points, normals, _, counts, offsets = self.buffers
+            for foot, view in enumerate(self.views):
+                if view.read_normal_contact_data(*self.buffers) > view.max_contact_data_count:
+                    raise RuntimeError("Foot contact capacity exceeded")
+                wp.launch(
+                    _contact_motion, dim=env.num_envs,
+                    inputs=[wp.from_torch(state[:, foot]), wp.from_torch(forces.view(-1)),
+                            wp.from_torch(points, dtype=wp.vec3), wp.from_torch(normals, dtype=wp.vec3),
+                            wp.from_torch(counts), wp.from_torch(offsets), foot],
+                    outputs=[wp.from_torch(self.load), wp.from_torch(self.speed)], device=env.device, stream=stream,
+                )
+        else:
+            backend = env.sim.backend_manager.backend
+            c = backend.contacts
+            obs = backend.contact_observables
+            if obs is None or obs.contacts is not c or obs.contact_f is None:
+                raise RuntimeError("Newton contact-force observables unavailable")
+            self.load.zero_()
+            self.speed.zero_()
             wp.launch(
-                _contact_motion, dim=env.num_envs,
-                inputs=[wp.from_torch(state[:, body]), wp.from_torch(forces.view(-1)),
-                        wp.from_torch(points, dtype=wp.vec3), wp.from_torch(normals, dtype=wp.vec3),
-                        wp.from_torch(counts), wp.from_torch(offsets), foot],
-                outputs=[wp.from_torch(self.load), wp.from_torch(self.speed)], device=env.device,
-                stream=wp.stream_from_torch(state.device) if state.is_cuda else None,
+                _newton_contact_motion, dim=c.rigid_contact_max,
+                inputs=[c.rigid_contact_count, c.rigid_contact_shape0, c.rigid_contact_shape1,
+                        c.rigid_contact_point0, c.rigid_contact_point1, c.rigid_contact_offset0,
+                        c.rigid_contact_offset1, c.rigid_contact_normal, obs.contact_f, self.slots, wp.from_torch(state)],
+                outputs=[wp.from_torch(self.load), wp.from_torch(self.speed)], device=env.device, stream=stream,
             )
+            self.speed.div_(torch.where(self.load > 0, self.load, 1.0))
         self.step = env.common_step_counter
 
     def slip(self, env, support_force):
@@ -154,6 +254,8 @@ def _ground_for(env, asset_cfg, sensor_cfg=None):
         body_ids = robot.find_bodies(names, preserve_order=True)[0]
     if isinstance(body_ids, slice):
         body_ids = range(robot.num_bodies)[body_ids]
+    if isinstance(body_ids, torch.Tensor):
+        body_ids = body_ids.tolist()
     key = (asset_cfg.name, tuple(body_ids))
     if not hasattr(env, "_foot_ground_contacts"):
         env._foot_ground_contacts = {}
@@ -287,14 +389,14 @@ class SwingSoleClearance(ManagerTermBase):
             if (selector.name, selector.body_names) == (current.name, current.body_names):
                 return -landing.params["foot_radius"]
         # Configurations without an explicit nominal radius use their neutral link geometry.
-        pose = self.contacts.load.new_tensor([[0., 0., 0., 1., 0., 0., 0.]])
+        pose = self.contacts.load.new_tensor([[0., 0., 0., 0., 0., 0., 1.]])
         up = pose.new_tensor([[0., 0., 1.]])
         return torch.stack([sole.lowest(pose, up)[0, 2] for sole in self.soles])[self.gait_order]
 
     def __call__(self, env, command_name: str, asset_cfg: SceneEntityCfg, target_height: float, std: float,
                  support_force: float = 5.0):
         self.contacts.update(env)
-        poses = self.contacts.robot.data.body_link_pose_w[:, self.contacts.body_ids]
+        poses = self.contacts.robot.data.body_link_pose_w.torch[:, self.contacts.body_ids]
         rotation_z = matrix_from_quat(poses[..., 3:])[..., 2, :]
         sole = torch.stack([s.lowest(poses[:, i], rotation_z[:, i]) for i, s in enumerate(self.soles)], dim=1)
         self.gap = sole[..., 2] - terrain_height_below(env, sole)

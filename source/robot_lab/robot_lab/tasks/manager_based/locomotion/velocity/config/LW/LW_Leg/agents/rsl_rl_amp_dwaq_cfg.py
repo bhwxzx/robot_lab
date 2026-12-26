@@ -1,3 +1,5 @@
+from importlib.resources import files
+
 from isaaclab.utils import configclass
 from isaaclab_rl.rsl_rl import RslRlSymmetryCfg
 
@@ -54,7 +56,12 @@ class LWRoughAmpDwaqRunnerCfg(RslRlOnPolicyRunnerAmpDwaqCfg):
     )
     amp_history_length=10
     amp_discr_hidden_dims=[1024, 512, 256]
-    amp_motion_files=["source/robot_lab/robot_lab/datasets/LW/motion_amp_expert/motion_*.txt"]
+    # The heading-velocity release requires the 6:28 feature projection in the new AMP loader.
+    amp_motion_files = [
+        str(files("robot_lab").joinpath(
+            "datasets", "LW", "lw_grid153_125hz_tracking_002_heading_velocity", "motion_amp_expert", "motion_*.txt"
+        ))
+    ]
     amp_num_preload_transitions=200000
     amp_replay_buffer_size=100000
     disc_learning_rate=1.0e-4

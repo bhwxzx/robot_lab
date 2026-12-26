@@ -7,9 +7,8 @@ import torch
 from typing import TYPE_CHECKING, Union
 
 from isaaclab.assets import Articulation, RigidObject
-from isaaclab.managers import SceneEntityCfg
+from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 from isaaclab.sensors import ContactSensor
-from isaaclab.managers import SceneEntityCfg
 from isaaclab.utils.math import quat_apply_inverse, yaw_quat
 
 if TYPE_CHECKING:
@@ -21,11 +20,11 @@ def base_link_velocity_heading(
 ) -> torch.Tensor:
     """Root link origin velocity in the heading frame, with angular velocity appended unless linear_only."""
     asset: Articulation = env.scene[asset_cfg.name]
-    heading = yaw_quat(asset.data.root_link_quat_w)
-    linear = quat_apply_inverse(heading, asset.data.root_link_lin_vel_w)
+    heading = yaw_quat(asset.data.root_link_quat_w.torch)
+    linear = quat_apply_inverse(heading, asset.data.root_link_lin_vel_w.torch)
     if linear_only:
         return linear
-    angular = quat_apply_inverse(heading, asset.data.root_link_ang_vel_w)
+    angular = quat_apply_inverse(heading, asset.data.root_link_ang_vel_w.torch)
     return torch.cat((linear, angular), dim=-1)
 
 
@@ -39,7 +38,8 @@ def joint_pos_rel_without_wheel(
     asset: Articulation = env.scene[asset_cfg.name]
     # Both selectors use asset indices. Mask wheels before selecting/reordering
     # observation columns; subtraction creates a tensor independent of asset data.
-    joint_pos_rel = asset.data.joint_pos - asset.data.default_joint_pos
+    pos, default = asset.data.joint_pos, asset.data.default_joint_pos
+    joint_pos_rel = getattr(pos, "torch", pos) - getattr(default, "torch", default)
     joint_pos_rel[:, wheel_asset_cfg.joint_ids] = 0
     return joint_pos_rel[:, asset_cfg.joint_ids]
 
@@ -49,7 +49,8 @@ def joint_pos_rel_nominal(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = Scen
     asset: Articulation = env.scene[asset_cfg.name]
     # Until the startup event applies calibration offsets, the configured defaults are nominal.
     nominal_pos = getattr(asset.data, "default_joint_pos_nominal", asset.data.default_joint_pos)
-    return asset.data.joint_pos[:, asset_cfg.joint_ids] - nominal_pos[..., asset_cfg.joint_ids]
+    pos = asset.data.joint_pos
+    return getattr(pos, "torch", pos)[:, asset_cfg.joint_ids] - getattr(nominal_pos, "torch", nominal_pos)[..., asset_cfg.joint_ids]
 
 
 def phase(env: ManagerBasedRLEnv, cycle_time: float) -> torch.Tensor:
@@ -60,97 +61,73 @@ def phase(env: ManagerBasedRLEnv, cycle_time: float) -> torch.Tensor:
     return phase_tensor
 
 def robot_joint_torque(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """joint torque of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.applied_torque.to(device)
+    """Effort applied after the actuator limits, in articulation joint order."""
+    return env.scene[asset_cfg.name].actuators.applied_effort.torch
 
 
 def robot_joint_acc(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """joint acc of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.joint_acc.to(device)
+    return env.scene[asset_cfg.name].data.joint_acc.torch
 
 
 def robot_feet_contact_force(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg):
     """contact force of the robot feet"""
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    contact_force_tensor = contact_sensor.data.net_forces_w_history.to(device)
+    contact_force_tensor = contact_sensor.data.net_normal_forces_w_history.torch.to(device)
     return contact_force_tensor.view(contact_force_tensor.shape[0], -1)
 
 
-def robot_mass(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """mass of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.default_mass.to(device)
+class NominalRobotParameter(ManagerTermBase):
+    """Capture defaults before startup mass randomization and reset gain randomization."""
 
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        robot = env.scene["robot"]
+        parameter = cfg.params["parameter"]
+        if parameter in ("mass", "inertia"):
+            values = robot.data.body_mass if parameter == "mass" else robot.data.body_inertia
+            self._values = values.torch.flatten(1).clone()
+        elif parameter in ("kp", "kd"):
+            # The solver drives of explicitly controlled joints have zero gains.
+            from isaaclab.envs.mdp.events import actuator_gain_groups, actuator_group_gains
 
-def robot_inertia(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """inertia of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    inertia_tensor = asset.data.default_inertia.to(device)
-    return inertia_tensor.view(inertia_tensor.shape[0], -1)
+            values = torch.full((env.num_envs, robot.num_joints), torch.nan, device=robot.device)
+            for group, ids in actuator_gain_groups(robot.actuators).items():
+                values[:, ids] = actuator_group_gains(robot.actuators, group, parameter)
+            if not torch.isfinite(values).all():
+                raise ValueError(f"Missing nominal {parameter} for one or more robot joints")
+            self._values = values
+        else:
+            raise ValueError(f"Unknown nominal robot parameter {parameter!r}")
+
+    def __call__(self, env: ManagerBasedEnv, parameter: str) -> torch.Tensor:
+        return self._values.clone()
 
 
 def robot_joint_pos(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """joint positions of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.default_joint_pos.to(device)
-
-
-def robot_joint_stiffness(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """joint stiffness of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.default_joint_stiffness.to(device)
-
-
-def robot_joint_damping(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """joint damping of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.default_joint_damping.to(device)
+    """Reference joint positions in articulation order."""
+    return env.scene[asset_cfg.name].data.default_joint_pos.torch
 
 
 def robot_pos(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """pose of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.root_pos_w.to(device)
+    return env.scene[asset_cfg.name].data.root_link_pos_w.torch
+
 
 def robot_pose_z_world(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """pose z of the robot in world"""
     asset: Articulation = env.scene[asset_cfg.name]
     # device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.root_pos_w[:, 2:3]
+    return asset.data.root_pos_w.torch[:, 2:3]
 
 def robot_vel(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """velocity of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.root_vel_w.to(device)
-
-
-def robot_material_properties(
-    env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
-) -> torch.Tensor:
-    """material properties of the robot"""
-    asset: Articulation = env.scene[asset_cfg.name]
-    device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    material_tensor = asset.root_physx_view.get_material_properties().to(device)
-    return material_tensor.view(material_tensor.shape[0], -1)
+    return env.scene[asset_cfg.name].data.root_com_vel_w.torch
 
 
 def robot_center_of_mass(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """center of mass of the robot"""
     asset: Articulation = env.scene[asset_cfg.name]
     device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    com_tensor = asset.root_physx_view.get_coms().clone().to(device)
+    com_tensor = asset.data.body_com_pose_b.torch.clone().to(device)
     return com_tensor.view(com_tensor.shape[0], -1)
 
 
@@ -159,7 +136,7 @@ def robot_contact_force(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg) -> tor
     # extract the used quantities (to enable type-hinting)
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
 
-    body_contact_force= contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids]
+    body_contact_force= contact_sensor.data.net_normal_forces_w.torch[:, sensor_cfg.body_ids]
 
     return body_contact_force.reshape(body_contact_force.shape[0], -1)
 
@@ -279,13 +256,12 @@ def robot_base_pose(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntit
     """pose of the robot base"""
     asset: Articulation = env.scene[asset_cfg.name]
     device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
-    return asset.data.root_pos_w.to(device)
+    return asset.data.root_pos_w.torch.to(device)
 
 def feet_lin_vel(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """Root linear velocity in the asset's root frame."""
-    # extract the used quantities (to enable type-hinting)
-    asset: RigidObject = env.scene[asset_cfg.name]
-    return asset.data.body_lin_vel_w[:, asset_cfg.body_ids].flatten(start_dim=1)
+    """World-frame COM velocities in the requested body order."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    return asset.data.body_com_lin_vel_w.torch[:, asset_cfg.body_ids].flatten(start_dim=1)
 
 def feet_lin_vel_in_body(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg) -> torch.Tensor:
     """获取足部相对于机身的速度，并转换到机身坐标系下。"""
@@ -293,14 +269,14 @@ def feet_lin_vel_in_body(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg) -> tor
     asset: Articulation = env.scene[asset_cfg.name]
     
     # 获取足部在世界系下的线性速度 (Shape: [num_envs, num_feet, 3])
-    foot_vel_w = asset.data.body_lin_vel_w[:, asset_cfg.body_ids, :]
+    foot_vel_w = asset.data.body_lin_vel_w.torch[:, asset_cfg.body_ids, :]
     
-    base_vel_w = asset.data.root_lin_vel_w
+    base_vel_w = asset.data.root_lin_vel_w.torch
     
     # 使用 unsqueeze(1) 将 base_vel_w 从 [N, 3] 变为 [N, 1, 3]，以便对所有足部进行广播相减
     rel_vel_w = foot_vel_w - base_vel_w.unsqueeze(1)
 
-    base_quat_w = asset.data.root_quat_w  # [N, 4]
+    base_quat_w = asset.data.root_quat_w.torch  # [N, 4]
     
     # 因为 rel_vel_w 是 [N, num_feet, 3]，而 base_quat_w 是 [N, 4]
     # 我们需要将四元数扩展到与足部数量一致，或者利用该函数内部的 reshape 特性
@@ -323,7 +299,7 @@ def feet_contact_bool(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg) -> torch
     
     # 获取历史数据 (确保配置中 history_length > 1)
     # Shape: [num_envs, history_length, num_bodies_in_sensor, 3]
-    net_forces_history = sensor.data.net_forces_w_history
+    net_forces_history = sensor.data.net_normal_forces_w_history.torch
     
     # 提取指定部位的数据
     # Shape: [num_envs, history_length, num_feet, 3]
@@ -346,15 +322,15 @@ def feet_pos_in_body(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg) -> torch.T
     asset: Articulation = env.scene[asset_cfg.name]
     
     # 获取足部在世界系下的位置 (Shape: [num_envs, num_feet, 3])
-    foot_pos_w = asset.data.body_pos_w[:, asset_cfg.body_ids, :]
+    foot_pos_w = asset.data.body_pos_w.torch[:, asset_cfg.body_ids, :]
     
     # 获取机身在世界系下的位置 (Shape: [num_envs, 3])
-    base_pos_w = asset.data.root_pos_w.unsqueeze(1) # 增加维度以便广播相减
+    base_pos_w = asset.data.root_pos_w.torch.unsqueeze(1) # 增加维度以便广播相减
     
     rel_pos_w = foot_pos_w - base_pos_w
     
     # 获取机身姿态四元数 [N, 4]
-    base_quat_w = asset.data.root_quat_w
+    base_quat_w = asset.data.root_quat_w.torch
     
     # 准备四元数以匹配足部数量 [N, num_feet, 4]
     num_feet = rel_pos_w.shape[1]
@@ -375,12 +351,12 @@ def feet_contact_forces_in_body(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg
     
     # 获取世界系下的接触力 [num_envs, num_feet, 3]
     if sensor_cfg.body_ids is not None:
-        forces_w = sensor.data.net_forces_w[:, sensor_cfg.body_ids, :]
+        forces_w = sensor.data.net_normal_forces_w.torch[:, sensor_cfg.body_ids, :]
     else:
-        forces_w = sensor.data.net_forces_w
+        forces_w = sensor.data.net_normal_forces_w.torch
         
     # 获取机身姿态四元数 [num_envs, 4]
-    base_quat_w = asset.data.root_quat_w
+    base_quat_w = asset.data.root_quat_w.torch
     
     # 准备四元数以匹配足部数量
     num_feet = forces_w.shape[1]
@@ -409,42 +385,17 @@ def joint_pos_rel_exclude_wheel(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCf
     wheel_joints_idx = asset.find_joints(wheel_joints_name)[0]
     all_joints_idx = range(asset.num_joints)
     pos_idx_exclude_wheel = [i for i in all_joints_idx if i not in wheel_joints_idx]
-    return asset.data.joint_pos[:, pos_idx_exclude_wheel] - asset.data.default_joint_pos[:, pos_idx_exclude_wheel]
+    return asset.data.joint_pos.torch[:, pos_idx_exclude_wheel] - asset.data.default_joint_pos.torch[:, pos_idx_exclude_wheel]
 
 def randomized_base_mass(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """获取经过域随机化 (Domain Randomization) 后的机器人躯干实际质量。
-    
-    该函数直接从底层 PhysX 视图中拉取数据，确保即使在训练过程中质量发生了随机化突变，
-    也能获取到最真实、最新的物理质量参数。
-    
-    返回:
-        torch.Tensor: 真实躯干质量，形状为 (num_envs, 1)。
-    """
-    asset: Articulation = env.scene[asset_cfg.name]
-    # 从 PhysX 底层直接读取最新的根刚体质量, 通常第0个索引为躯干 (Base)
-    masses = asset.root_physx_view.get_masses().clone()
-    
-    # 提取第 0 个 link 的质量，保持形状为 [num_envs, 1]
-    base_mass = masses[:, 0].unsqueeze(1)
-    return base_mass.to(env.device)
+    """Current base mass in the articulation's public body order."""
+    return env.scene[asset_cfg.name].data.body_mass.torch[:, :1].clone()
+
 
 def randomized_link_masses(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """获取经过域随机化后，指定连杆(links)的真实物理质量。
-    
-    参数 `asset_cfg` 可以通过 `body_ids` 过滤出特定的连杆。
-    如果不指定 `body_ids`，默认返回所有连杆的质量。
-    """
-    asset: Articulation = env.scene[asset_cfg.name]
-    # 从 PhysX 视图获取该机器人的所有连杆质量, 形状通常为 (num_envs, num_bodies)
-    masses = asset.root_physx_view.get_masses().clone()
-    
-    # 如果 SceneEntityCfg 指定了 body_ids，则只提取指定连杆的质量
-    if asset_cfg.body_ids is slice(None):
-        pass # 获取全部
-    else:
-        masses = masses[:, asset_cfg.body_ids]
-        
-    return masses.to(env.device)
+    """Current masses of the selected bodies."""
+    return env.scene[asset_cfg.name].data.body_mass.torch[:, asset_cfg.body_ids].clone()
+
 
 def randomized_rigid_body_material_properties(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """获取经过域随机化后，指定连杆（例如左右脚）的材质属性。
@@ -479,43 +430,20 @@ def randomized_actuator_gains(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = 
     （例如除以标准刚度后减1）。
     """
     asset: Articulation = env.scene[asset_cfg.name]
-    num_joints = asset.num_joints
-    
-    # 初始化全局关节刚度和阻尼张量
-    stiffness_all = torch.zeros((env.num_envs, num_joints), device=asset.device)
-    damping_all = torch.zeros((env.num_envs, num_joints), device=asset.device)
-    
-    # 遍历所有 actuator 并提取其实时增益
-    # (IsaacLab 在 randomize_actuator_gains 时会更新 actuator.stiffness/damping)
-    for actuator in asset.actuators.values():
-        indices = actuator.joint_indices
-        stiffness_all[:, indices] = actuator.stiffness
-        damping_all[:, indices] = actuator.damping
-        
-    # 如果指定了特定关节（通过 joint_names），则进行过滤
-    if asset_cfg.joint_ids is not slice(None):
-        stiffness_all = stiffness_all[:, asset_cfg.joint_ids]
-        damping_all = damping_all[:, asset_cfg.joint_ids]
-        
-    # 拼接并返回
-    return torch.cat([stiffness_all, damping_all], dim=-1).to(env.device)
+    from isaaclab.envs.mdp.events import actuator_gain_groups, actuator_group_gains
+
+    groups = actuator_gain_groups(asset.actuators)
+    result = []
+    for parameter in ("kp", "kd"):
+        values = torch.zeros((env.num_envs, asset.num_joints), device=asset.device)
+        for name, indices in groups.items():
+            values[:, indices] = actuator_group_gains(asset.actuators, name, parameter)
+        result.append(values[:, asset_cfg.joint_ids])
+    return torch.cat(result, dim=-1)
+
 
 def randomized_base_com(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """获取经过域随机化后的机器人质心（CoM）位置偏移。
-    
-    返回形状为 (num_envs, 3) 的张量，分别代表 X, Y, Z 方向上的质心坐标。
-    如果指定了特定的连杆（通过 body_ids），则返回对应连杆的质心位置。默认返回躯干 (0 号连杆) 的质心。
-    """
-    asset: Articulation = env.scene[asset_cfg.name]
-    
-    # get_coms 返回的形状为 (num_envs, num_bodies, ...)
-    # 提取指定连杆的质心 (默认 0 号代表 base)
-    coms = asset.root_physx_view.get_coms().clone()
-    
-    if asset_cfg.body_ids is slice(None):
-        base_com = coms[:, 0, :3]
-    else:
-        # 如果指定了多个 body，展平返回
-        base_com = coms[:, asset_cfg.body_ids, :3].view(env.num_envs, -1)
-        
-    return base_com.to(env.device)
+    """Local center of mass of the base or explicitly selected bodies."""
+    coms = env.scene[asset_cfg.name].data.body_com_pose_b.torch
+    ids = asset_cfg.body_ids if asset_cfg.body_ids != slice(None) else slice(0, 1)
+    return coms[:, ids, :3].reshape(env.num_envs, -1).clone()

@@ -17,6 +17,8 @@ from isaaclab.managers import SceneEntityCfg
 from isaaclab.sensors import ContactSensor, RayCaster
 from isaaclab.utils.math import quat_apply_inverse, yaw_quat, euler_xyz_from_quat, quat_apply, wrap_to_pi
 
+from robot_lab.assets.LW import lw_rated_joint_speeds
+
 from .foot_rewards import GroundContactSlip, SwingSoleClearance, feet_clearance_reward, feet_slide, terrain_height_below
 from .observations import joint_pos_rel_nominal
 
@@ -40,7 +42,7 @@ def track_lin_vel_xy_exp(
     asset: RigidObject = env.scene[asset_cfg.name]
     # compute the error
     lin_vel_error = torch.sum(
-        torch.square(_velocity_tracking_target(env, command_name)[:, :2] - asset.data.root_lin_vel_b[:, :2]),
+        torch.square(_velocity_tracking_target(env, command_name)[:, :2] - asset.data.root_lin_vel_b.torch[:, :2]),
         dim=1,
     )
     reward = torch.exp(-lin_vel_error / std**2)
@@ -55,7 +57,7 @@ def track_ang_vel_z_exp(
     # extract the used quantities (to enable type-hinting)
     asset: RigidObject = env.scene[asset_cfg.name]
     # compute the error
-    ang_vel_error = torch.square(_velocity_tracking_target(env, command_name)[:, 2] - asset.data.root_ang_vel_b[:, 2])
+    ang_vel_error = torch.square(_velocity_tracking_target(env, command_name)[:, 2] - asset.data.root_ang_vel_b.torch[:, 2])
     reward = torch.exp(-ang_vel_error / std**2)
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
     return reward
@@ -67,7 +69,7 @@ def track_lin_vel_xy_yaw_frame_exp(
     """Reward tracking of linear velocity commands (xy axes) in the gravity aligned robot frame using exponential kernel."""
     # extract the used quantities (to enable type-hinting)
     asset = env.scene[asset_cfg.name]
-    vel_yaw = quat_apply_inverse(yaw_quat(asset.data.root_quat_w), asset.data.root_lin_vel_w[:, :3])
+    vel_yaw = quat_apply_inverse(yaw_quat(asset.data.root_quat_w.torch), asset.data.root_lin_vel_w.torch[:, :3])
     lin_vel_error = torch.sum(
         torch.square(_velocity_tracking_target(env, command_name)[:, :2] - vel_yaw[:, :2]), dim=1
     )
@@ -122,7 +124,7 @@ class WindowedLinearVelocityTracking(ManagerTermBase):
 
         # Express each sample in its own heading frame before averaging through turns.
         data = env.scene[asset_cfg.name].data
-        velocity = quat_apply_inverse(yaw_quat(data.root_quat_w), data.root_lin_vel_w[:, :3])[:, :2]
+        velocity = quat_apply_inverse(yaw_quat(data.root_quat_w.torch), data.root_lin_vel_w.torch[:, :3])[:, :2]
         # All environments advance together. Ignore stale slots until this command fills the ring.
         slot = self._history[self._index]
         outgoing = torch.where(self._samples[:, None] >= self._window_steps, slot, 0.0)
@@ -148,7 +150,7 @@ def track_ang_vel_z_world_exp(
     """Reward tracking of angular velocity commands (yaw) in world frame using exponential kernel."""
     # extract the used quantities (to enable type-hinting)
     asset = env.scene[asset_cfg.name]
-    ang_vel_error = torch.square(_velocity_tracking_target(env, command_name)[:, 2] - asset.data.root_ang_vel_w[:, 2])
+    ang_vel_error = torch.square(_velocity_tracking_target(env, command_name)[:, 2] - asset.data.root_ang_vel_w.torch[:, 2])
     reward = torch.exp(-ang_vel_error / std**2)
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
     return reward
@@ -204,7 +206,7 @@ class WindowedYawRateTracking(ManagerTermBase):
         self._last_command.copy_(command)
 
         # Average signed rates so opposite turns within a stride can cancel.
-        yaw_rate = env.scene[asset_cfg.name].data.root_ang_vel_w[:, 2]
+        yaw_rate = env.scene[asset_cfg.name].data.root_ang_vel_w.torch[:, 2]
         slot = self._history[self._index]
         # Each environment must refill its own window before an old slot can be subtracted.
         outgoing = torch.where(self._samples >= self._window_steps, slot, 0.0)
@@ -225,13 +227,27 @@ class WindowedYawRateTracking(ManagerTermBase):
         return torch.lerp(instant, average, alpha)
 
 
+class lw_joint_vel_limits(ManagerTermBase):
+    """Use rated speeds for the standard soft-limit cost on native delayed PD joints."""
+
+    def __init__(self, cfg: RewardTermCfg, env: ManagerBasedRLEnv):
+        super().__init__(cfg, env)
+        asset = env.scene[cfg.params["asset_cfg"].name]
+        self.speeds = torch.tensor(lw_rated_joint_speeds(asset.cfg), device=env.device)
+
+    def __call__(self, env: ManagerBasedRLEnv, soft_ratio: float, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+        velocity = env.scene[asset_cfg.name].data.joint_vel.torch[:, asset_cfg.joint_ids]
+        excess = velocity.abs() - self.speeds[asset_cfg.joint_ids] * soft_ratio
+        return excess.clamp(0.0, 1.0).sum(dim=1)
+
+
 def joint_power(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """Reward joint_power"""
     # extract the used quantities (to enable type-hinting)
     asset: Articulation = env.scene[asset_cfg.name]
     # compute the reward
     reward = torch.sum(
-        torch.abs(asset.data.joint_vel[:, asset_cfg.joint_ids] * asset.data.applied_torque[:, asset_cfg.joint_ids]),
+        torch.abs(asset.data.joint_vel.torch[:, asset_cfg.joint_ids] * asset.actuators.applied_effort.torch[:, asset_cfg.joint_ids]),
         dim=1,
     )
     return reward
@@ -244,7 +260,7 @@ def joint_torque_limit_penalty(
 ) -> torch.Tensor:
     """Penalize joint torques when they exceed a specified limit."""
     asset: Articulation = env.scene[asset_cfg.name]
-    torques = asset.data.applied_torque[:, asset_cfg.joint_ids]
+    torques = asset.actuators.applied_effort.torch[:, asset_cfg.joint_ids]
     # Calculate excess torque beyond the limit
     excess_torque = torch.clamp(torch.abs(torques) - torque_limit, min=0.0)
     # Penalize the square of the excess torque
@@ -279,8 +295,8 @@ def stop_motion(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> tor
     command_norm = torch.linalg.vector_norm(commands, dim=1)
 
     asset = env.scene[asset_cfg.name]
-    planar_drift = torch.linalg.vector_norm(asset.data.root_lin_vel_w[:, :2], dim=1)
-    yaw_drift = asset.data.root_ang_vel_w[:, 2].abs()
+    planar_drift = torch.linalg.vector_norm(asset.data.root_lin_vel_w.torch[:, :2], dim=1)
+    yaw_drift = asset.data.root_ang_vel_w.torch[:, 2].abs()
     return torch.where(command_norm <= 0.1, planar_drift + yaw_drift, 0.0)
 
 
@@ -296,9 +312,9 @@ def joint_pos_penalty(
     # extract the used quantities (to enable type-hinting)
     asset: Articulation = env.scene[asset_cfg.name]
     cmd = torch.linalg.norm(env.command_manager.get_command(command_name), dim=1)
-    body_vel = torch.linalg.norm(asset.data.root_lin_vel_b[:, :2], dim=1)
+    body_vel = torch.linalg.norm(asset.data.root_lin_vel_b.torch[:, :2], dim=1)
     running_reward = torch.linalg.norm(
-        (asset.data.joint_pos[:, asset_cfg.joint_ids] - asset.data.default_joint_pos[:, asset_cfg.joint_ids]), dim=1
+        (asset.data.joint_pos.torch[:, asset_cfg.joint_ids] - asset.data.default_joint_pos.torch[:, asset_cfg.joint_ids]), dim=1
     )
     reward = torch.where(
         torch.logical_or(cmd > command_threshold, body_vel > velocity_threshold),
@@ -319,10 +335,10 @@ def wheel_vel_penalty(
 ) -> torch.Tensor:
     asset: Articulation = env.scene[asset_cfg.name]
     cmd = torch.linalg.norm(env.command_manager.get_command(command_name), dim=1)
-    body_vel = torch.linalg.norm(asset.data.root_lin_vel_b[:, :2], dim=1)
-    joint_vel = torch.abs(asset.data.joint_vel[:, asset_cfg.joint_ids])
+    body_vel = torch.linalg.norm(asset.data.root_lin_vel_b.torch[:, :2], dim=1)
+    joint_vel = torch.abs(asset.data.joint_vel.torch[:, asset_cfg.joint_ids])
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
-    in_air = contact_sensor.compute_first_air(env.step_dt)[:, sensor_cfg.body_ids]
+    in_air = contact_sensor.compute_first_air(env.step_dt).torch[:, sensor_cfg.body_ids]
     running_reward = torch.sum(in_air * joint_vel, dim=1)
     standing_reward = torch.sum(joint_vel, dim=1)
     reward = torch.where(
@@ -402,7 +418,7 @@ class GaitReward(ManagerTermBase):
         async_reward = async_reward_0 * async_reward_1 * async_reward_2 * async_reward_3
         # only enforce gait if cmd > 0
         cmd = torch.linalg.norm(env.command_manager.get_command(self.command_name), dim=1)
-        body_vel = torch.linalg.norm(self.asset.data.root_com_lin_vel_b[:, :2], dim=1)
+        body_vel = torch.linalg.norm(self.asset.data.root_com_lin_vel_b.torch[:, :2], dim=1)
         reward = torch.where(
             torch.logical_or(cmd > self.command_threshold, body_vel > self.velocity_threshold),
             sync_reward * async_reward,
@@ -417,8 +433,8 @@ class GaitReward(ManagerTermBase):
 
     def _sync_reward_func(self, foot_0: int, foot_1: int) -> torch.Tensor:
         """Reward synchronization of two feet."""
-        air_time = self.contact_sensor.data.current_air_time
-        contact_time = self.contact_sensor.data.current_contact_time
+        air_time = self.contact_sensor.data.current_air_time.torch
+        contact_time = self.contact_sensor.data.current_contact_time.torch
         # penalize the difference between the most recent air time and contact time of synced feet pairs.
         se_air = torch.clip(torch.square(air_time[:, foot_0] - air_time[:, foot_1]), max=self.max_err**2)
         se_contact = torch.clip(torch.square(contact_time[:, foot_0] - contact_time[:, foot_1]), max=self.max_err**2)
@@ -426,8 +442,8 @@ class GaitReward(ManagerTermBase):
 
     def _async_reward_func(self, foot_0: int, foot_1: int) -> torch.Tensor:
         """Reward anti-synchronization of two feet."""
-        air_time = self.contact_sensor.data.current_air_time
-        contact_time = self.contact_sensor.data.current_contact_time
+        air_time = self.contact_sensor.data.current_air_time.torch
+        contact_time = self.contact_sensor.data.current_contact_time.torch
         # penalize the difference between opposing contact modes air time of feet 1 to contact time of feet 2
         # and contact time of feet 1 to air time of feet 2) of feet pairs that are not in sync with each other.
         se_act_0 = torch.clip(torch.square(air_time[:, foot_0] - contact_time[:, foot_1]), max=self.max_err**2)
@@ -448,7 +464,7 @@ def joint_mirror(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg, mirror_joint
     for joint_pair in env.joint_mirror_joints_cache:
         # Calculate the difference for each pair and add to the total reward
         diff = torch.sum(
-            torch.square(asset.data.joint_pos[:, joint_pair[0][0]] - asset.data.joint_pos[:, joint_pair[1][0]]),
+            torch.square(asset.data.joint_pos.torch[:, joint_pair[0][0]] - asset.data.joint_pos.torch[:, joint_pair[1][0]]),
             dim=-1,
         )
         reward += diff
@@ -530,8 +546,8 @@ def feet_air_time(
     # extract the used quantities (to enable type-hinting)
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     # compute the reward
-    first_contact = contact_sensor.compute_first_contact(env.step_dt)[:, sensor_cfg.body_ids]
-    last_air_time = contact_sensor.data.last_air_time[:, sensor_cfg.body_ids]
+    first_contact = contact_sensor.compute_first_contact(env.step_dt).torch[:, sensor_cfg.body_ids]
+    last_air_time = contact_sensor.data.last_air_time.torch[:, sensor_cfg.body_ids]
     reward = torch.sum((last_air_time - threshold) * first_contact, dim=1)
     # no reward for zero command
     reward *= torch.norm(env.command_manager.get_command(command_name), dim=1) > 0.1
@@ -549,8 +565,8 @@ def feet_air_time_positive_biped(env, command_name: str, threshold: float, senso
     """
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     # compute the reward
-    air_time = contact_sensor.data.current_air_time[:, sensor_cfg.body_ids]
-    contact_time = contact_sensor.data.current_contact_time[:, sensor_cfg.body_ids]
+    air_time = contact_sensor.data.current_air_time.torch[:, sensor_cfg.body_ids]
+    contact_time = contact_sensor.data.current_contact_time.torch[:, sensor_cfg.body_ids]
     in_contact = contact_time > 0.0
     in_mode_time = torch.where(in_contact, contact_time, air_time)
     single_stance = torch.sum(in_contact.int(), dim=1) == 1
@@ -567,8 +583,8 @@ def feet_air_time_variance_penalty(env: ManagerBasedRLEnv, sensor_cfg: SceneEnti
     # extract the used quantities (to enable type-hinting)
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     # compute the reward
-    last_air_time = contact_sensor.data.last_air_time[:, sensor_cfg.body_ids]
-    last_contact_time = contact_sensor.data.last_contact_time[:, sensor_cfg.body_ids]
+    last_air_time = contact_sensor.data.last_air_time.torch[:, sensor_cfg.body_ids]
+    last_contact_time = contact_sensor.data.last_contact_time.torch[:, sensor_cfg.body_ids]
     reward = torch.var(torch.clip(last_air_time, max=0.5), dim=1) + torch.var(
         torch.clip(last_contact_time, max=0.5), dim=1
     )
@@ -583,7 +599,7 @@ def feet_contact(
     # extract the used quantities (to enable type-hinting)
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     # compute the reward
-    contact = contact_sensor.compute_first_contact(env.step_dt)[:, sensor_cfg.body_ids]
+    contact = contact_sensor.compute_first_contact(env.step_dt).torch[:, sensor_cfg.body_ids]
     contact_num = torch.sum(contact, dim=1)
     reward = (contact_num != expect_contact_num).float()
     # no reward for zero command
@@ -597,7 +613,7 @@ def feet_contact_without_cmd(env: ManagerBasedRLEnv, command_name: str, sensor_c
     # extract the used quantities (to enable type-hinting)
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     # compute the reward
-    contact = contact_sensor.compute_first_contact(env.step_dt)[:, sensor_cfg.body_ids]
+    contact = contact_sensor.compute_first_contact(env.step_dt).torch[:, sensor_cfg.body_ids]
     reward = torch.sum(contact, dim=-1).float()
     reward *= torch.linalg.norm(env.command_manager.get_command(command_name), dim=1) < 0.1
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
@@ -621,7 +637,7 @@ def feet_standing_force_reward(
     # 2. 获取所有足部的合力大小 (Net Force Norm)
     # net_forces_w 形状为 (num_envs, num_bodies, 3)
     # 我们只取指定的 foot_link 的索引
-    foot_forces = contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids, :]
+    foot_forces = contact_sensor.data.net_normal_forces_w.torch[:, sensor_cfg.body_ids, :]
     foot_force_norms = torch.norm(foot_forces, dim=-1) # (num_envs, num_feet)
     
     # 3. 计算符合受力阈值的脚的数量
@@ -633,7 +649,7 @@ def feet_standing_force_reward(
     is_static = torch.norm(vel_cmd[:, :2], dim=1) < 0.1
     
     # 5. 姿态遮罩：确保机器人向上
-    upright_mask = torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
+    upright_mask = torch.clamp(-env.scene["robot"].data.projected_gravity_b.torch[:, 2], 0, 0.7) / 0.7
     
     # 返回奖励：静止且朝上时，有效支撑的脚越多，奖励越高
     return standing_feet_count * is_static
@@ -641,8 +657,8 @@ def feet_standing_force_reward(
 def feet_stumble(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg) -> torch.Tensor:
     # extract the used quantities (to enable type-hinting)
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
-    forces_z = torch.abs(contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids, 2])
-    forces_xy = torch.linalg.norm(contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids, :2], dim=2)
+    forces_z = torch.abs(contact_sensor.data.net_normal_forces_w.torch[:, sensor_cfg.body_ids, 2])
+    forces_xy = torch.linalg.norm(contact_sensor.data.net_normal_forces_w.torch[:, sensor_cfg.body_ids, :2], dim=2)
     # Penalize feet hitting vertical surfaces
     reward = torch.any(forces_xy > 4 * forces_z, dim=1).float()
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
@@ -653,14 +669,14 @@ def feet_distance_y_exp(
     env: ManagerBasedRLEnv, stance_width: float, std: float, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
     asset: RigidObject = env.scene[asset_cfg.name]
-    cur_footsteps_translated = asset.data.body_link_pos_w[:, asset_cfg.body_ids, :] - asset.data.root_link_pos_w[
+    cur_footsteps_translated = asset.data.body_link_pos_w.torch[:, asset_cfg.body_ids, :] - asset.data.root_link_pos_w.torch[
         :, :
     ].unsqueeze(1)
     n_feet = len(asset_cfg.body_ids)
     footsteps_in_body_frame = torch.zeros(env.num_envs, n_feet, 3, device=env.device)
     for i in range(n_feet):
         footsteps_in_body_frame[:, i, :] = math_utils.quat_apply(
-            math_utils.quat_conjugate(asset.data.root_link_quat_w), cur_footsteps_translated[:, i, :]
+            math_utils.quat_conjugate(asset.data.root_link_quat_w.torch), cur_footsteps_translated[:, i, :]
         )
     side_sign = torch.tensor(
         [1.0 if i % 2 == 0 else -1.0 for i in range(n_feet)],
@@ -699,14 +715,14 @@ def feet_distance_xy_exp(
     asset: RigidObject = env.scene[asset_cfg.name]
 
     # Compute the current footstep positions relative to the root
-    cur_footsteps_translated = asset.data.body_link_pos_w[:, asset_cfg.body_ids, :] - asset.data.root_link_pos_w[
+    cur_footsteps_translated = asset.data.body_link_pos_w.torch[:, asset_cfg.body_ids, :] - asset.data.root_link_pos_w.torch[
         :, :
     ].unsqueeze(1)
 
     footsteps_in_body_frame = torch.zeros(env.num_envs, 4, 3, device=env.device)
     for i in range(4):
         footsteps_in_body_frame[:, i, :] = math_utils.quat_apply(
-            math_utils.quat_conjugate(asset.data.root_link_quat_w), cur_footsteps_translated[:, i, :]
+            math_utils.quat_conjugate(asset.data.root_link_quat_w.torch), cur_footsteps_translated[:, i, :]
         )
 
     # Desired x and y positions for each foot
@@ -741,9 +757,9 @@ def feet_height(
 ) -> torch.Tensor:
     """Reward the swinging feet for clearing a specified height off the ground"""
     asset: RigidObject = env.scene[asset_cfg.name]
-    foot_z_target_error = torch.square(asset.data.body_pos_w[:, asset_cfg.body_ids, 2] - target_height)
+    foot_z_target_error = torch.square(asset.data.body_pos_w.torch[:, asset_cfg.body_ids, 2] - target_height)
     foot_velocity_tanh = torch.tanh(
-        tanh_mult * torch.linalg.norm(asset.data.body_lin_vel_w[:, asset_cfg.body_ids, :2], dim=2)
+        tanh_mult * torch.linalg.norm(asset.data.body_lin_vel_w.torch[:, asset_cfg.body_ids, :2], dim=2)
     )
     reward = torch.sum(foot_z_target_error * foot_velocity_tanh, dim=1)
     # no reward for zero command
@@ -761,18 +777,18 @@ def feet_height_body(
 ) -> torch.Tensor:
     """Reward the swinging feet for clearing a specified height off the ground"""
     asset: RigidObject = env.scene[asset_cfg.name]
-    cur_footpos_translated = asset.data.body_pos_w[:, asset_cfg.body_ids, :] - asset.data.root_pos_w[:, :].unsqueeze(1)
+    cur_footpos_translated = asset.data.body_pos_w.torch[:, asset_cfg.body_ids, :] - asset.data.root_pos_w.torch[:, :].unsqueeze(1)
     footpos_in_body_frame = torch.zeros(env.num_envs, len(asset_cfg.body_ids), 3, device=env.device)
-    cur_footvel_translated = asset.data.body_lin_vel_w[:, asset_cfg.body_ids, :] - asset.data.root_lin_vel_w[
+    cur_footvel_translated = asset.data.body_lin_vel_w.torch[:, asset_cfg.body_ids, :] - asset.data.root_lin_vel_w.torch[
         :, :
     ].unsqueeze(1)
     footvel_in_body_frame = torch.zeros(env.num_envs, len(asset_cfg.body_ids), 3, device=env.device)
     for i in range(len(asset_cfg.body_ids)):
         footpos_in_body_frame[:, i, :] = math_utils.quat_apply_inverse(
-            asset.data.root_quat_w, cur_footpos_translated[:, i, :]
+            asset.data.root_quat_w.torch, cur_footpos_translated[:, i, :]
         )
         footvel_in_body_frame[:, i, :] = math_utils.quat_apply_inverse(
-            asset.data.root_quat_w, cur_footvel_translated[:, i, :]
+            asset.data.root_quat_w.torch, cur_footvel_translated[:, i, :]
         )
     foot_z_target_error = torch.square(footpos_in_body_frame[:, :, 2] - target_height).view(env.num_envs, -1)
     foot_velocity_tanh = torch.tanh(tanh_mult * torch.norm(footvel_in_body_frame[:, :, :2], dim=2))
@@ -803,7 +819,7 @@ def upward(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("r
     """Penalize z-axis base linear velocity using L2 squared kernel."""
     # extract the used quantities (to enable type-hinting)
     asset: RigidObject = env.scene[asset_cfg.name]
-    reward = torch.square(1 - asset.data.projected_gravity_b[:, 2])
+    reward = torch.square(1 - asset.data.projected_gravity_b.torch[:, 2])
     return reward
 
 
@@ -818,12 +834,14 @@ def base_height_l2(
     With a scanner, an environment with no valid hits contributes zero for this step.
     """
     asset: RigidObject = env.scene[asset_cfg.name]
-    base_z = asset.data.root_pos_w[:, 2]
+    position = asset.data.root_pos_w
+    base_z = getattr(position, "torch", position)[:, 2]
     if sensor_cfg is None:
         return (base_z - target_height).square()
 
     sensor: RayCaster = env.scene[sensor_cfg.name]
-    hits = sensor.data.ray_hits_w[..., 2]
+    hits = sensor.data.ray_hits_w
+    hits = getattr(hits, "torch", hits)[..., 2]
     valid = torch.isfinite(hits) & (hits.abs() <= 1e6)
     count = valid.sum(dim=1)
     ground_z = torch.where(valid, hits, 0.0).sum(dim=1) / count.clamp_min(1)
@@ -835,7 +853,7 @@ def lin_vel_z_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntity
     """Penalize z-axis base linear velocity using L2 squared kernel."""
     # extract the used quantities (to enable type-hinting)
     asset: RigidObject = env.scene[asset_cfg.name]
-    reward = torch.square(asset.data.root_lin_vel_b[:, 2])
+    reward = torch.square(asset.data.root_lin_vel_b.torch[:, 2])
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
     return reward
 
@@ -844,7 +862,7 @@ def ang_vel_xy_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntit
     """Penalize xy-axis base angular velocity using L2 squared kernel."""
     # extract the used quantities (to enable type-hinting)
     asset: RigidObject = env.scene[asset_cfg.name]
-    reward = torch.sum(torch.square(asset.data.root_ang_vel_b[:, :2]), dim=1)
+    reward = torch.sum(torch.square(asset.data.root_ang_vel_b.torch[:, :2]), dim=1)
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
     return reward
 
@@ -854,7 +872,7 @@ def undesired_contacts(env: ManagerBasedRLEnv, threshold: float, sensor_cfg: Sce
     # extract the used quantities (to enable type-hinting)
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     # check if contact force is above threshold
-    net_contact_forces = contact_sensor.data.net_forces_w_history
+    net_contact_forces = contact_sensor.data.net_normal_forces_w_history.torch
     is_contact = torch.max(torch.norm(net_contact_forces[:, :, sensor_cfg.body_ids], dim=-1), dim=1)[0] > threshold
     # sum over contacts for each environment
     reward = torch.sum(is_contact, dim=1).float()
@@ -869,7 +887,7 @@ def flat_orientation_l2(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = Scen
     """
     # extract the used quantities (to enable type-hinting)
     asset: RigidObject = env.scene[asset_cfg.name]
-    reward = torch.sum(torch.square(asset.data.projected_gravity_b[:, :2]), dim=1)
+    reward = torch.sum(torch.square(asset.data.projected_gravity_b.torch[:, :2]), dim=1)
     # reward *= torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
     return reward
 
@@ -895,12 +913,13 @@ def keep_ankle_pitch_zero_in_air(
         The computed reward tensor.
     """
     asset = env.scene[asset_cfg.name]
-    contact_forces_history = env.scene.sensors[sensor_cfg.name].data.net_forces_w_history[:, :, sensor_cfg.body_ids]
-    current_contact = torch.norm(contact_forces_history[:, -1], dim=-1) > force_threshold
-    last_contact = torch.norm(contact_forces_history[:, -2], dim=-1) > force_threshold
+    contact_forces_history = env.scene.sensors[sensor_cfg.name].data.net_normal_forces_w_history.torch[:, :, sensor_cfg.body_ids]
+    current_contact = torch.norm(contact_forces_history[:, 0], dim=-1) > force_threshold
+    last_contact = torch.norm(contact_forces_history[:, 1], dim=-1) > force_threshold
     contact_filt = torch.logical_or(current_contact, last_contact)
-    ankle_pitch_left = torch.abs(asset.data.joint_pos[:, left_ankle_joint_index]) * ~contact_filt[:, 0]
-    ankle_pitch_right = torch.abs(asset.data.joint_pos[:, right_ankle_joint_index]) * ~contact_filt[:, 1]
+    # LW resolves both foot sensors in the robot's right, left order.
+    ankle_pitch_right = torch.abs(asset.data.joint_pos.torch[:, right_ankle_joint_index]) * ~contact_filt[:, 0]
+    ankle_pitch_left = torch.abs(asset.data.joint_pos.torch[:, left_ankle_joint_index]) * ~contact_filt[:, 1]
     weighted_ankle_pitch = ankle_pitch_left + ankle_pitch_right
     return torch.exp(-weighted_ankle_pitch / pitch_scale)
 
@@ -987,11 +1006,11 @@ class BipedalGaitReward(ManagerTermBase):
         foot_indices, desired_contact_states = self.compute_contact_targets(gait_tensor)
 
         # 2. 力量奖励 (鼓励在支撑相触地，摆动相离地)
-        foot_forces = torch.norm(self.contact_sensor.data.net_forces_w[:, self.sensor_cfg.body_ids], dim=-1)
+        foot_forces = torch.norm(self.contact_sensor.data.net_normal_forces_w.torch[:, self.sensor_cfg.body_ids], dim=-1)
         force_reward = self._compute_force_reward(foot_forces, desired_contact_states)
 
         # 3. 速度奖励 (鼓励在摆动相移动，支撑相静止)
-        foot_velocities = torch.norm(self.asset.data.body_lin_vel_w[:, self.asset_cfg.body_ids], dim=-1)
+        foot_velocities = torch.norm(self.asset.data.body_lin_vel_w.torch[:, self.asset_cfg.body_ids], dim=-1)
         velocity_reward = self._compute_velocity_reward(foot_velocities, desired_contact_states)
 
         # 4. 汇总奖励
@@ -1003,7 +1022,7 @@ class BipedalGaitReward(ManagerTermBase):
         moving_mask = torch.norm(vel_cmd, dim=1) > 0.1
         
         # 姿态遮罩：如果机器人摔倒或严重倾斜（重力投影 Z 分量），减小奖励
-        upright_mask = torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
+        upright_mask = torch.clamp(-env.scene["robot"].data.projected_gravity_b.torch[:, 2], 0, 0.7) / 0.7
         
         return total_reward * moving_mask
 
@@ -1074,7 +1093,7 @@ def feet_distance_penalize(env: ManagerBasedRLEnv,
     # Penalize base height away from target
     asset: Articulation = env.scene[asset_cfg.name]
     feet_links_idx = asset.find_bodies(feet_links_name)[0]
-    feet_pos = asset.data.body_link_pos_w[:,feet_links_idx]
+    feet_pos = asset.data.body_link_pos_w.torch[:,feet_links_idx]
     # feet distance on x-y plane
     feet_distance = torch.norm(feet_pos[:, 0, :2] - feet_pos[:, 1, :2], dim=-1)
     reward = torch.clip(min_feet_distance - feet_distance, 0, 1)
@@ -1088,10 +1107,10 @@ def leg_symmetry(env: ManagerBasedRLEnv,
     """Reward regulate abad joint position."""
     # extract the used quantities (to enable type-hinting)
     asset: RigidObject | Articulation = env.scene[asset_cfg.name]
-    feet_pos_w = asset.data.body_link_pos_w[:, asset_cfg.body_ids]
-    base_quat = asset.data.root_link_quat_w.unsqueeze(1).expand(-1, 2, -1)
+    feet_pos_w = asset.data.body_link_pos_w.torch[:, asset_cfg.body_ids]
+    base_quat = asset.data.root_link_quat_w.torch.unsqueeze(1).expand(-1, 2, -1)
     # assert (compute_rotation_distance(asset.data.root_com_quat_w, asset.data.root_link_quat_w) < 0.1).all()
-    base_pos = asset.data.root_link_state_w[:, :3].unsqueeze(1).expand(-1, 2, -1)
+    base_pos = asset.data.root_link_state_w.torch[:, :3].unsqueeze(1).expand(-1, 2, -1)
     feet_pos_b = quat_apply_inverse(
         base_quat,
         feet_pos_w - base_pos,
@@ -1105,10 +1124,10 @@ def same_feet_x_position(env: ManagerBasedRLEnv,
     """Reward regulate abad joint position."""
     # extract the used quantities (to enable type-hinting)
     asset: RigidObject | Articulation = env.scene[asset_cfg.name]
-    feet_pos_w = asset.data.body_link_pos_w[:, asset_cfg.body_ids]
-    base_quat = asset.data.root_link_quat_w.unsqueeze(1).expand(-1, 2, -1)
+    feet_pos_w = asset.data.body_link_pos_w.torch[:, asset_cfg.body_ids]
+    base_quat = asset.data.root_link_quat_w.torch.unsqueeze(1).expand(-1, 2, -1)
     # assert (compute_rotation_distance(asset.data.root_com_quat_w, asset.data.root_link_quat_w) < 0.1).all()
-    base_pos = asset.data.root_link_state_w[:, :3].unsqueeze(1).expand(-1, 2, -1)
+    base_pos = asset.data.root_link_state_w.torch[:, :3].unsqueeze(1).expand(-1, 2, -1)
     feet_pos_b = quat_apply_inverse(
         base_quat,
         feet_pos_w - base_pos,
@@ -1202,9 +1221,17 @@ def foot_landing_vel(
     """Penalize descending, airborne feet within the landing threshold of the local terrain."""
     asset = env.scene[asset_cfg.name]
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
-    z_vels = asset.data.body_lin_vel_w[:, asset_cfg.body_ids, 2]
-    contacts = contact_sensor.data.net_forces_w[:, sensor_cfg.body_ids, 2] > 0.1
-    feet_pos_w = asset.data.body_pos_w[:, asset_cfg.body_ids]
+    velocity, position = asset.data.body_lin_vel_w, asset.data.body_pos_w
+    # Native sensors split out normal force. Older tensor-only traces store this as net_forces_w.
+    if hasattr(contact_sensor.data, "net_normal_forces_w"):
+        forces = contact_sensor.data.net_normal_forces_w.torch
+    else:
+        forces = contact_sensor.data.net_forces_w
+        if not isinstance(forces, torch.Tensor):
+            raise TypeError("Expected a normal-force tensor")
+    z_vels = getattr(velocity, "torch", velocity)[:, asset_cfg.body_ids, 2]
+    contacts = forces[:, sensor_cfg.body_ids, 2] > 0.1
+    feet_pos_w = getattr(position, "torch", position)[:, asset_cfg.body_ids]
     ground_z = terrain_height_below(env, feet_pos_w, height_scanner_cfg)
     foot_heights = feet_pos_w[..., 2] - foot_radius - ground_z
     about_to_land = (foot_heights < about_landing_threshold) & (~contacts) & (z_vels < 0.0)
@@ -1243,7 +1270,7 @@ def track_adaptive_swing_height(
     moving_mask = torch.norm(vel_cmd[:, :3], dim=1) > 0.1
     
     # 姿态遮罩：鼓励机器人保持直立，重力投影 Z 越接近 -1 奖励权重越高
-    upright_mask = torch.clamp(-env.scene["robot"].data.projected_gravity_b[:, 2], 0, 0.7) / 0.7
+    upright_mask = torch.clamp(-env.scene["robot"].data.projected_gravity_b.torch[:, 2], 0, 0.7) / 0.7
     
     # 提取步态参数
     gait_freq, gait_offset, gait_duration = gait_params
@@ -1266,10 +1293,10 @@ def track_adaptive_swing_height(
     robot = env.scene[asset_cfg.name]
     foot_indices, _ = robot.find_bodies(asset_cfg.body_names)
     num_feet = len(foot_indices)
-    feet_pos_w = robot.data.body_pos_w[:, foot_indices, :] 
+    feet_pos_w = robot.data.body_pos_w.torch[:, foot_indices, :]
 
     sensor: RayCaster = env.scene.sensors[sensor_cfg.name]
-    ray_hits_w = sensor.data.ray_hits_w
+    ray_hits_w = sensor.data.ray_hits_w.torch
     
     # =========================================================================
     # 3. 确定运动方向 (世界坐标系)
@@ -1281,7 +1308,7 @@ def track_adaptive_swing_height(
         cmd_vel_b / (cmd_norm + 1e-5),
         torch.tensor([1.0, 0.0], device=env.device).expand_as(cmd_vel_b)
     )
-    root_quat = robot.data.root_quat_w
+    root_quat = robot.data.root_quat_w.torch
     move_dir_w = quat_apply(root_quat, torch.cat([move_dir_b, torch.zeros_like(move_dir_b[:, :1])], dim=-1))[:, :2]
 
     # =========================================================================
@@ -1289,7 +1316,7 @@ def track_adaptive_swing_height(
     # =========================================================================
     terrain_h_under_foot = torch.zeros(env.num_envs, num_feet, device=env.device)
     obstacle_h = torch.zeros(env.num_envs, num_feet, device=env.device)
-    default_terrain_z = robot.data.root_pos_w[:, 2] - 0.69 # 假设标准站姿高度
+    default_terrain_z = robot.data.root_pos_w.torch[:, 2] - 0.69 # 假设标准站姿高度
 
     for i in range(num_feet):
         foot_xy = feet_pos_w[:, i, :2]
@@ -1373,8 +1400,8 @@ def idle_when_commanded(
     cmd_magnitude = torch.norm(cmd, dim=-1)
     
     # 2. 获取实际线性速度 (投影到 Yaw 坐标系)
-    root_vel_w = asset.data.root_lin_vel_w[:, :3]
-    root_quat_w = asset.data.root_quat_w
+    root_vel_w = asset.data.root_lin_vel_w.torch[:, :3]
+    root_quat_w = asset.data.root_quat_w.torch
     yaw_quat = math_utils.yaw_quat(root_quat_w)
     
     vel_yaw = math_utils.quat_apply_inverse(yaw_quat, root_vel_w)
@@ -1383,7 +1410,7 @@ def idle_when_commanded(
     # 3. 获取实际旋转速度 (Base 坐标系的角速度 z 分量)
     # root_ang_vel_w 是世界坐标系下的角速度
     # 我们将其转到机器人局部坐标系下，看 z 轴旋转
-    ang_vel_b = math_utils.quat_apply_inverse(root_quat_w, asset.data.root_ang_vel_w)
+    ang_vel_b = math_utils.quat_apply_inverse(root_quat_w, asset.data.root_ang_vel_w.torch)
     ang_vel_z_sq = torch.square(ang_vel_b[:, 2]) # omega_z^2
     
     # 4. 计算综合实际运动强度
@@ -1415,7 +1442,7 @@ def is_flying(env: ManagerBasedRLEnv, threshold: float, sensor_cfg: SceneEntityC
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     
     # 获取受力历史数据
-    net_contact_forces = contact_sensor.data.net_forces_w_history
+    net_contact_forces = contact_sensor.data.net_normal_forces_w_history.torch
 
     # 计算力模长并取历史最大值
     target_forces = net_contact_forces[:, :, sensor_cfg.body_ids, :]
@@ -1454,7 +1481,7 @@ def body_orientation_l2(
     asset: Articulation = env.scene[asset_cfg.name]
     
     # 获取目标部位的重力投影
-    projected_gravity = asset.data.projected_gravity_b
+    projected_gravity = asset.data.projected_gravity_b.torch
 
     # 计算 X 和 Y 分量的平方和 (L2 范数)
     # 取前两维 [gx, gy]，计算 gx^2 + gy^2
@@ -1511,11 +1538,11 @@ def centrifugal_compensation_reward(
     
     # 1. 获取机身坐标系下的前向速度 v_x (X轴)
     # 形状: (num_envs,)
-    v_x = asset.data.root_lin_vel_b[:, 0]
+    v_x = asset.data.root_lin_vel_b.torch[:, 0]
     
     # 2. 获取机身坐标系下的偏航角速度 omega_yaw (Z轴)
     # 形状: (num_envs,)
-    omega_yaw = asset.data.root_ang_vel_b[:, 2]
+    omega_yaw = asset.data.root_ang_vel_b.torch[:, 2]
     
     # 3. 计算期望的质心倾斜角 theta_des
     g = 9.81
@@ -1531,7 +1558,7 @@ def centrifugal_compensation_reward(
     # 在 Isaac Lab 中，IMU 的姿态观测通常用重力在机身系下的投影来表示。
     # projected_gravity_b 的 Y 轴分量即相当于归一化后的侧向倾斜加速度 (近似 sin(roll))
     # 形状: (num_envs,)
-    a_obs_y = asset.data.projected_gravity_b[:, 1]
+    a_obs_y = asset.data.projected_gravity_b.torch[:, 1]
     
     # 6. 计算奖励
     reward = -torch.square(a_obs_y - target_val)

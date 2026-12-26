@@ -4,57 +4,57 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 from dataclasses import MISSING
-from typing import Literal
 
 from isaaclab.utils import configclass
-from isaaclab_rl.rsl_rl import RslRlPpoAlgorithmCfg, RslRlPpoActorCriticCfg, RslRlOnPolicyRunnerCfg, RslRlSymmetryCfg
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
+
+
+@configclass
+class RslRlAmpActorCfg(RslRlMLPModelCfg):
+    class_name: str = "robot_lab.rl.models.amp_actor:AmpActor"
+    history_length: int = MISSING
+    frame_dim: int = MISSING
+    velocity_estimator_hidden_dims: list[int] = MISSING
+
+
+@configclass
+class RslRlAmpCriticCfg(RslRlMLPModelCfg):
+    class_name: str = "robot_lab.rl.models.amp_critic:AmpCritic"
+    history_length: int = MISSING
+    frame_dim: int = MISSING
+    terrain_dim: int = MISSING
+
 
 @configclass
 class RslRlAlgorithmAmpCfg(RslRlPpoAlgorithmCfg):
-    """Configuration for the AMPPPO algorithm."""
+    """PPO with an independent motion discriminator."""
 
-    class_name: str = "AMPPPO"
-    """The algorithm class name."""
+    class_name: str = "robot_lab.rl.algorithms.amp_ppo:AmpPPO"
 
-    symmetry_cfg: RslRlSymmetryCfg | None = None
-    """Configuration for symmetry mechanism (e.g. data augmentation, mirror loss)."""
 
 @configclass
 class RslRlOnPolicyRunnerAmpCfg(RslRlOnPolicyRunnerCfg):
-    """Configuration for the AMP On-Policy Runner."""
+    """Motion data, discriminator and reward options supplied by each AMP task."""
 
-    class_name: str = "OnPolicyRunnerAmp"
-    """The runner class name. Make sure this matches your class name."""
-
-    # --- AMP 数据集相关 ---
+    actor: RslRlAmpActorCfg = MISSING
+    critic: RslRlAmpCriticCfg = MISSING
+    algorithm: RslRlAlgorithmAmpCfg = MISSING
+    use_velocity_estimation: bool = MISSING
+    velocity_estimation_loss_coef: float = MISSING
+    velocity_lr_limits: tuple[float, float] = MISSING
+    velocity_lr_factor: float = MISSING
+    velocity_kl_factor: float = MISSING
+    amp_dataset_version: str = MISSING
     amp_motion_files: list[str] = MISSING
-    """动作数据文件路径列表。"""
-
-    amp_num_preload_transitions: int = 200000
-    """预加载到内存中的转换对数量。"""
-
-    # --- AMP 判别器与奖励相关 ---
-    amp_reward_coef: float = 0.3 
-    """AMP 风格奖励的权重系数。"""
-
-    amp_task_reward_lerp: float = 0.7
-    """任务奖励与风格奖励的混合比例（输入为任务奖励权重）。"""
-
-    amp_discr_hidden_dims: list[int] = [1024, 512, 256]
-    """判别器 MLP 的隐藏层维度。"""
-
-    amp_discriminator_history_window: bool = True
-    """判别器是否直接使用单个 AMP 历史窗口，而不是拼接相邻的两个窗口。"""
-
-    amp_replay_buffer_size: int = 100000
-    """判别器训练使用的回放池大小（存储机器人的历史动作）。"""
-
-    disc_learning_rate: float = 1e-4
-    """判别器的独立学习率。"""
-
-    # --- 策略噪声约束 ---
-    min_normalized_std: list[float] = [0.05]*20
-    """强制执行的最小动作标准差（List 长度需等于动作维度）。"""
-
-    # --- 覆盖算法配置的类型限制 ---
-    algorithm: RslRlAlgorithmAmpCfg = RslRlAlgorithmAmpCfg()
+    amp_history_length: int = MISSING
+    amp_phase_balanced_sampling: bool = MISSING
+    amp_num_preload_transitions: int = MISSING
+    amp_replay_buffer_size: int = MISSING
+    amp_discr_hidden_dims: list[int] = MISSING
+    amp_reward_coef: float = MISSING
+    amp_task_reward_lerp: float = MISSING
+    disc_learning_rate: float = MISSING
+    disc_weight_decay: tuple[float, float] = MISSING
+    disc_grad_penalty: float = MISSING
+    disc_normalizer_epsilon: float = MISSING
+    disc_normalizer_clip: float = MISSING

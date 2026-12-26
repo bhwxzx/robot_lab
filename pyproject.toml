@@ -1,13 +1,130 @@
 [build-system]
-requires = ["setuptools", "toml"]
-build-backend = "setuptools.build_meta"
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
+
+[project]
+name = "robot-lab"
+version = "2.3.0"
+description = "Robot Lab tasks for Isaac Lab 3.1"
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Ziqi Fan" }]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "isaaclab==52.2.1",
+    "isaaclab-tasks==33.0.5",
+    "isaaclab-rl==5.7.2",
+    "isaaclab-newton==21.1.2",
+    "isaaclab-ov==12.4.1",
+    "gymnasium>=1.2",
+    "numpy==2.4.6",
+    "numba==0.64.0",
+    "torch==2.11.0+cu130",
+    "torchvision==0.26.0+cu130",
+    "rsl-rl-lib-extras==6.0.0.2",
+    "newton[sim]==1.9.0",
+    "mujoco-warp==4.1.0",
+    "ovphysx==0.8.1.45833638316",
+    "ovrtx==0.7.0.1794596436",
+]
+
+[project.entry-points."isaaclab.tasks"]
+robot_lab = "robot_lab.tasks"
+
+# The upstream source checkout centralizes third-party requirements in its
+# dependency-only root. Its component versions differ from the release tag.
+[dependency-groups]
+dev = [
+    "isaaclab-dev[ovphysx,rsl-rl]",
+    {include-group = "nvidia"},
+]
+# Select the upstream NVIDIA index for the CUDA runtime and Warp wheels.
+nvidia = [
+    "cuda-toolkit",
+    "nvidia-cublas",
+    "nvidia-cuda-cupti",
+    "nvidia-cuda-nvrtc",
+    "nvidia-cuda-runtime",
+    "nvidia-cudnn-cu13",
+    "nvidia-cufft",
+    "nvidia-cufile",
+    "nvidia-curand",
+    "nvidia-cusolver",
+    "nvidia-cusparse",
+    "nvidia-cusparselt-cu13",
+    "nvidia-nccl-cu13",
+    "nvidia-nvjitlink",
+    "nvidia-nvshmem-cu13",
+    "nvidia-nvtx",
+    "usd-exchange",
+    "warp-lang",
+    "warp-nn",
+]
+
+[tool.uv.build-backend]
+module-root = "source/robot_lab"
+module-name = "robot_lab"
+
+[tool.uv]
+environments = ["sys_platform == 'linux' and platform_machine == 'x86_64'"]
+prerelease = "allow"
+# Match Isaac Lab v3.1.0's packaging override for OvPhysX. Keep NumPy's
+# declared upper bounds in force so Numba can import.
+override-dependencies = ["packaging==26.4"]
+
+# The 1.35 GiB binary wheel has no Requires-Dist metadata.
+[[tool.uv.dependency-metadata]]
+name = "ovrtx"
+version = "0.7.0.1794596436"
+requires-dist = []
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[[tool.uv.index]]
+name = "nvidia"
+url = "https://pypi.nvidia.com"
+explicit = true
+
+[tool.uv.sources]
+isaaclab-dev = { path = "../IsaacLab-3.1.0", editable = true }
+isaaclab = { path = "../IsaacLab-3.1.0/source/isaaclab", editable = true }
+isaaclab-tasks = { path = "../IsaacLab-3.1.0/source/isaaclab_tasks", editable = true }
+isaaclab-rl = { path = "../IsaacLab-3.1.0/source/isaaclab_rl", editable = true }
+isaaclab-newton = { path = "../IsaacLab-3.1.0/source/isaaclab_newton", editable = true }
+isaaclab-ov = { path = "../IsaacLab-3.1.0/source/isaaclab_ov", editable = true }
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+# PyPI distributes a downloader. Use the binary wheel in the NVIDIA index.
+ovrtx = { index = "nvidia" }
+cuda-toolkit = { index = "nvidia" }
+nvidia-cublas = { index = "nvidia" }
+nvidia-cuda-cupti = { index = "nvidia" }
+nvidia-cuda-nvrtc = { index = "nvidia" }
+nvidia-cuda-runtime = { index = "nvidia" }
+nvidia-cudnn-cu13 = { index = "nvidia" }
+nvidia-cufft = { index = "nvidia" }
+nvidia-cufile = { index = "nvidia" }
+nvidia-curand = { index = "nvidia" }
+nvidia-cusolver = { index = "nvidia" }
+nvidia-cusparse = { index = "nvidia" }
+nvidia-cusparselt-cu13 = { index = "nvidia" }
+nvidia-nccl-cu13 = { index = "nvidia" }
+nvidia-nvjitlink = { index = "nvidia" }
+nvidia-nvshmem-cu13 = { index = "nvidia" }
+nvidia-nvtx = { index = "nvidia" }
+usd-exchange = { index = "nvidia" }
+warp-lang = { index = "nvidia" }
+warp-nn = { index = "nvidia" }
 
 [tool.isort]
 
 atomic = true
 profile = "black"
 line_length = 120
-py_version = 310
+py_version = 312
 skip_glob = ["docs/*", "logs/*"]
 group_by_package = true
 
@@ -33,16 +150,13 @@ extra_standard_library = [
     "hid",
     "yaml",
     "prettytable",
-    "toml",
+    "tomllib",
     "trimesh",
     "tqdm",
     "psutil",
 ]
 known_thirdparty = [
-    "isaacsim.core.api",
-    "omni.replicator.core",
     "pxr",
-    "omni.kit.*",
     "warp",
     "carb",
     "Semantics",
@@ -51,7 +165,8 @@ known_isaaclabparty = [
     "isaaclab",
     "isaaclab_tasks",
     "isaaclab_assets",
-    "isaaclab_mimic",
+    "isaaclab_newton",
+    "isaaclab_ov",
     "isaaclab_rl"
 ]
 
@@ -70,7 +185,7 @@ exclude = [
 ]
 
 typeCheckingMode = "basic"
-pythonVersion = "3.11"
+pythonVersion = "3.12"
 pythonPlatform = "Linux"
 enableTypeIgnoreComments = true
 

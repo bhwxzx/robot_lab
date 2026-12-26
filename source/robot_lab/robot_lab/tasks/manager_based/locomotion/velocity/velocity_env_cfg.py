@@ -24,9 +24,10 @@ from isaaclab.sensors import ContactSensorCfg, RayCasterCfg, patterns
 from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
-from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 import robot_lab.tasks.manager_based.locomotion.velocity.mdp as mdp
+from robot_lab.sim import RobotLabPhysicsCfg
 
 ##
 # Pre-defined configs
@@ -74,6 +75,7 @@ class MySceneCfg(InteractiveSceneCfg):
         pattern_cfg=patterns.GridPatternCfg(resolution=0.1, size=(1.6, 1.0)),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
+        global_world_only=True,  # Newton shares the ground globally and keeps each robot in its own world.
     )
     height_scanner_base = RayCasterCfg(
         prim_path="{ENV_REGEX_NS}/Robot/base",
@@ -82,6 +84,7 @@ class MySceneCfg(InteractiveSceneCfg):
         pattern_cfg=patterns.GridPatternCfg(resolution=0.05, size=(0.1, 0.1)),
         debug_vis=False,
         mesh_prim_paths=["/World/ground"],
+        global_world_only=True,
     )
     contact_forces = ContactSensorCfg(prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=3, track_air_time=True)
     # 添加一个专门用来检测base_link终止条件的contactsensor
@@ -386,6 +389,8 @@ class EventCfg:
         },
     )
 
+    randomize_actuator_delays: EventTerm | None = None
+
     # interval
     randomize_push_robot = EventTerm(
         func=mdp.push_by_setting_velocity,
@@ -407,6 +412,20 @@ class EventCfg:
             },  # force = mass * dv / dt
             "torque_range": {"x": (-50.0, 50.0), "y": (-50.0, 50.0), "z": (-0.0, 0.0)},
             "probability": 0.002,  # Expect step = 1 / probability
+        },
+    )
+
+
+@configclass
+class LWEventCfg(EventCfg):
+    """Only LW velocity tasks opt into per-episode native actuator delays."""
+
+    randomize_actuator_delays: EventTerm = EventTerm(
+        func=mdp.randomize_lw_actuator_delays,
+        mode="reset",
+        params={
+            "strategy": "random",
+            "fixed_steps": {"legs": 0, "foots": 0, "wheels": 0},
         },
     )
 
@@ -767,6 +786,7 @@ class CurriculumCfg:
 class LocomotionVelocityRoughEnvCfg(ManagerBasedRLEnvCfg):
     """Configuration for the locomotion velocity-tracking environment."""
 
+    sim: sim_utils.SimulationCfg = sim_utils.SimulationCfg(physics=RobotLabPhysicsCfg())
     # Scene settings
     scene: MySceneCfg = MySceneCfg(num_envs=4096, env_spacing=2.5)
     # Basic settings
@@ -792,7 +812,6 @@ class LocomotionVelocityRoughEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.dt = 0.005
         self.sim.render_interval = self.decimation
         self.sim.physics_material = self.scene.terrain.physics_material
-        self.sim.physx.gpu_max_rigid_patch_count = 10 * 2**15
         # update sensor update periods
         # we tick all the sensors based on the smallest update period (physics update period)
         if self.scene.height_scanner is not None:

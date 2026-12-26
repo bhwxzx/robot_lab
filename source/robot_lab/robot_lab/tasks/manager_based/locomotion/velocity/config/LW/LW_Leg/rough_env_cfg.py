@@ -6,11 +6,12 @@ from isaaclab.managers import ObservationGroupCfg as ObsGroup
 from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import CurriculumTermCfg as CurrTerm
-from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
-from isaaclab.utils.noise import AdditiveGaussianNoiseCfg as GaussianNoise
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+from isaaclab.utils.noise import GaussianNoiseCfg as GaussianNoise
 from isaaclab.sensors import patterns
 
 import robot_lab.tasks.manager_based.locomotion.velocity.mdp as mdp
+from robot_lab.tasks.manager_based.locomotion.velocity.mdp.roa_materials import RoaMaterials, RobotMaterials
 from robot_lab.tasks.manager_based.locomotion.velocity.velocity_env_cfg import LocomotionVelocityRoughEnvCfg
 
 ##
@@ -27,12 +28,21 @@ from robot_lab.tasks.manager_based.locomotion.velocity.mdp.terrains.terrains_cfg
 import robot_lab.tasks.manager_based.locomotion.velocity.mdp as mdp
 from robot_lab.tasks.manager_based.locomotion.velocity.velocity_env_cfg import (
     ActionsCfg,
+    LWEventCfg,
     LocomotionVelocityRoughEnvCfg,
     CommandsCfg,
     ObservationsCfg,
     RewardsCfg,
     CurriculumCfg
 )
+
+
+def _foot_contact_sensor() -> SceneEntityCfg:
+    """Match LW body order even when the contact sensor enumerates left before right."""
+    return SceneEntityCfg(
+        "contact_forces", body_names=["right_foot_link", "left_foot_link"], preserve_order=True
+    )
+
 
 @configclass
 class LWLegObservationsCfg(ObservationsCfg):
@@ -100,18 +110,21 @@ class LWLegObservationsCfg(ObservationsCfg):
         robot_joint_torque = ObsTerm(func=mdp.robot_joint_torque)
         robot_joint_acc = ObsTerm(func=mdp.robot_joint_acc)
         feet_lin_vel = ObsTerm(
-            func=mdp.feet_lin_vel, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link")}
+            func=mdp.feet_lin_vel,
+            params={"asset_cfg": SceneEntityCfg(
+                "robot", body_names=["right_foot_link", "left_foot_link"], preserve_order=True
+            )},
         )
-        robot_mass = ObsTerm(func=mdp.robot_mass)
-        robot_inertia = ObsTerm(func=mdp.robot_inertia)
+        robot_mass = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "mass"})
+        robot_inertia = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "inertia"})
         robot_joint_pos = ObsTerm(func=mdp.robot_joint_pos)
-        robot_joint_stiffness = ObsTerm(func=mdp.robot_joint_stiffness)
-        robot_joint_damping = ObsTerm(func=mdp.robot_joint_damping)
+        robot_joint_stiffness = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "kp"})
+        robot_joint_damping = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "kd"})
         robot_pos = ObsTerm(func=mdp.robot_pos)
         robot_vel = ObsTerm(func=mdp.robot_vel)
-        robot_material_properties = ObsTerm(func=mdp.robot_material_properties)
+        robot_material_properties = ObsTerm(func=RobotMaterials)
         feet_contact_force = ObsTerm(
-            func=mdp.robot_contact_force, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link")}
+            func=mdp.robot_contact_force, params={"sensor_cfg": _foot_contact_sensor()}
         )
 
         def __post_init__(self):
@@ -176,18 +189,21 @@ class LWLegObservationsCfg(ObservationsCfg):
         robot_joint_torque = ObsTerm(func=mdp.robot_joint_torque)
         robot_joint_acc = ObsTerm(func=mdp.robot_joint_acc)
         feet_lin_vel = ObsTerm(
-            func=mdp.feet_lin_vel, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link")}
+            func=mdp.feet_lin_vel,
+            params={"asset_cfg": SceneEntityCfg(
+                "robot", body_names=["right_foot_link", "left_foot_link"], preserve_order=True
+            )},
         )
-        robot_mass = ObsTerm(func=mdp.robot_mass)
-        robot_inertia = ObsTerm(func=mdp.robot_inertia)
+        robot_mass = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "mass"})
+        robot_inertia = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "inertia"})
         robot_joint_pos = ObsTerm(func=mdp.robot_joint_pos)
-        robot_joint_stiffness = ObsTerm(func=mdp.robot_joint_stiffness)
-        robot_joint_damping = ObsTerm(func=mdp.robot_joint_damping)
+        robot_joint_stiffness = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "kp"})
+        robot_joint_damping = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "kd"})
         robot_pos = ObsTerm(func=mdp.robot_pos)
         robot_vel = ObsTerm(func=mdp.robot_vel)
-        robot_material_properties = ObsTerm(func=mdp.robot_material_properties)
+        robot_material_properties = ObsTerm(func=RobotMaterials)
         feet_contact_force = ObsTerm(
-            func=mdp.robot_contact_force, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link")}
+            func=mdp.robot_contact_force, params={"sensor_cfg": _foot_contact_sensor()}
         )
 
         def __post_init__(self):
@@ -214,7 +230,7 @@ class LWLegCommandsCfg(CommandsCfg):
 
     base_velocity = mdp.UniformVelocityCommandCfg(
         asset_name="robot",
-        resampling_time_range=(10.0, 10.0), # (3.0, 15.0)
+        resampling_time_range=(3.0, 12.0),
         rel_standing_envs=0.02,
         rel_heading_envs=1.0,
         heading_command=False,
@@ -251,9 +267,9 @@ class LWLegRewardsCfg(RewardsCfg):
     )
 
     rew_keep_ankle_pitch_zero_in_air = RewTerm(
-        func=mdp.keep_ankle_pitch_zero_in_air, weight=0.0, params={"asset_cfg": SceneEntityCfg("robot"),
-                                                                    "sensor_cfg": SceneEntityCfg("contact_forces", 
-                                                                                  body_names=["right_foot_link", "left_foot_link"])}
+        func=mdp.keep_ankle_pitch_zero_in_air,
+        weight=0.0,
+        params={"asset_cfg": SceneEntityCfg("robot"), "sensor_cfg": _foot_contact_sensor()},
     )
 
     bipedal_gait_reward = RewTerm(
@@ -266,7 +282,7 @@ class LWLegRewardsCfg(RewardsCfg):
             "gait_vel_sigma": 0.25,
             "kappa_gait_probs": 0.05,
             "vel_command_name": "base_velocity",
-            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link"),
+            "sensor_cfg": _foot_contact_sensor(),
             "asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link"),
             "gait_params": [1.25, 0.5, 0.5]
         },
@@ -318,7 +334,7 @@ class LWLegRewardsCfg(RewardsCfg):
         func=mdp.is_flying,
         weight=0.0,  # 惩罚
         params={
-            "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link"),
+            "sensor_cfg": _foot_contact_sensor(),
             "threshold": 1.0,  # 1N 以上认为接触
         },
     )
@@ -410,6 +426,7 @@ class LWLegRewardsCfg(RewardsCfg):
 
 @configclass
 class LWLegRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegObservationsCfg = LWLegObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -446,6 +463,10 @@ class LWLegRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.scene.height_scanner.prim_path = "{ENV_REGEX_NS}/Robot/" + self.base_link_name
         # self.scene.height_scanner.pattern_cfg = patterns.GridPatternCfg(resolution=0.05, size=(0.8, 0.5)),
         self.scene.height_scanner_base.prim_path = "{ENV_REGEX_NS}/Robot/" + self.base_link_name
+        self.scene.base_contact_forces.prim_path = "{ENV_REGEX_NS}/Robot/" + self.base_link_name
+        self.scene.base_contact_forces.filter_prim_paths_expr = [
+            "{ENV_REGEX_NS}/Robot/right_wheel_link", "{ENV_REGEX_NS}/Robot/left_wheel_link"
+        ]
         self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
         self.scene.terrain.max_init_terrain_level = 5
 
@@ -501,7 +522,8 @@ class LWLegRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         # self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.add_joint_default_pos = None
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.5, 0.5)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.0, 0.0)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
@@ -631,6 +653,7 @@ class LWLegRoughTeacherEnvCfg_Play(LWLegRoughTeacherEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_x = (-1.0, 1.0)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None
@@ -694,6 +717,8 @@ class LWLegRoughStudentObservationsCfg:
             self.concatenate_terms = True
             self.history_length = 10
             self.flatten_history_dim = True
+            self.history_order = "term"
+            self.history_newest_first = False
 
     @configclass
     class TeacherCfg(ObsGroup):
@@ -750,18 +775,21 @@ class LWLegRoughStudentObservationsCfg:
         robot_joint_torque = ObsTerm(func=mdp.robot_joint_torque)
         robot_joint_acc = ObsTerm(func=mdp.robot_joint_acc)
         feet_lin_vel = ObsTerm(
-            func=mdp.feet_lin_vel, params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link")}
+            func=mdp.feet_lin_vel,
+            params={"asset_cfg": SceneEntityCfg(
+                "robot", body_names=["right_foot_link", "left_foot_link"], preserve_order=True
+            )},
         )
-        robot_mass = ObsTerm(func=mdp.robot_mass)
-        robot_inertia = ObsTerm(func=mdp.robot_inertia)
+        robot_mass = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "mass"})
+        robot_inertia = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "inertia"})
         robot_joint_pos = ObsTerm(func=mdp.robot_joint_pos)
-        robot_joint_stiffness = ObsTerm(func=mdp.robot_joint_stiffness)
-        robot_joint_damping = ObsTerm(func=mdp.robot_joint_damping)
+        robot_joint_stiffness = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "kp"})
+        robot_joint_damping = ObsTerm(func=mdp.NominalRobotParameter, params={"parameter": "kd"})
         robot_pos = ObsTerm(func=mdp.robot_pos)
         robot_vel = ObsTerm(func=mdp.robot_vel)
-        robot_material_properties = ObsTerm(func=mdp.robot_material_properties)
+        robot_material_properties = ObsTerm(func=RobotMaterials)
         feet_contact_force = ObsTerm(
-            func=mdp.robot_contact_force, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_foot_link")}
+            func=mdp.robot_contact_force, params={"sensor_cfg": _foot_contact_sensor()}
         )
 
         def __post_init__(self):
@@ -775,6 +803,7 @@ class LWLegRoughStudentObservationsCfg:
 
 @configclass
 class LWLegRoughStudentEnvCfg(LocomotionVelocityRoughEnvCfg):
+    events: LWEventCfg = LWEventCfg()
     
     observations: LWLegRoughStudentObservationsCfg = LWLegRoughStudentObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -810,6 +839,10 @@ class LWLegRoughStudentEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.scene.height_scanner.prim_path = "{ENV_REGEX_NS}/Robot/" + self.base_link_name
         # self.scene.height_scanner.pattern_cfg = patterns.GridPatternCfg(resolution=0.05, size=(0.8, 0.5)),
         self.scene.height_scanner_base.prim_path = "{ENV_REGEX_NS}/Robot/" + self.base_link_name
+        self.scene.base_contact_forces.prim_path = "{ENV_REGEX_NS}/Robot/" + self.base_link_name
+        self.scene.base_contact_forces.filter_prim_paths_expr = [
+            "{ENV_REGEX_NS}/Robot/right_wheel_link", "{ENV_REGEX_NS}/Robot/left_wheel_link"
+        ]
         self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
         self.scene.terrain.max_init_terrain_level = 5
 
@@ -864,7 +897,8 @@ class LWLegRoughStudentEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         # self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.add_joint_default_pos = None
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.5, 0.5)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.0, 0.0)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
@@ -898,6 +932,7 @@ class LWLegRoughStudentEnvCfg_Play(LWLegRoughStudentEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_x = (-0.7, 0.7)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
 
@@ -1017,6 +1052,7 @@ class LWLegNormalPPOObservationsCfg(ObservationsCfg):
 
 @configclass
 class LWLegRoughNormalPPOEnvCfg(LocomotionVelocityRoughEnvCfg):
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegNormalPPOObservationsCfg = LWLegNormalPPOObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -1110,7 +1146,8 @@ class LWLegRoughNormalPPOEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.add_joint_default_pos = None
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.0, 1.0)}
@@ -1242,6 +1279,7 @@ class LWLegRoughNormalPPOEnvCfg_Play(LWLegRoughNormalPPOEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_x = (-1.0, 1.0)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None
@@ -1308,7 +1346,9 @@ class LWLegDwaqObservationsCfg(ObservationsCfg):
         def __post_init__(self):
             self.enable_corruption = True
             self.concatenate_terms = True
-            self.flatten_history_dim = False  # 为了算法方便使用time-first格式观测
+            self.flatten_history_dim = True
+            self.history_order = "time"
+            self.history_newest_first = False
             self.history_length = 5
 
     @configclass
@@ -1357,12 +1397,12 @@ class LWLegDwaqObservationsCfg(ObservationsCfg):
         base_lin_vel = ObsTerm(func=mdp.base_lin_vel,clip=(-100.0, 100.0),scale=2.0)
         # 环境参数 由隐变量估计
         robot_pose_z_world = ObsTerm(func=mdp.robot_pose_z_world)
-        feet_contact = ObsTerm(func=mdp.feet_contact_bool, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=[".*_foot_link"])})
+        feet_contact = ObsTerm(func=mdp.feet_contact_bool, params={"sensor_cfg": _foot_contact_sensor()})
         feet_pos_in_body = ObsTerm(func=mdp.feet_pos_in_body, params={"asset_cfg": SceneEntityCfg("robot", body_names=[".*_foot_link"])}, scale=1.0)
         feet_lin_vel_in_body = ObsTerm(func=mdp.feet_lin_vel_in_body, params={"asset_cfg": SceneEntityCfg("robot", body_names=[".*_foot_link"])},
                                        scale=1.0)
         feet_contact_forces_in_body = ObsTerm(func=mdp.feet_contact_forces_in_body, 
-                                              params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=[".*_foot_link"])},
+                                              params={"sensor_cfg": _foot_contact_sensor()},
                                               scale=0.01)
         height_scan = ObsTerm(
             func=mdp.height_scan,
@@ -1381,6 +1421,7 @@ class LWLegDwaqObservationsCfg(ObservationsCfg):
 
 @configclass
 class LWLegRoughDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegDwaqObservationsCfg = LWLegDwaqObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -1473,7 +1514,7 @@ class LWLegRoughDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
@@ -1631,6 +1672,7 @@ class LWLegRoughDwaqEnvCfg_Play(LWLegRoughDwaqEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
         self.commands.base_velocity.ranges.heading = (-math.pi/6, math.pi/6)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None
@@ -1639,6 +1681,72 @@ class LWLegRoughDwaqEnvCfg_Play(LWLegRoughDwaqEnvCfg):
         # If the weight of rewards is 0, set rewards to None
         if self.__class__.__name__ == "LWLegRoughDwaqEnvCfg_Play":
             self.disable_zero_weight_rewards()
+
+
+def _configure_amp_task(cfg):
+    """Use the 153-clip command grid and the same task rewards for both LW Leg AMP variants."""
+    cmd = cfg.commands.base_velocity
+    cmd.ranges.lin_vel_x = (-0.8, 0.8)
+    cmd.ranges.lin_vel_y = (0.0, 0.0)
+    cmd.ranges.ang_vel_z = (-0.35, 0.35)
+    cmd.rel_standing_envs = 0.1
+
+    rew = cfg.rewards
+    legs, wheels = cfg.joint_names_without_wheels, cfg.wheel_joint_names
+    rew.upward.weight = 1.0
+    rew.lin_vel_z_l2.weight = -2.0
+    rew.ang_vel_xy_l2.weight = -0.1
+    rew.flat_orientation_l2.weight = -5.0
+    rew.base_height_l2.weight = -10.0
+    rew.base_height_l2.params["target_height"] = 0.69
+    rew.base_height_l2.params["asset_cfg"].body_names = [cfg.base_link_name]
+
+    for term, weight, joints in (
+        (rew.joint_torques_l2, -8e-5, legs),
+        (rew.joint_torques_wheel_l2, -1.6e-4, wheels),
+        (rew.joint_acc_l2, -1e-6, legs),
+        (rew.joint_acc_wheel_l2, -1.5e-7, wheels),
+        (rew.joint_vel_l2, -5e-5, legs),
+        (rew.joint_vel_wheel_l2, -5e-3, wheels),
+        (rew.joint_pos_limits, -2.0, legs),
+        (rew.stand_still, -3.0, legs),
+        (rew.joint_deviation_hip, -0.3, ["right_hip_joint", "left_hip_joint"]),
+    ):
+        term.weight = weight
+        term.params["asset_cfg"].joint_names = joints
+    rew.joint_power.weight = -2e-5
+    rew.stop_motion.weight = -3.0
+    rew.action_rate_l2.weight = -0.2
+    rew.action_smoothness.weight = -0.075
+    rew.undesired_contacts.weight = -5.0
+    rew.undesired_contacts.params["sensor_cfg"].body_names = [
+        "base_link", ".*hip_link", ".*thigh_link", ".*shank_link", ".*wheel_link"
+    ]
+
+    rew.track_lin_vel_xy_exp.func = mdp.WindowedLinearVelocityTracking
+    rew.track_lin_vel_xy_exp.weight = 5.0
+    rew.track_lin_vel_xy_exp.params.update(
+        std=0.5, average_std=0.18, window_s=0.8, average_ratio=0.8, transition_s=0.4
+    )
+    rew.track_ang_vel_z_exp.func = mdp.track_ang_vel_z_world_exp
+    rew.track_ang_vel_z_exp.weight = 4.0
+    rew.track_ang_vel_z_exp.params["std"] = 0.3
+    rew.feet_slide.weight = -0.25
+    rew.feet_slide.params["sensor_cfg"].body_names = [cfg.foot_link_name]
+    rew.feet_slide.params["asset_cfg"].body_names = [cfg.foot_link_name]
+    # The lateral-distance target starts at +Y (left). Landing needs sensor and body indices in the same order.
+    rew.feet_distance_y_exp.weight = 3.0
+    rew.feet_distance_y_exp.params.update(
+        std=0.2, stance_width=0.42,
+        asset_cfg=SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True),
+    )
+    rew.feet_landing_vel.weight = -0.25
+    rew.feet_landing_vel.params.update(
+        asset_cfg=SceneEntityCfg("robot", body_names=["right_foot_link", "left_foot_link"], preserve_order=True),
+        sensor_cfg=_foot_contact_sensor(), foot_radius=0.071, about_landing_threshold=0.08, height_scanner_cfg=None,
+    )
+    rew.feet_impact_reduction.weight = -2.5e-3
+    rew.feet_impact_reduction.params["max_delta_v_sq"] = 2.0
 
 
 @configclass
@@ -1692,13 +1800,12 @@ class LWLegAmpObservationsCfg(ObservationsCfg):
             scale=1.0,
         )
 
-        gait_phase = ObsTerm(func=mdp.get_gait_phase_from_param_with_mask,
-                             params={"gait_freq": 1.2, "vel_command_name": "base_velocity", "vel_threshold": 0.1})
-
         def __post_init__(self):
             self.enable_corruption = True
             self.concatenate_terms = True
             self.flatten_history_dim = True
+            self.history_order = "time"
+            self.history_newest_first = False
             self.history_length = 10
 
     @configclass
@@ -1740,8 +1847,25 @@ class LWLegAmpObservationsCfg(ObservationsCfg):
             scale=1.0,
         )
 
-        gait_phase = ObsTerm(func=mdp.get_gait_phase_from_param_with_mask,
-                             params={"gait_freq": 1.2, "vel_command_name": "base_velocity", "vel_threshold": 0.1})
+        base_lin_vel_heading = ObsTerm(func=mdp.base_link_velocity_heading, params={"linear_only": True})
+        feet_pos_in_body = ObsTerm(
+            func=mdp.feet_pos_in_body,
+            params={
+                "asset_cfg": SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True)
+            },
+        )
+
+        def __post_init__(self):
+            self.enable_corruption = False
+            self.concatenate_terms = True
+            self.history_length = 10
+            self.flatten_history_dim = True
+            self.history_order = "time"
+            self.history_newest_first = False
+
+    @configclass
+    class TerrainCfg(ObsGroup):
+        """Only the current height map. The critic's history length would override term-level settings."""
 
         height_scan = ObsTerm(
             func=mdp.height_scan,
@@ -1753,13 +1877,12 @@ class LWLegAmpObservationsCfg(ObservationsCfg):
         def __post_init__(self):
             self.enable_corruption = False
             self.concatenate_terms = True
-            self.history_length = 10
+            self.history_length = None
 
     @configclass
     class AmpCfg(ObsGroup):
-        
         joint_pos = ObsTerm(
-            func=mdp.joint_pos_rel,
+            func=mdp.joint_pos_rel_nominal,
             params={"asset_cfg": SceneEntityCfg("robot", joint_names="", preserve_order=True)},
             scale=1.0
         )
@@ -1772,23 +1895,28 @@ class LWLegAmpObservationsCfg(ObservationsCfg):
 
         end_effort_pos = ObsTerm(
             func=mdp.feet_pos_in_body,
-            params={"asset_cfg": SceneEntityCfg("robot", body_names="")},
+            params={"asset_cfg": SceneEntityCfg(
+                "robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True
+            )},
             scale=1.0
         )
 
         def __post_init__(self):
             self.enable_corruption = False
             self.concatenate_terms = True
-            # self.flatten_history_dim = False
-            # self.history_length = 10
+            # Single frame, including pre-reset final_obs. AMP maintains the history per environment.
 
     # observation groups
     policy: PolicyCfg = PolicyCfg()
     critic: CriticCfg = CriticCfg()
     amp: AmpCfg = AmpCfg()
+    terrain: TerrainCfg | None = TerrainCfg()
+
 
 @configclass
 class LWLegRoughAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
+    compute_final_obs = True
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegAmpObservationsCfg = LWLegAmpObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -1842,7 +1970,6 @@ class LWLegRoughAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         # for amp
         self.observations.amp.joint_pos.params["asset_cfg"].joint_names = self.joint_names_without_wheels
         self.observations.amp.joint_vel.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.observations.amp.end_effort_pos.params["asset_cfg"].body_names = [self.foot_link_name]
 
         self.observations.policy.base_ang_vel.scale = 0.25
         self.observations.policy.joint_pos.scale = 1.0
@@ -1886,7 +2013,7 @@ class LWLegRoughAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
@@ -1896,108 +2023,8 @@ class LWLegRoughAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.events.push_robot_hard = None
         # self.events.randomize_apply_external_force_torque = None 
 
-        # ------------------------------Rewards------------------------------
-        # General
-        # self.rewards.is_terminated.weight = -200.0
-        # self.rewards.keep_alive = 1.0
-        self.rewards.upward.weight = 1.0 # 1.0
-
-        # Root penalties
-        self.rewards.lin_vel_z_l2.weight = -1.0 #-1.0
-        self.rewards.ang_vel_xy_l2.weight = -0.05 # -0.05
-        self.rewards.flat_orientation_l2.weight = -2.5 # -5.0
-        self.rewards.base_height_l2.weight = -50.0 # -50.0 
-        self.rewards.base_height_l2.params["target_height"] = 0.69 # 0.647
-        self.rewards.base_height_l2.params["asset_cfg"].body_names = [self.base_link_name]
-
-        # Joint penalties
-        self.rewards.joint_torques_l2.weight = -8e-5 # 1.25e-5
-        self.rewards.joint_torques_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_torques_wheel_l2.weight = -1.6e-4
-        self.rewards.joint_torques_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
-        
-        self.rewards.joint_acc_l2.weight = -1e-6 # -1.25e-7
-        self.rewards.joint_acc_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_acc_wheel_l2.weight = -1.5e-7 # -1.25e-7
-        self.rewards.joint_acc_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
-
-        self.rewards.joint_vel_l2.weight = -5e-5
-        self.rewards.joint_vel_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_vel_wheel_l2.weight = -5e-3 # -5e-3
-        self.rewards.joint_vel_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
-
-        # self.rewards.joint_vel_limits.weight = -1.0
-        # self.rewards.joint_vel_limits.params["asset_cfg"].joint_names = self.wheel_joint_names
-
-        self.rewards.joint_pos_limits.weight = -2.0
-        self.rewards.joint_pos_limits.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-
-        self.rewards.joint_power.weight = -2e-5
-
-        self.rewards.stop_motion.weight = -3.0
-
-        # self.rewards.stand_still.weight = -3.0
-
-        self.rewards.joint_pos_penalty.weight = -0.5 # -2.0
-        self.rewards.joint_pos_penalty.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_pos_penalty.params["stand_still_scale"] = 1.0
-
-        # Action penalties
-        self.rewards.action_rate_l2.weight = -0.02 # -0.01 
-        self.rewards.action_smoothness.weight = -0.02 # -0.15 
-
-        # Contact sensorstand_still
-        self.rewards.undesired_contacts.weight = -1.0
-        self.rewards.undesired_contacts.params["sensor_cfg"].body_names = ["base_link", ".*hip_link", ".*thigh_link",".*shank_link", ".*wheel_link"]
-
-        # Velocity-tracking rewards
-        self.rewards.track_lin_vel_xy_exp.weight = 5.0 # 3.0
-        self.rewards.track_lin_vel_xy_exp.func = mdp.track_lin_vel_xy_yaw_frame_exp
-        # self.rewards.track_lin_vel_xy_exp.params["std"] = math.sqrt(0.2)
-        self.rewards.track_ang_vel_z_exp.weight = 4.0
-        self.rewards.track_ang_vel_z_exp.func = mdp.track_ang_vel_z_world_exp
-        self.rewards.lazy_penalty.weight = -1.0
-
-        # Others
-        # self.rewards.rew_keep_ankle_pitch_zero_in_air.weight = 0.5
-
-        # self.rewards.bipedal_gait_reward.weight = 3.5
-        self.rewards.feet_air_time.weight = 1.0
-        self.rewards.feet_air_time.func = mdp.feet_air_time_positive_biped
-        self.rewards.feet_air_time.params["threshold"] = 0.4
-        self.rewards.feet_air_time.params["sensor_cfg"].body_names = [self.foot_link_name]
-        # self.rewards.feet_standing_force_without_cmd.weight = 1.0
-        # self.rewards.feet_standing_force_without_cmd.params["sensor_cfg"].body_names = [self.foot_link_name]
-        # self.rewards.feet_contact_without_cmd.weight = 2.0
-        # self.rewards.feet_contact_without_cmd.params["sensor_cfg"].body_names = [self.foot_link_name]
-        # self.rewards.feet_air_only_one.weight = -40.0
-
-        # self.rewards.feet_air_time_variance.weight = -30.0
-        # self.rewards.feet_contact.weight = 0
-        # self.rewards.feet_contact.params["sensor_cfg"].body_names = [self.foot_link_name]
-        # self.rewards.feet_contact_without_cmd.weight = 0
-        # self.rewards.feet_contact_without_cmd.params["sensor_c fg"].body_names = [self.foot_link_name]
-        self.rewards.feet_stumble.weight = -1.0
-        self.rewards.feet_stumble.params["sensor_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_slide.weight = -0.25
-        self.rewards.feet_slide.params["sensor_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_slide.params["asset_cfg"].body_names = [self.foot_link_name]
-        # self.rewards.feet_height.weight = 0
-        # self.rewards.feet_height.params["target_height"] = 0.05
-        # self.rewards.feet_height.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_height_body.weight = 0.0
-        self.rewards.feet_height_body.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_height_body.params["target_height"] = -0.5
-        # self.rewards.track_adaptive_swing_height.weight = 5.0
-        # self.rewards.track_adaptive_swing_height.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_distance_y_exp.weight = 0.0
-        self.rewards.feet_distance_y_exp.params["stance_width"] = 0.40 # 0.42
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_distance_penalize.weight = 0.0
-        self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.2
-
-        # If the weight of rewards is 0, set rewards to None
-        if self.__class__.__name__ == "LWLegRoughAmpEnvCfg":
+        _configure_amp_task(self)
+        if type(self) is LWLegRoughAmpEnvCfg:
             self.disable_zero_weight_rewards()
 
         # ------------------------------Terminations------------------------------
@@ -2008,20 +2035,14 @@ class LWLegRoughAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.curriculum.command_levels_ang_vel = None
         self.curriculum.command_levels_lin_vel = None
 
-        # ------------------------------Commands------------------------------
-        self.commands.base_velocity.ranges.lin_vel_x = (-1.0, 1.0)
-        self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
-        self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
 
 @configclass
-class LWLegRoughAmpEnvCfg_Play(LWLegRoughDwaqEnvCfg):
+class LWLegRoughAmpEnvCfg_Play(LWLegRoughAmpEnvCfg):
     def __post_init__(self):
         super().__post_init__()
 
         self.curriculum.terrain_levels = None
-        self.commands.base_velocity.ranges.lin_vel_x = (-1.0, 1.0)
-        self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
-        self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None
@@ -2033,133 +2054,11 @@ class LWLegRoughAmpEnvCfg_Play(LWLegRoughDwaqEnvCfg):
 
 
 @configclass
-class LWLegCommandAmpObservationsCfg(ObservationsCfg):
-    """Time-first policy, critic and motion histories, plus the raw velocity command."""
-
-    @configclass
-    class PolicyCfg(ObsGroup):
-        """Observations for policy group."""
-
-        # observation terms (order preserved)
-        base_ang_vel = ObsTerm(
-            func=mdp.base_ang_vel,
-            noise=Unoise(n_min=-0.2, n_max=0.2),
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        projected_gravity = ObsTerm(
-            func=mdp.projected_gravity,
-            noise=Unoise(n_min=-0.05, n_max=0.05),
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        velocity_commands = ObsTerm(
-            func=mdp.generated_commands,
-            params={"command_name": "base_velocity"},
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        joint_pos = ObsTerm(
-            func=mdp.joint_pos_rel,
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=".*", preserve_order=True)},
-            noise=Unoise(n_min=-0.01, n_max=0.01),
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        joint_vel = ObsTerm(
-            func=mdp.joint_vel_rel,
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=".*", preserve_order=True)},
-            noise=Unoise(n_min=-1.5, n_max=1.5),
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        actions = ObsTerm(
-            func=mdp.last_action,
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-
-        gait_phase = ObsTerm(
-            func=mdp.get_gait_phase_from_param_with_mask,
-            params={"gait_freq": 1.25, "vel_command_name": "base_velocity", "vel_threshold": 0.1},
-        )
-
-        def __post_init__(self):
-            self.enable_corruption = True
-            self.concatenate_terms = True
-            self.flatten_history_dim = False
-            self.history_length = 10
-
-    @configclass
-    class CriticCfg(ObsGroup):
-        """For older Flat critics, disable feet_pos_in_body (44-D) and additionally base_lin_vel_heading for 41-D."""
-
-        # observation terms (order preserved)
-        base_ang_vel = ObsTerm(
-            func=mdp.base_ang_vel,
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        projected_gravity = ObsTerm(
-            func=mdp.projected_gravity,
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        velocity_commands = ObsTerm(
-            func=mdp.generated_commands,
-            params={"command_name": "base_velocity"},
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        joint_pos = ObsTerm(
-            func=mdp.joint_pos_rel,
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=".*", preserve_order=True)},
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        joint_vel = ObsTerm(
-            func=mdp.joint_vel_rel,
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=".*", preserve_order=True)},
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-        actions = ObsTerm(
-            func=mdp.last_action,
-            clip=(-100.0, 100.0),
-            scale=1.0,
-        )
-
-        gait_phase = ObsTerm(
-            func=mdp.get_gait_phase_from_param_with_mask,
-            params={"gait_freq": 1.25, "vel_command_name": "base_velocity", "vel_threshold": 0.1},
-        )
-
-        # 特权观测
-        base_lin_vel_heading = ObsTerm(func=mdp.base_link_velocity_heading, params={"linear_only": True})
-        feet_pos_in_body = ObsTerm(
-            func=mdp.feet_pos_in_body,
-            params={
-                "asset_cfg": SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True)
-            },
-        )
-
-        height_scan = ObsTerm(
-            func=mdp.height_scan,
-            params={"sensor_cfg": SceneEntityCfg("height_scanner")},
-            clip=(-1.0, 1.0),
-            scale=1.0,
-        )
-
-        def __post_init__(self):
-            self.enable_corruption = False
-            self.concatenate_terms = True
-            self.flatten_history_dim = False
-            self.history_length = 10
+class LWLegCommandAmpObservationsCfg(LWLegAmpObservationsCfg):
+    """CommandAMP adds heading-frame velocities and the unscaled current command."""
 
     @configclass
     class AmpCfg(ObsGroup):
-        """Set base_velocity_heading to None to use a legacy 22-D CommandAMP checkpoint."""
-
         base_velocity_heading = ObsTerm(func=mdp.base_link_velocity_heading)
         joint_pos = ObsTerm(
             func=mdp.joint_pos_rel_nominal,
@@ -2184,15 +2083,11 @@ class LWLegCommandAmpObservationsCfg(ObservationsCfg):
         def __post_init__(self):
             self.enable_corruption = False
             self.concatenate_terms = True
-            self.history_length = 10
-            self.flatten_history_dim = False
 
     @configclass
     class CommandCfg(ObsGroup):
         velocity = ObsTerm(func=mdp.generated_commands, params={"command_name": "base_velocity"})
 
-    policy: PolicyCfg = PolicyCfg()
-    critic: CriticCfg = CriticCfg()
     amp: AmpCfg = AmpCfg()
     amp_command: CommandCfg = CommandCfg(enable_corruption=False)
 
@@ -2213,6 +2108,8 @@ class LWLegCommandAmpRewardsCfg(LWLegRewardsCfg):
 
 @configclass
 class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
+    compute_final_obs = True
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegCommandAmpObservationsCfg = LWLegCommandAmpObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -2299,7 +2196,7 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.0, 1.0)}
@@ -2314,89 +2211,7 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.events.randomize_rigid_body_mass_others.params["mass_distribution_params"] = (0.7, 1.3) 
         
 
-        # Rewards
-        self.rewards.upward.weight = 1.0
-        # self.rewards.is_terminated.weight = -200.0
-        # self.rewards.keep_alive.weight = 0.15
-
-        # Root penalties
-        self.rewards.lin_vel_z_l2.weight = -1.0
-        self.rewards.ang_vel_xy_l2.weight = -0.05
-        self.rewards.flat_orientation_l2.weight = -2.5
-        self.rewards.base_height_l2.weight = -50.0
-        self.rewards.base_height_l2.params["target_height"] = 0.69
-        self.rewards.base_height_l2.params["asset_cfg"].body_names = [self.base_link_name]
-
-        # Joint penalties
-        self.rewards.joint_torques_l2.weight = -8e-5
-        self.rewards.joint_torques_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_torques_wheel_l2.weight = -1.6e-4
-        self.rewards.joint_torques_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
-
-        self.rewards.joint_acc_l2.weight = -1e-6
-        self.rewards.joint_acc_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_acc_wheel_l2.weight = -1.5e-7
-        self.rewards.joint_acc_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
-
-        self.rewards.joint_vel_l2.weight = -5e-5
-        self.rewards.joint_vel_l2.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_vel_wheel_l2.weight = -5e-3
-        self.rewards.joint_vel_wheel_l2.params["asset_cfg"].joint_names = self.wheel_joint_names
-
-        self.rewards.joint_pos_limits.weight = -2.0
-        self.rewards.joint_pos_limits.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-
-        self.rewards.joint_power.weight = -2e-5
-
-        self.rewards.stop_motion.weight = -3.0
-        self.rewards.stand_still.weight = -3.0
-        self.rewards.stand_still.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-
-        self.rewards.joint_deviation_hip.weight = -0.3
-        self.rewards.joint_deviation_hip.params["asset_cfg"].joint_names = ["right_hip_joint", "left_hip_joint"]
-
-        self.rewards.joint_pos_penalty.weight = -0.5
-        self.rewards.joint_pos_penalty.params["asset_cfg"].joint_names = self.joint_names_without_wheels
-        self.rewards.joint_pos_penalty.params["stand_still_scale"] = 1.0
-
-        # Action penalties
-        self.rewards.action_rate_l2.weight = -0.02
-        self.rewards.action_smoothness.weight = -0.02
-
-        # Contacts
-        self.rewards.undesired_contacts.weight = -1.0
-        self.rewards.undesired_contacts.params["sensor_cfg"].body_names = [
-            "base_link", ".*hip_link", ".*thigh_link", ".*shank_link", ".*wheel_link"
-        ]
-
-        # Velocity-tracking rewards
-        self.rewards.track_lin_vel_xy_exp.weight = 5.0
-        self.rewards.track_lin_vel_xy_exp.func = mdp.track_lin_vel_xy_yaw_frame_exp
-        self.rewards.track_lin_vel_xy_exp.params["std"] = math.sqrt(0.25)
-        self.rewards.track_ang_vel_z_exp.weight = 4.0
-        self.rewards.track_ang_vel_z_exp.func = mdp.track_ang_vel_z_world_exp
-        self.rewards.track_ang_vel_z_exp.params["std"] = 0.3
-        self.rewards.lazy_penalty.weight = -1.0
-
-        self.rewards.feet_air_time.weight = 1.0
-        self.rewards.feet_air_time.func = mdp.feet_air_time_positive_biped
-        self.rewards.feet_air_time.params["threshold"] = 0.4
-        self.rewards.feet_air_time.params["sensor_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_air_time_variance.params["sensor_cfg"].body_names = [self.foot_link_name]
-
-        self.rewards.feet_stumble.weight = -1.0
-        self.rewards.feet_stumble.params["sensor_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_slide.weight = -0.25
-        self.rewards.feet_slide.params["sensor_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_slide.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_height_body.weight = 0.0
-        self.rewards.feet_height_body.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_height_body.params["target_height"] = -0.5
-        self.rewards.feet_distance_y_exp.weight = 0.0
-        self.rewards.feet_distance_y_exp.params["stance_width"] = 0.42
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_distance_penalize.weight = 0.0
-        self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.2
+        _configure_amp_task(self)
 
         # Terminations
         self.terminations.illegal_contact.params["sensor_cfg"].body_names = [self.base_link_name]
@@ -2404,11 +2219,6 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         # Curriculum
         self.curriculum.command_levels_ang_vel = None
         self.curriculum.command_levels_lin_vel = None
-
-        # Expert velocity grid
-        self.commands.base_velocity.ranges.lin_vel_x = (-0.8, 0.8)
-        self.commands.base_velocity.ranges.lin_vel_y = (0.0, 0.0)
-        self.commands.base_velocity.ranges.ang_vel_z = (-0.35, 0.35)
 
         if self.__class__.__name__ == "LWLegRoughCommandAmpEnvCfg":
             self.disable_zero_weight_rewards()
@@ -2520,12 +2330,12 @@ class LWLegAmpDwaqObservationsCfg(ObservationsCfg):
         base_lin_vel = ObsTerm(func=mdp.base_lin_vel,clip=(-100.0, 100.0),scale=2.0)
         # 环境参数 由隐变量估计
         robot_pose_z_world = ObsTerm(func=mdp.robot_pose_z_world)
-        feet_contact = ObsTerm(func=mdp.feet_contact_bool, params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=[".*_foot_link"])})
+        feet_contact = ObsTerm(func=mdp.feet_contact_bool, params={"sensor_cfg": _foot_contact_sensor()})
         feet_pos_in_body = ObsTerm(func=mdp.feet_pos_in_body, params={"asset_cfg": SceneEntityCfg("robot", body_names=[".*_foot_link"])}, scale=1.0)
         feet_lin_vel_in_body = ObsTerm(func=mdp.feet_lin_vel_in_body, params={"asset_cfg": SceneEntityCfg("robot", body_names=[".*_foot_link"])},
                                        scale=1.0)
         feet_contact_forces_in_body = ObsTerm(func=mdp.feet_contact_forces_in_body, 
-                                              params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=[".*_foot_link"])},
+                                              params={"sensor_cfg": _foot_contact_sensor()},
                                               scale=0.01)
         height_scan = ObsTerm(
             func=mdp.height_scan,
@@ -2583,6 +2393,7 @@ class LWLegAmpDwaqCurriculumCfg(CurriculumCfg):
 
 @configclass
 class LWLegRoughAmpDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegAmpDwaqObservationsCfg = LWLegAmpDwaqObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -2676,7 +2487,7 @@ class LWLegRoughAmpDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.0, 1.0)}
@@ -2769,7 +2580,7 @@ class LWLegRoughAmpDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         # Others
         self.rewards.rew_keep_ankle_pitch_zero_in_air.weight = 0.0
-        self.rewards.rew_keep_ankle_pitch_zero_in_air.params["sensor_cfg"].body_names = [self.foot_link_name]
+        self.rewards.rew_keep_ankle_pitch_zero_in_air.params["sensor_cfg"] = _foot_contact_sensor()
 
         self.rewards.bipedal_gait_reward.weight = 4.0
         self.rewards.feet_air_time.weight = 0.25
@@ -2816,7 +2627,7 @@ class LWLegRoughAmpDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.rewards.feet_landing_vel.weight = -0.25 # -0.15
         self.rewards.feet_landing_vel.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_landing_vel.params["sensor_cfg"].body_names = [self.foot_link_name]
+        self.rewards.feet_landing_vel.params["sensor_cfg"] = _foot_contact_sensor()
         self.rewards.feet_landing_vel.params["foot_radius"] = 0.071
         self.rewards.feet_landing_vel.params["about_landing_threshold"] = 0.08
         self.rewards.feet_landing_vel.params["height_scanner_cfg"] = SceneEntityCfg("height_scanner")
@@ -2850,6 +2661,7 @@ class LWLegRoughAmpDwaqEnvCfg_Play(LWLegRoughAmpDwaqEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
         self.commands.base_velocity.ranges.heading = (-math.pi/6, math.pi/6)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None
@@ -3072,6 +2884,7 @@ class LWLegAmpRoaCurriculumCfg(CurriculumCfg):
 
 @configclass
 class LWLegRoughAmpRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegAmpRoaObservationsCfg = LWLegAmpRoaObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -3168,7 +2981,7 @@ class LWLegRoughAmpRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.0, 1.0)}
@@ -3263,7 +3076,7 @@ class LWLegRoughAmpRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         # Others
         self.rewards.rew_keep_ankle_pitch_zero_in_air.weight = 0.0
-        self.rewards.rew_keep_ankle_pitch_zero_in_air.params["sensor_cfg"].body_names = [self.foot_link_name]
+        self.rewards.rew_keep_ankle_pitch_zero_in_air.params["sensor_cfg"] = _foot_contact_sensor()
 
         self.rewards.bipedal_gait_reward.weight = 3.0
         self.rewards.feet_air_time.weight = 1.0
@@ -3309,7 +3122,7 @@ class LWLegRoughAmpRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.rewards.feet_landing_vel.weight = -0.25 # -0.15
         self.rewards.feet_landing_vel.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_landing_vel.params["sensor_cfg"].body_names = [self.foot_link_name]
+        self.rewards.feet_landing_vel.params["sensor_cfg"] = _foot_contact_sensor()
         self.rewards.feet_landing_vel.params["foot_radius"] = 0.071
         self.rewards.feet_landing_vel.params["about_landing_threshold"] = 0.08
         self.rewards.feet_landing_vel.params["height_scanner_cfg"] = SceneEntityCfg("height_scanner")
@@ -3343,6 +3156,7 @@ class LWLegRoughAmpRoaEnvCfg_Play(LWLegRoughAmpRoaEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
         self.commands.base_velocity.ranges.heading = (-math.pi/6, math.pi/6)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None
@@ -3409,7 +3223,9 @@ class LWLegRoaObservationsCfg(ObservationsCfg):
         def __post_init__(self):
             self.enable_corruption = True
             self.concatenate_terms = True
-            self.flatten_history_dim = False
+            self.flatten_history_dim = True
+            self.history_order = "time"
+            self.history_newest_first = False
             self.history_length = 10
 
     @configclass
@@ -3458,8 +3274,10 @@ class LWLegRoaObservationsCfg(ObservationsCfg):
         base_lin_vel = ObsTerm(func=mdp.base_lin_vel,clip=(-100.0, 100.0),scale=2.0)
         base_mass = ObsTerm(func=mdp.randomized_base_mass,clip=(-100.0, 100.0),scale=0.1)
         feet_material = ObsTerm(
-            func=mdp.randomized_rigid_body_material_properties,
-            params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link")},
+            func=RoaMaterials,
+            params={"asset_cfg": SceneEntityCfg(
+                "robot", body_names=["right_foot_link", "left_foot_link"], preserve_order=True
+            )},
             clip=(-100.0, 100.0),scale=1.0
         )
         actuator_gains = ObsTerm(
@@ -3473,7 +3291,7 @@ class LWLegRoaObservationsCfg(ObservationsCfg):
             clip=(-100.0, 100.0),scale=1.0
         )
         feet_contact_forces_in_body = ObsTerm(func=mdp.feet_contact_forces_in_body, 
-                                              params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=[".*_foot_link"])},
+                                              params={"sensor_cfg": _foot_contact_sensor()},
                                               scale=0.005)
         height_scan = ObsTerm(
             func=mdp.height_scan,
@@ -3491,8 +3309,10 @@ class LWLegRoaObservationsCfg(ObservationsCfg):
     class PrivilegedCfg(ObsGroup):
         base_mass = ObsTerm(func=mdp.randomized_base_mass,clip=(-100.0, 100.0),scale=0.1)
         feet_material = ObsTerm(
-            func=mdp.randomized_rigid_body_material_properties,
-            params={"asset_cfg": SceneEntityCfg("robot", body_names=".*_foot_link")},
+            func=RoaMaterials,
+            params={"asset_cfg": SceneEntityCfg(
+                "robot", body_names=["right_foot_link", "left_foot_link"], preserve_order=True
+            )},
             clip=(-100.0, 100.0),scale=1.0
         )
         actuator_gains = ObsTerm(
@@ -3506,7 +3326,7 @@ class LWLegRoaObservationsCfg(ObservationsCfg):
             clip=(-100.0, 100.0),scale=1.0
         )
         feet_contact_forces_in_body = ObsTerm(func=mdp.feet_contact_forces_in_body, 
-                                              params={"sensor_cfg": SceneEntityCfg("contact_forces", body_names=[".*_foot_link"])},
+                                              params={"sensor_cfg": _foot_contact_sensor()},
                                               scale=0.005)
         # feet_pos_in_body = ObsTerm(
         #     func=mdp.feet_pos_in_body, 
@@ -3552,6 +3372,7 @@ class LWLegRoaCurriculumCfg(CurriculumCfg):
 
 @configclass
 class LWLegRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
+    events: LWEventCfg = LWEventCfg()
 
     observations: LWLegRoaObservationsCfg = LWLegRoaObservationsCfg()
     commands: LWLegCommandsCfg = LWLegCommandsCfg()
@@ -3641,7 +3462,7 @@ class LWLegRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_joints_by_offset
+        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
         self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
         self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.0, 1.0)}
@@ -3735,7 +3556,7 @@ class LWLegRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         # Others
         self.rewards.rew_keep_ankle_pitch_zero_in_air.weight = 0.0
-        self.rewards.rew_keep_ankle_pitch_zero_in_air.params["sensor_cfg"].body_names = [self.foot_link_name]
+        self.rewards.rew_keep_ankle_pitch_zero_in_air.params["sensor_cfg"] = _foot_contact_sensor()
 
         self.rewards.bipedal_gait_reward.weight = 5.0
         self.rewards.bipedal_gait_reward.params["gait_params"] = [1.25, 0.5, 0.5]
@@ -3785,7 +3606,7 @@ class LWLegRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.rewards.feet_landing_vel.weight = -0.25 # -0.15
         self.rewards.feet_landing_vel.params["asset_cfg"].body_names = [self.foot_link_name]
-        self.rewards.feet_landing_vel.params["sensor_cfg"].body_names = [self.foot_link_name]
+        self.rewards.feet_landing_vel.params["sensor_cfg"] = _foot_contact_sensor()
         self.rewards.feet_landing_vel.params["foot_radius"] = 0.071
         self.rewards.feet_landing_vel.params["about_landing_threshold"] = 0.08
         self.rewards.feet_landing_vel.params["height_scanner_cfg"] = SceneEntityCfg("height_scanner")
@@ -3819,6 +3640,7 @@ class LWLegRoughRoaEnvCfg_Play(LWLegRoughRoaEnvCfg):
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
         self.commands.base_velocity.ranges.heading = (-math.pi/6, math.pi/6)
+        self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
         self.events.push_robot_hard = None

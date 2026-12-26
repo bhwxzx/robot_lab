@@ -1,10 +1,13 @@
+# SPDX-License-Identifier: BSD-3-Clause
 from isaaclab.utils import configclass
+from isaaclab_rl.rsl_rl import RslRlMLPModelCfg
 
 from robot_lab.utils.wrappers.rsl_rl.rl_roa_cfg import (
+    RslRlActorRoaCfg,
+    RslRlAlgorithmRoaCfg,
     RslRlOnPolicyRunnerRoaCfg,
-    RslRlActorCriticRoaCfg,
-    RslRlAlgorithmRoaCfg
 )
+
 
 @configclass
 class LWWheelRoughRoaRunnerCfg(RslRlOnPolicyRunnerRoaCfg):
@@ -12,23 +15,24 @@ class LWWheelRoughRoaRunnerCfg(RslRlOnPolicyRunnerRoaCfg):
     max_iterations = 100000
     save_interval = 1000
     experiment_name = "LW_wheel_rough_roa"
-    obs_groups = {
-        "policy": ["policy"],       
-        "critic": ["critic"],
-        "privileged": ["privileged"]  # 专供特权编码器使用的纯物理参数组
-    }
-    policy = RslRlActorCriticRoaCfg(
-        use_velocity_estimation=True,  # False：关闭显式速度头、actor 速度输入及速度监督，需独立训练。
-        init_noise_std=1.0,
-        actor_hidden_dims=[512, 256, 128],
-        critic_hidden_dims=[512, 256, 128],
-        state_dependent_std=False,
-        actor_obs_normalization=False,
-        critic_obs_normalization=False,
-        activation="elu",
+    obs_groups = {"actor": ["policy"], "critic": ["critic"], "privileged": ["privileged"]}
+
+    actor = RslRlActorRoaCfg(
+        frame_dim=39,
+        history_length=10,
+        history_encoder_channels=[30, 20, 10],
+        history_kernels=[4, 2],
+        history_strides=[2, 1],
         priv_encoder_dims=[64, 20],
+        use_velocity_estimation=True,
+        velocity_dim=3,
         vel_offset=39,
+        hidden_dims=[512, 256, 128],
+        activation="elu",
+        obs_normalization=False,
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0, std_type="scalar"),
     )
+    critic = RslRlMLPModelCfg(hidden_dims=[512, 256, 128], activation="elu", obs_normalization=False)
     algorithm = RslRlAlgorithmRoaCfg(
         value_loss_coef=1.0,
         use_clipped_value_loss=True,
@@ -38,6 +42,9 @@ class LWWheelRoughRoaRunnerCfg(RslRlOnPolicyRunnerRoaCfg):
         num_mini_batches=4,
         learning_rate=1.0e-3,
         schedule="adaptive",
+        learning_rate_range=(1.0e-5, 1.0e-2),
+        learning_rate_factor=1.5,
+        kl_threshold_factor=2.0,
         gamma=0.99,
         lam=0.95,
         desired_kl=0.01,
@@ -45,12 +52,21 @@ class LWWheelRoughRoaRunnerCfg(RslRlOnPolicyRunnerRoaCfg):
         priv_reg_coef_schedule=[0.0, 0.1, 2000, 3000],
         priv_reg_coef_schedule_resume=None,
         dagger_update_freq=20,
+        history_learning_rate=1.0e-3,
         vel_loss_coef=1.0,
-        # None：原有真实速度 PPO；课程格式：[初始概率, 最终概率, 起始迭代, 渐变迭代数]。
-        # 例如 [0.0, 1.0, 2000, 3000]；关闭 use_velocity_estimation 时课程自动停用。
+        # 依次为初始概率、最终概率、起始迭代和渐变时长。None 让教师只用真实速度。
         estimated_velocity_schedule=[1.0, 1.0, 0, 1],
-        estimated_velocity_schedule_resume=None,  # None：恢复 checkpoint 课程；列表：显式覆盖。
+        estimated_velocity_schedule_resume=None,
     )
+    velocity_diagnostics = {
+        "zero_command_epsilon": 1.0e-6,
+        "low_command_xy": 0.1,
+        "low_command_yaw": 0.1,
+        "near_stationary_xy": 0.02,
+        "near_stationary_yaw": 0.05,
+        "chunk_size": 4096,
+    }
+
 
 @configclass
 class LWWheelFlatRoaRunnerCfg(LWWheelRoughRoaRunnerCfg):

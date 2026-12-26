@@ -158,13 +158,10 @@ class DiscreteCommandController(CommandTerm):
 
     def _resample_command(self, env_ids: Sequence[int]):
         """Resample commands for the given environments."""
-        sampled_indices = torch.randint(
-            len(self.available_commands), (len(env_ids),), dtype=torch.int32, device=self.device
-        )
-        sampled_commands = torch.tensor(
-            [self.available_commands[idx.item()] for idx in sampled_indices], dtype=torch.int32, device=self.device
-        )
-        self.command_buffer[env_ids] = sampled_commands
+        count = len(range(self.num_envs)[env_ids]) if isinstance(env_ids, slice) else len(env_ids)
+        indices = torch.randint(len(self.available_commands), (count,), device=self.device)
+        commands = torch.as_tensor(self.available_commands, device=self.device, dtype=self.command_buffer.dtype)
+        self.command_buffer[env_ids] = commands[indices]
 
     def _update_command(self):
         """Update and store the current commands."""

@@ -1,9 +1,10 @@
 from isaaclab.utils import configclass
 from isaaclab_rl.rsl_rl import (
+    RslRlMLPModelCfg,
     RslRlOnPolicyRunnerCfg,
-    RslRlPpoActorCriticCfg,
     RslRlPpoAlgorithmCfg,
 )
+
 
 @configclass
 class LWRoughNormalPPORunnerCfg(RslRlOnPolicyRunnerCfg):
@@ -11,15 +12,14 @@ class LWRoughNormalPPORunnerCfg(RslRlOnPolicyRunnerCfg):
     max_iterations = 50000
     save_interval = 1000
     experiment_name = "LW_leg_rough_normal_ppo"
-    policy = RslRlPpoActorCriticCfg(
-        init_noise_std=1.0,
-        actor_hidden_dims=[512, 256, 128],
-        critic_hidden_dims=[512, 256, 128],
-        state_dependent_std=False,
-        actor_obs_normalization=False,
-        critic_obs_normalization=False,
+    obs_groups = {"actor": ["policy"], "critic": ["critic"]}
+    actor = RslRlMLPModelCfg(
+        hidden_dims=[512, 256, 128],
         activation="elu",
+        obs_normalization=False,
+        distribution_cfg=RslRlMLPModelCfg.GaussianDistributionCfg(init_std=1.0, std_type="scalar"),
     )
+    critic = RslRlMLPModelCfg(hidden_dims=[512, 256, 128], activation="elu", obs_normalization=False)
     algorithm = RslRlPpoAlgorithmCfg(
         value_loss_coef=1.0,
         use_clipped_value_loss=True,
@@ -35,10 +35,7 @@ class LWRoughNormalPPORunnerCfg(RslRlOnPolicyRunnerCfg):
         max_grad_norm=1.0,
     )
 
+
 @configclass
 class LWFlatNormalPPORunnerCfg(LWRoughNormalPPORunnerCfg):
-    def __post_init__(self):
-        super().__post_init__()
-
-        self.max_iterations = 50000
-        self.experiment_name = "LW_leg_flat_normal_ppo"
+    experiment_name = "LW_leg_flat_normal_ppo"

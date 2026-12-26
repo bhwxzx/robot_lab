@@ -8,17 +8,8 @@
 
 """Package containing task implementations for various robotic environments."""
 
-import os
-import toml
-
 from isaaclab_tasks.utils import import_packages
 
-##
-# Register Gym environments.
-##
-
-
-# The blacklist is used to prevent importing configs from sub-packages
-_BLACKLIST_PKGS = ["utils"]
-# Import all configs in this package
-import_packages(__name__, _BLACKLIST_PKGS)
+# Only registration packages should run during CLI discovery. Gym loads the
+# selected environment, MDP and agent configuration from their entry points.
+import_packages(__name__, ["utils", ".mdp", ".motions"])

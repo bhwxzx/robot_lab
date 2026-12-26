@@ -56,7 +56,8 @@ class BipedalGaitCommand(CommandTerm):
     def _resample_command(self, env_ids):
         """Resample the gait command for specified environments."""
         # sample gait parameters
-        r = torch.empty(len(env_ids), device=self.device)
+        count = len(range(self.num_envs)[env_ids]) if isinstance(env_ids, slice) else len(env_ids)
+        r = torch.empty(count, device=self.device)
         # -- frequency
         self.gait_command[env_ids, 0] = r.uniform_(*self.cfg.ranges.frequencies)
         # -- phase offset
