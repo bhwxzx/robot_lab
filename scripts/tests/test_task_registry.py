@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Validate the native plugin and registration metadata before loading tasks."""
+"""Check the LW task catalog without importing environment or agent implementations."""
 
 import subprocess
 import sys
@@ -10,6 +10,25 @@ from importlib.metadata import entry_points
 import gymnasium as gym
 
 from isaaclab.cli import load_external_tasks
+
+
+def expected_lw_tasks() -> set[str]:
+    """Each velocity task has a Play partner. Tracking uses the same ID for both modes."""
+    methods = {
+        "leg": ("normal-ppo", "Dwaq", "Roa", "Amp", "Amp-Dwaq", "Amp-Roa"),
+        "wheel": ("Dwaq", "Roa"),
+    }
+    velocity = {
+        f"{terrain}-LW-{mode}-{method}"
+        for mode, variants in methods.items()
+        for method in variants
+        for terrain in ("Flat", "Rough")
+    }
+    velocity.add("Flat-LW-leg-CommandAmp")
+    velocity.update(f"Rough-LW-{mode}-{role}" for mode in methods for role in ("teacher", "student"))
+    return {
+        f"RobotLab-Isaac-Velocity-{task}{suffix}-v0" for task in velocity for suffix in ("", "-Play")
+    } | {f"RobotLab-Isaac-BeyondMimic-Flat-LW-{mode}-v0" for mode in methods}
 
 
 class TaskRegistryTests(unittest.TestCase):
@@ -24,12 +43,15 @@ class TaskRegistryTests(unittest.TestCase):
         self.assertEqual([plugin.value for plugin in plugins], ["robot_lab.tasks"])
         load_external_tasks()
         specs = {task: spec for task, spec in gym.registry.items() if task.startswith("RobotLab-")}
-        self.assertEqual(len(specs), 94)
-        self.assertEqual(sum("-LW-" in task for task in specs), 44)
-        self.assertNotIn("RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-dynamic-v0", specs)
+        self.assertSetEqual(set(specs), expected_lw_tasks())
+        self.assertEqual(len(specs), 44)
         for task, spec in specs.items():
             with self.subTest(task=task):
-                self.assertTrue(spec.kwargs["env_cfg_entry_point"].startswith("robot_lab.tasks."))
+                robot = "LW_Leg" if "-LW-leg-" in task else "LW_Wheel"
+                family = "beyondmimic.config" if "-BeyondMimic-" in task else "locomotion.velocity.config.LW"
+                prefix = f"robot_lab.tasks.manager_based.{family}.{robot}."
+                self.assertTrue(spec.kwargs["env_cfg_entry_point"].startswith(prefix))
+                self.assertTrue(spec.kwargs["rsl_rl_cfg_entry_point"].startswith(prefix))
                 self.assertTrue(spec.entry_point)
                 self.assertTrue(spec.disable_env_checker)
         command = specs["RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0"]

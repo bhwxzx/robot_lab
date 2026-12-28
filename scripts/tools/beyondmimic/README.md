@@ -1,6 +1,6 @@
 # LW 参考轨迹转换与回放
 
-在仓库根目录使用 Conda `isaaclab-3.1` 的 Python 3.12。两个 LW 入口使用本地机器人 USD 和 Isaac Lab 3.1 Native。它们不会启动 Kit、加载策略或训练模型。G1 工具有独立的依赖和数据格式。
+在仓库根目录使用 Conda `isaaclab-3.1` 的 Python 3.12。转换和回放入口使用本地 LW 机器人 USD 和 Isaac Lab 3.1 Native。它们不会启动 Kit、加载策略或训练模型。
 
 ## 转换一份参考轨迹
 
@@ -18,7 +18,7 @@ python -B "$TOOLS/csv_to_npz_LW.py" \
 | 任务 | --robot | 相对于 DATA 的原始输入 |
 |---|---|---|
 | 腿转轮 | `LW_Leg` | `leg_to_wheel/2026-10-08/leg_to_wheel_transform_60hz.csv` |
-| 轮转腿、动态轮转腿 | `LW_Wheel` | `wheel_to_leg/2026-10-23/wheel_to_leg_transform_60hz.csv` |
+| 轮转腿 | `LW_Wheel` | `wheel_to_leg/2026-10-23/wheel_to_leg_transform_60hz.csv` |
 
 - `--physics` 默认为 `ovphysx`，也可选择 `newton_mjwarp`。默认设备为 `cuda:0`。每次进程只启动一个后端。
 - `--frame_range START END` 在重采样前选择原始帧，编号从 1 开始，含两端。省略时使用全部帧。输出至少需要 3 帧。裁剪后的参考长度未必符合 8.2 和 8.3 的 170 帧评估约定。

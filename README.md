@@ -5,21 +5,30 @@
 ![Linux x86-64](https://img.shields.io/badge/platform-linux--64-orange.svg)
 [![License](https://img.shields.io/badge/license-Apache2.0-yellow.svg)](https://opensource.org/license/apache-2-0)
 
-## Migration status
+## LW tasks
 
-This branch runs the Isaac Lab 3.1 framework without launching Isaac Sim Kit. The project
-physics preset defaults to **OvPhysX** and also supports **Newton MJWarp**.
+This branch maintains the LW robot in leg and wheel modes. It uses native Isaac Lab 3.1
+and RSL-RL 6.x without launching Isaac Sim Kit. Physics defaults to **OvPhysX**.
+You can select **Newton MJWarp** independently of the viewer and sensor renderer.
 
-| Capability | Coverage through phase 4 |
-|---|---|
-| Task discovery | 94 Gymnasium registrations, including 44 LW entries. Configuration loading is deferred. |
-| GPU simulation | Upstream flat Go2 with the project physics preset, zero and random actions, resets and finite tensor checks |
-| Visualization | Newton Viewer in OpenGL and RTX modes with both physics backends |
-| LW asset | Leg and wheel poses, native delayed PD, collision filters, contacts and partial resets on flat ground |
-| LW tasks | Task observations, commands, rewards, randomization and termination logic still need porting |
-| Training and evaluation | Existing training scripts, custom runners, policy exports and checkpoints still need porting |
+Robot Lab registers **44 LW tasks**. Each of the 21 velocity training IDs has a
+matching `-Play-v0` ID. The two BeyondMimic tasks each use one ID for training and playback.
 
-**Use the tests below to validate this branch.** Listing an ID establishes discovery only.
+| Family | Mode | Terrain and methods | Training IDs | Additional Play IDs |
+|---|---|---|---:|---:|
+| Velocity | Leg | Flat and Rough with normal PPO, DWAQ, ROA, AMP, AMP-DWAQ or AMP-ROA. Flat also supports CommandAMP. Rough adds teacher and student. | 15 | 15 |
+| Velocity | Wheel | Flat and Rough with DWAQ or ROA. Rough adds teacher and student. | 6 | 6 |
+| BeyondMimic | Leg and wheel | Flat, leg to wheel and wheel to leg | 2 | 0 |
+
+Run `python scripts/tools/list_envs.py` from the repository root to list the exact
+IDs. Discovery defers configuration loading. The CPU checks below exercise the
+registered configurations before simulation.
+
+The migration through phase 9.3B covered LW control and resets, native evaluation,
+JIT and ONNX export, playback, materials and viewer appearance. The training launcher
+checks stopped before learning. Synthetic policy checks do not establish convergence
+or the performance of a trained checkpoint.
+
 The previous training workflow and its documentation are available on `main`
 (baseline `814b563`, Conda `isaacsim-5.1`). Both environments use editable source.
 Save changes and finish running jobs before switching branches, then activate the matching environment.
@@ -86,27 +95,30 @@ keeps assets under `source/robot_lab/data` and registers `robot_lab.tasks` via
 
 ## Verify the framework
 
-From the repository root, with the matching environment active, run the CPU checks.
+From the repository root, run the CPU checks with the matching environment active.
+They cover registration, backend selection and LW configuration without launching a simulator.
 
 ```bash
-python scripts/tests/test_isaaclab_imports.py
-python scripts/tests/test_task_registry.py
-python scripts/tests/test_physics_presets.py
+CUDA_VISIBLE_DEVICES="" python -B -m unittest \
+  scripts.tests.test_isaaclab_imports scripts.tests.test_task_registry \
+  scripts.tests.test_physics_presets scripts.tests.test_lw_velocity_cfg \
+  scripts.tests.test_lw_beyondmimic_cfg
 ```
 
-The GPU checks need the upstream Go2 assets. When reusing the existing workstation
-cache, set `ISAACSIM_ASSET_ROOT` to `$HOME/.cache/isaaclab/assets/6.3`. On a new host
-configure the asset source separately. Python package installation does not download the robot data.
+The following GPU checks use the local [LW model](source/robot_lab/data/Robots/LW)
+and the registered flat-ground leg PPO task. Configure the Isaac Lab asset cache if
+the scene needs external ground or lighting resources.
 
 ```bash
-python scripts/tools/zero_agent.py --task Isaac-Velocity-Flat-UnitreeGo2 --physics ovphysx --viz none --num_envs 4 --max_steps 12
-python scripts/tools/random_agent.py --task Isaac-Velocity-Flat-UnitreeGo2 --physics newton_mjwarp --viz none --num_envs 4 --max_steps 12
+task=RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0
+python scripts/tools/zero_agent.py --task "$task" --physics ovphysx --viz none --num_envs 4 --max_steps 12
+python scripts/tools/random_agent.py --task "$task" --physics newton_mjwarp --viz none --num_envs 4 --max_steps 12
 ```
 
-These wrappers use the upstream task's own defaults. To test **Robot Lab's default**,
-use the process-local Go2 fixture below. Each call runs both zero and random actions
-with a reset between them. The default budget is 16 environments and 1,000 control
-steps per policy. The test never changes the registered project tasks.
+The bounded integration test runs zero and random actions with a reset between them.
+It checks finite observations, actions and rewards, the selected backend and the
+physics step count. Defaults are 16 environments and 1,000 control steps per policy.
+Run each backend in a fresh process. Omit `--physics` to test the default preset.
 
 ```bash
 python scripts/tests/test_isaaclab_runtime.py
@@ -189,10 +201,11 @@ on the eleven convex meshes. OvPhysX needs its group slot for environment isolat
 so the spawner expands the four authored groups into 45 equivalent body-pair exclusions.
 The source USD layers and geometry stay unchanged. Keep environment collision filtering enabled.
 
-## Adding a task
+## Adding an LW task
 
 Keep `gym.register` in a task package's `__init__.py`. Use import strings for
 environment and agent configurations to keep discovery independent of training code.
+Update the [expected LW task IDs](scripts/tests/test_task_registry.py) and the table above.
 Create the simulation configuration with the [project preset](source/robot_lab/robot_lab/sim/physics_cfg.py).
 
 ```python
@@ -206,50 +219,35 @@ Select `--physics ovphysx` or `--physics newton_mjwarp` independently from
 `--viz none`, `--viz newton` or `--viz newton_rtx`. Use `renderer=ovrtx` for
 tasks configured with RTX sensors. See [Backends and presets](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/concepts/backends_and_presets.html).
 
-## Registered robot examples
+## LW launchers
 
-This selection is a catalog of historical task IDs. Use `isaaclab list_envs` for the full registry.
+The [training entry point](scripts/reinforcement_learning/rsl_rl/train.py) uses
+TensorBoard logging by default in the LW shell launchers. Add `--tensorboard` to
+start the local dashboard. These commands print options without starting a run.
 
-| Category   | Robot Model         | Environment Name (ID)                                      | Screenshot |
-|------------|---------------------|------------------------------------------------------------|------------|
-| **Quadruped** | [Anymal D](https://www.anybotics.com/robotics/anymal) | RobotLab-Isaac-Velocity-Rough-Anymal-D-v0 | <img src="./docs/imgs/anymal_d.png" alt="anymal_d" width="75"> |
-|            | [Unitree Go2](https://www.unitree.com/go2) | RobotLab-Isaac-Velocity-Rough-Unitree-Go2-v0 | <img src="./docs/imgs/unitree_go2.png" alt="unitree_go2" width="75"> |
-|            | [Unitree B2](https://www.unitree.com/b2) | RobotLab-Isaac-Velocity-Rough-Unitree-B2-v0 | <img src="./docs/imgs/unitree_b2.png" alt="unitree_b2" width="75"> |
-|            | [Unitree A1](https://www.unitree.com/a1) | RobotLab-Isaac-Velocity-Rough-Unitree-A1-v0 | <img src="./docs/imgs/unitree_a1.png" alt="unitree_a1" width="75"> |
-|            | [Deeprobotics Lite3](https://www.deeprobotics.cn/robot/index/product1.html) | RobotLab-Isaac-Velocity-Rough-Deeprobotics-Lite3-v0 | <img src="./docs/imgs/deeprobotics_lite3.png" alt="Lite3" width="75"> |
-|            | [Zsibot ZSL1](https://www.zsibot.com/zsl1) | RobotLab-Isaac-Velocity-Rough-Zsibot-ZSL1-v0 | <img src="./docs/imgs/zsibot_zsl1.png" alt="zsibot_zsl1" width="75"> |
-|            | [Magiclab MagicDog](https://www.magiclab.top/dog) | RobotLab-Isaac-Velocity-Rough-MagicLab-Dog-v0 | <img src="./docs/imgs/magiclab_magicdog.png" alt="magiclab_magicdog" width="75"> |
-| **Wheeled** | [Unitree Go2W](https://www.unitree.com/go2-w) | RobotLab-Isaac-Velocity-Rough-Unitree-Go2W-v0 | <img src="./docs/imgs/unitree_go2w.png" alt="unitree_go2w" width="75"> |
-|            | [Unitree B2W](https://www.unitree.com/b2-w) | RobotLab-Isaac-Velocity-Rough-Unitree-B2W-v0 | <img src="./docs/imgs/unitree_b2w.png" alt="unitree_b2w" width="75"> |
-|            | [Deeprobotics M20](https://www.deeprobotics.cn/robot/index/lynx.html) | RobotLab-Isaac-Velocity-Rough-Deeprobotics-M20-v0 | <img src="./docs/imgs/deeprobotics_m20.png" alt="deeprobotics_m20" width="75"> |
-|            | [DDTRobot Tita](https://directdrive.com/product_TITA) | RobotLab-Isaac-Velocity-Rough-DDTRobot-Tita-v0 | <img src="./docs/imgs/ddtrobot_tita.png" alt="ddtrobot_tita" width="75"> |
-|            | [Zsibot ZSL1W](https://www.zsibot.com/zsl1) | RobotLab-Isaac-Velocity-Rough-Zsibot-ZSL1W-v0 | <img src="./docs/imgs/zsibot_zsl1w.png" alt="zsibot_zsl1w" width="75"> |
-|            | [Magiclab MagicDog-W](https://www.magiclab.top/dog-w) | RobotLab-Isaac-Velocity-Rough-MagicLab-Dog-W-v0 | <img src="./docs/imgs/magiclab_magicdog_w.png" alt="magiclab_magicdog_w" width="75"> |
-| **Humanoid** | [Unitree G1](https://www.unitree.com/g1) | RobotLab-Isaac-Velocity-Rough-Unitree-G1-v0 | <img src="./docs/imgs/unitree_g1.png" alt="unitree_g1" width="75"> |
-|             | [Unitree H1](https://www.unitree.com/h1) | RobotLab-Isaac-Velocity-Rough-Unitree-H1-v0 | <img src="./docs/imgs/unitree_h1.png" alt="unitree_h1" width="75"> |
-|             | [FFTAI GR1T1](https://www.fftai.com/products-gr1) | RobotLab-Isaac-Velocity-Rough-FFTAI-GR1T1-v0 | <img src="./docs/imgs/fftai_gr1t1.png" alt="fftai_gr1t1" width="75"> |
-|             | [FFTAI GR1T2](https://www.fftai.com/products-gr1) | RobotLab-Isaac-Velocity-Rough-FFTAI-GR1T2-v0 | <img src="./docs/imgs/fftai_gr1t2.png" alt="fftai_gr1t2" width="75"> |
-|             | [Booster T1](https://www.boosterobotics.com/) | RobotLab-Isaac-Velocity-Rough-Booster-T1-v0 | <img src="./docs/imgs/booster_t1.png" alt="booster_t1" width="75"> |
-|             | [RobotEra Xbot](https://www.robotera.com/) | RobotLab-Isaac-Velocity-Rough-RobotEra-Xbot-v0 | <img src="./docs/imgs/robotera_xbot.png" alt="robotera_xbot" width="75"> |
-|             | [Openloong Loong](https://www.openloong.net/) | RobotLab-Isaac-Velocity-Rough-Openloong-Loong-v0 | <img src="./docs/imgs/openloong_loong.png" alt="openloong_loong" width="75"> |
-|             | [RoboParty ATOM01](https://roboparty.cn/) | RobotLab-Isaac-Velocity-Rough-RoboParty-ATOM01-v0 | <img src="./docs/imgs/roboparty_atom01.png" alt="roboparty_atom01" width="75"> |
-|             | [Magiclab MagicBot-Gen1](https://www.magiclab.top/human) | RobotLab-Isaac-Velocity-Rough-MagicLab-Bot-Gen1-v0 | <img src="./docs/imgs/magiclab_magicbot_gen1.png" alt="magiclab_magicbot_gen1" width="75"> |
-|             | [Magiclab MagicBot-Z1](https://www.magiclab.top/z1) | RobotLab-Isaac-Velocity-Rough-MagicLab-Bot-Z1-v0 | <img src="./docs/imgs/magiclab_magicbot_z1.png" alt="magiclab_magicbot_z1" width="75"> |
+```bash
+bash scripts/start_normal_ppo.sh --help
+bash scripts/start_beyondmimic.sh --help
+bash scripts/start_play.sh --help
+bash scripts/start_play_beyondmimic.sh --help
+```
+
+For [playback](scripts/reinforcement_learning/rsl_rl/play.py), select a matching
+RSL-RL 6.x run with its saved configuration and checkpoint. The velocity launcher
+selects the Play variant automatically. The examples below use the latest matching
+run and stop after 500 control steps.
+
+```bash
+bash scripts/start_play.sh --type leg --terrain Flat --method normal-ppo --checkpoint latest --num_envs 1 --max_steps 500
+bash scripts/start_play_beyondmimic.sh --type wheel --checkpoint latest --max_steps 500
+```
+
+For reference motion without a policy, see [LW motion conversion and replay](scripts/tools/beyondmimic/README.md).
 
 > [!NOTE]
 > If you want to run policy in gazebo or real robot, please use [rl_sar](https://github.com/fan-ziqi/rl_sar) project.
 >
 > Discuss in [Github Discussion](https://github.com/fan-ziqi/robot_lab/discussions) or [Discord](http://www.robotsfan.com/dc_robot_lab).
-
-## Motion data credits
-
-The original Unitree G1 examples used the following sources. Follow their respective licenses.
-
-- Unitree-retargeted LAFAN1 Dataset is available
-    on [HuggingFace](https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset)
-- Sidekicks are from [KungfuBot](https://kungfu-bot.github.io/)
-- Cristiano Ronaldo celebration is from [ASAP](https://github.com/LeCAR-Lab/ASAP).
-- Balance motions are from [HuB](https://hub-robot.github.io/)
 
 ## Citation
 

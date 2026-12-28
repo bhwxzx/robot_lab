@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
-"""Bounded GPU integration test. Run once per backend in a fresh Python process."""
+"""Bounded LW flat-ground GPU integration test. Run each backend in a fresh Python process."""
 
 import argparse
 import json
@@ -10,16 +10,39 @@ import time
 from collections.abc import Mapping
 from pathlib import Path
 
+TASK = "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0"
 
-def go2_config():
-    """Apply Robot Lab presets after Go2 has configured its own upstream presets."""
-    from isaaclab_tasks.core.velocity.config.go2.flat_env_cfg import UnitreeGo2FlatEnvCfg
 
-    from robot_lab.sim import RobotLabPhysicsCfg
+def lw_config(args):
+    """Resolve the registered task and its native presets before launching any runtime."""
+    from isaaclab.cli import load_external_tasks
+    from isaaclab_tasks.utils import resolve_task_config
 
-    cfg = UnitreeGo2FlatEnvCfg()
-    cfg.sim.physics = RobotLabPhysicsCfg()
+    load_external_tasks()
+    overrides = [f"visualizer={args.viz}"]
+    if args.physics is not None:
+        overrides.append(f"physics={args.physics}")
+    cfg, _ = resolve_task_config(TASK, None, overrides=overrides)
     cfg.seed = 42
+    cfg.scene.num_envs = args.num_envs
+    cfg.sim.device = "cuda:0"
+    if args.viz != "none":
+        cfg.commands.base_velocity.debug_vis = False
+        (viewer,) = cfg.sim.visualizer_cfgs
+        viewer.window.size = (1152, 648)
+        viewer.window.fps = 30.0
+        viewer.headless = False
+        viewer.eye = (0.95, -1.18, 0.76)
+        viewer.lookat = (0.0, 0.0, 0.28)
+        viewer.focal_length = 18.0
+        viewer.enable_markers = False
+        viewer.enable_live_plots = False
+        if args.viz == "newton_rtx":
+            # Keep this test independent of remote HDR and terrain textures.
+            cfg.scene.sky_light.spawn.texture_file = None
+            cfg.scene.terrain.visual_material = None
+            viewer.backend.rtx_renderer_cfg.async_rendering = False
+            viewer.backend.rtx_renderer_cfg.log_file_path = str(Path.cwd() / f"ovrtx-{os.getpid()}.log")
     return cfg
 
 
@@ -46,53 +69,13 @@ def run(args):
     import torch
 
     from isaaclab.app import launch_simulation
-    from isaaclab.visualizers.visualizer_cfg import VisualizerCfg, WindowCfg
     from isaaclab_rl.entrypoints.common import close_env
     from isaaclab_rl.entrypoints.simple_agents import create_random_action_policy, create_zero_action_policy
-    from isaaclab_tasks.utils import resolve_task_config
 
-    # This fixture is local to this process and never aliases a project task.
-    task = "Test-RobotLab-Go2-Physics-v0"
-    gym.register(
-        id=task,
-        entry_point="isaaclab.envs:ManagerBasedRLEnv",
-        kwargs={"env_cfg_entry_point": go2_config},
-        disable_env_checker=True,
-    )
-    overrides = [] if args.physics is None else [f"physics={args.physics}"]
-    cfg, _ = resolve_task_config(task, None, overrides=overrides)
-    cfg.scene.num_envs = args.num_envs
-    cfg.sim.device = "cuda:0"
-    if args.viz != "none":
-        cfg.commands.base_velocity.debug_vis = False
-        cfg.sim.visualizer_cfgs = [
-            VisualizerCfg(
-                window=WindowCfg(size=(1152, 648), fps=30.0),
-                headless=False,
-                eye=(0.95, -1.18, 0.76),
-                lookat=(0.0, 0.0, 0.28),
-                focal_length=18.0,
-                enable_markers=False,
-                enable_live_plots=False,
-            )
-        ]
-        if args.viz == "newton_rtx":
-            from isaaclab_ov.renderers import OVRTXRendererCfg
-            from isaaclab_visualizers.newton.newton_visualizer_cfg import NewtonGLBackendCfg
-
-            # Keep the test independent of remote HDR and terrain textures.
-            cfg.scene.sky_light.spawn.texture_file = None
-            cfg.scene.terrain.visual_material = None
-            cfg.sim.visualizer_cfgs[0].backend = NewtonGLBackendCfg(
-                rtx_renderer_cfg=OVRTXRendererCfg(
-                    async_rendering=False,
-                    log_file_path=str(Path.cwd() / f"ovrtx-{os.getpid()}.log"),
-                )
-            )
-
-    result = vars(args).copy()
-    with launch_simulation(cfg, {"visualizer": [args.viz], "device": cfg.sim.device}):
-        env = gym.make(task, cfg=cfg)
+    cfg = lw_config(args)
+    result = {"task": TASK, **vars(args)}
+    with launch_simulation(cfg, {"device": cfg.sim.device}):
+        env = gym.make(TASK, cfg=cfg)
         try:
             sim = env.unwrapped.sim
             assert env.unwrapped.step_dt == 0.02 and sim.get_physics_dt() == 0.005

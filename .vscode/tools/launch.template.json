@@ -13,19 +13,19 @@
             "console": "integratedTerminal",
         },
         {
-            "name": "Python: Train Environment",
+            "name": "Python: Train LW Leg PPO",
             "type": "debugpy",
             "request": "launch",
-            "args" : ["--task", "RobotLab-Isaac-Velocity-Flat-Anymal-D-v0", "--num_envs", "4096", "--headless"],
-            "program": "${workspaceFolder}/scripts/rsl_rl/train.py",
+            "args": ["--task", "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0", "--num_envs", "4096", "--headless", "--logger", "tensorboard"],
+            "program": "${workspaceFolder}/scripts/reinforcement_learning/rsl_rl/train.py",
             "console": "integratedTerminal",
         },
         {
-            "name": "Python: Play Environment",
+            "name": "Python: Play LW Leg PPO",
             "type": "debugpy",
             "request": "launch",
-            "args" : ["--task", "RobotLab-Isaac-Velocity-Flat-Anymal-D-Play-v0", "--num_envs", "32"],
-            "program": "${workspaceFolder}/scripts/rsl_rl/play.py",
+            "args": ["--task", "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0", "--num_envs", "1", "--checkpoint", "latest"],
+            "program": "${workspaceFolder}/scripts/reinforcement_learning/rsl_rl/play.py",
             "console": "integratedTerminal",
         },
 
@@ -41,22 +41,22 @@
             }
         },
         {
-            "name": "Docker: Train Environment",
+            "name": "Docker: Train LW Leg PPO",
             "type": "debugpy",
             "request": "launch",
-            "args" : ["--task", "RobotLab-Isaac-Velocity-Flat-Anymal-D-v0", "--num_envs", "4096", "--headless"],
-            "program": "${workspaceFolder}/scripts/rsl_rl/train.py",
+            "args": ["--task", "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0", "--num_envs", "4096", "--headless", "--logger", "tensorboard"],
+            "program": "${workspaceFolder}/scripts/reinforcement_learning/rsl_rl/train.py",
             "console": "integratedTerminal",
             "env": {
                 "PYTHONPATH": "${env:PYTHONPATH}:${workspaceFolder}"
             }
         },
         {
-            "name": "Docker: Play Environment",
+            "name": "Docker: Play LW Leg PPO",
             "type": "debugpy",
             "request": "launch",
-            "args" : ["--task", "RobotLab-Isaac-Velocity-Flat-Anymal-D-Play-v0", "--num_envs", "32"],
-            "program": "${workspaceFolder}/scripts/rsl_rl/play.py",
+            "args": ["--task", "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0", "--num_envs", "1", "--checkpoint", "latest"],
+            "program": "${workspaceFolder}/scripts/reinforcement_learning/rsl_rl/play.py",
             "console": "integratedTerminal",
             "env": {
                 "PYTHONPATH": "${env:PYTHONPATH}:${workspaceFolder}"
