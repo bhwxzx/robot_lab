@@ -1,6 +1,6 @@
 """CPU contracts for LW reference-joint symmetry and its task registration.
 
-Run: conda run -n isaacsim-5.1 python -B scripts/tests/test_motion_joint_symmetry_reward.py
+Run: conda run -n isaaclab-3.1 python -B scripts/tests/test_motion_joint_symmetry_reward.py
 Production reward functions are loaded from AST; Isaac Sim is not started.
 """
 
@@ -46,7 +46,7 @@ REWARD = FUNCTIONS["joint_symmetry"]
 
 def make_env(count=3, physical_names=PHYSICAL_NAMES):
     asset = SimpleNamespace(data=SimpleNamespace(
-        joint_pos=torch.zeros(count, 10, dtype=torch.float64),
+        joint_pos=SimpleNamespace(torch=torch.zeros(count, 10, dtype=torch.float64)),
     ))
     command = SimpleNamespace(
         robot=asset,
@@ -74,7 +74,7 @@ class JointReferenceSymmetryTests(unittest.TestCase):
     def test_matching_asymmetric_reference_has_zero_cost(self):
         env, asset, command, cfg = make_env()
         command.joint_pos[:] = torch.arange(30, dtype=torch.float64).reshape(3, 10) / 10
-        asset.data.joint_pos.copy_(command.joint_pos)
+        asset.data.joint_pos.torch.copy_(command.joint_pos)
         torch.testing.assert_close(mirror(env, cfg), torch.zeros(3, dtype=torch.float64))
 
     def test_each_joint_pair_uses_its_scale_and_preserves_environment_isolation(self):
@@ -82,26 +82,26 @@ class JointReferenceSymmetryTests(unittest.TestCase):
             for side in (0, 1):
                 with self.subTest(pair=pair, side=side):
                     env, asset, _, cfg = make_env()
-                    asset.data.joint_pos[1, cfg.joint_ids[2 * pair + side]] = scale
+                    asset.data.joint_pos.torch[1, cfg.joint_ids[2 * pair + side]] = scale
                     # Huber(1) / four pairs = 0.125, independently specified.
                     torch.testing.assert_close(mirror(env, cfg), torch.tensor([0.0, 0.125, 0.0], dtype=torch.float64))
 
     def test_mirrored_deviations_are_not_a_full_joint_tracking_penalty(self):
         env, asset, _, cfg = make_env()
-        asset.data.joint_pos[:, cfg.joint_ids[0]] = 0.3
-        asset.data.joint_pos[:, cfg.joint_ids[1]] = -0.3
+        asset.data.joint_pos.torch[:, cfg.joint_ids[0]] = 0.3
+        asset.data.joint_pos.torch[:, cfg.joint_ids[1]] = -0.3
         torch.testing.assert_close(mirror(env, cfg), torch.zeros(3, dtype=torch.float64))
 
     def test_large_errors_keep_huber_linear_growth(self):
         env, asset, _, cfg = make_env()
-        asset.data.joint_pos[0, cfg.joint_ids[6]] = 0.4
-        asset.data.joint_pos[1, cfg.joint_ids[6]] = 0.6
+        asset.data.joint_pos.torch[0, cfg.joint_ids[6]] = 0.4
+        asset.data.joint_pos.torch[1, cfg.joint_ids[6]] = 0.6
         torch.testing.assert_close(mirror(env, cfg), torch.tensor([0.375, 0.625, 0.0], dtype=torch.float64))
 
     def test_wheel_positions_do_not_contribute(self):
         env, asset, command, cfg = make_env()
         for index in (7, 9):
-            asset.data.joint_pos[:, index] = 1e6
+            asset.data.joint_pos.torch[:, index] = 1e6
             command.joint_pos[:, index] = -1e6
         torch.testing.assert_close(mirror(env, cfg), torch.zeros(3, dtype=torch.float64))
 
@@ -109,17 +109,17 @@ class JointReferenceSymmetryTests(unittest.TestCase):
         names = PHYSICAL_NAMES[::-1]
         env, asset, command, cfg = make_env(physical_names=names)
         command.joint_pos[:] = torch.arange(30, dtype=torch.float64).reshape(3, 10)
-        asset.data.joint_pos.copy_(command.joint_pos)
-        asset.data.joint_pos[2, names.index("left_hip_joint")] += 0.1
+        asset.data.joint_pos.torch.copy_(command.joint_pos)
+        asset.data.joint_pos.torch[2, names.index("left_hip_joint")] += 0.1
         torch.testing.assert_close(mirror(env, cfg), torch.tensor([0.0, 0.0, 0.125], dtype=torch.float64))
 
     def test_full_reference_coverage_and_reset_without_state_leak(self):
         env, asset, command, cfg = make_env()
-        asset.data.joint_pos[:, cfg.joint_ids[0]] = 0.1
+        asset.data.joint_pos.torch[:, cfg.joint_ids[0]] = 0.1
         # Frames 0, 30, 100 all contribute throughout the reference.
         torch.testing.assert_close(mirror(env, cfg), torch.full((3,), 0.125, dtype=torch.float64))
         command.time_steps[1] = 0
-        command.joint_pos[1].copy_(asset.data.joint_pos[1])
+        command.joint_pos[1].copy_(asset.data.joint_pos.torch[1])
         torch.testing.assert_close(mirror(env, cfg), torch.tensor([0.125, 0.0, 0.125], dtype=torch.float64))
 
     def test_invalid_scales_and_joint_pair_configuration_fail_explicitly(self):
@@ -153,11 +153,11 @@ class JointReferenceSymmetryTests(unittest.TestCase):
 
     def test_inputs_are_not_modified(self):
         env, asset, command, cfg = make_env()
-        asset.data.joint_pos[1, cfg.joint_ids[2]] = 0.3
-        before = [asset.data.joint_pos.clone(), command.joint_pos.clone(), command.time_steps.clone()]
+        asset.data.joint_pos.torch[1, cfg.joint_ids[2]] = 0.3
+        before = [asset.data.joint_pos.torch.clone(), command.joint_pos.clone(), command.time_steps.clone()]
         config_before = copy.deepcopy(vars(cfg))
         mirror(env, cfg)
-        for current, original in zip((asset.data.joint_pos, command.joint_pos, command.time_steps), before):
+        for current, original in zip((asset.data.joint_pos.torch, command.joint_pos, command.time_steps), before):
             torch.testing.assert_close(current, original)
         self.assertEqual(vars(cfg), config_before)
 

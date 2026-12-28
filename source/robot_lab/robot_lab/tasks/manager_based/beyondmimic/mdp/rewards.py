@@ -40,14 +40,14 @@ def motion_global_anchor_orientation_error_exp(env: ManagerBasedRLEnv, command_n
 def motion_anchor_roll_horizontal_error_exp(env: ManagerBasedRLEnv, command_name: str, std: float) -> torch.Tensor:
     """Reward zero world-frame anchor roll throughout the motion with a positive weight.
 
-    Use the robot's normalized wxyz quaternion, independently of reference roll
+    Use the robot's normalized xyzw quaternion, independently of reference roll
     and reference progress. The XYZ Euler roll and ``std`` are in radians;
     pitch and yaw are free. The roll convention is singular at pitch +/- pi/2.
     """
     if not math.isfinite(std) or std <= 0.0:
         raise ValueError("Horizontal roll reward requires a finite, positive standard deviation.")
     command: MotionCommand = env.command_manager.get_term(command_name)
-    qw, qx, qy, qz = command.robot_anchor_quat_w.unbind(dim=-1)
+    qx, qy, qz, qw = command.robot_anchor_quat_w.unbind(dim=-1)
     roll = torch.atan2(2.0 * (qw * qx + qy * qz), 1.0 - 2.0 * (qx.square() + qy.square()))
     return torch.exp(-roll.square() / std**2)
 
@@ -98,7 +98,7 @@ def motion_phase_anchor_vertical_velocity_error_huber(
         raise ValueError("Motion phase velocity reward requires a finite, positive velocity scale.")
     blend = _motion_phase_window_weight(env, command_name, start_time_s, end_time_s, ramp_time_s)
     command: MotionCommand = env.command_manager.get_term(command_name)
-    robot_velocity_z = command.robot.data.body_com_lin_vel_w[:, command.robot_anchor_body_index, 2]
+    robot_velocity_z = command.robot.data.body_com_lin_vel_w.torch[:, command.robot_anchor_body_index, 2]
     error = (robot_velocity_z - command.anchor_lin_vel_w[:, 2]) / velocity_scale
     loss = torch.nn.functional.huber_loss(error, torch.zeros_like(error), reduction="none", delta=1.0)
     return blend * loss
@@ -208,7 +208,7 @@ def motion_global_body_angular_velocity_error_exp(
 def feet_contact_time(env: ManagerBasedRLEnv, sensor_cfg: SceneEntityCfg, threshold: float) -> torch.Tensor:
     contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
     first_air = contact_sensor.compute_first_air(env.step_dt, env.physics_dt)[:, sensor_cfg.body_ids]
-    last_contact_time = contact_sensor.data.last_contact_time[:, sensor_cfg.body_ids]
+    last_contact_time = contact_sensor.data.last_contact_time.torch[:, sensor_cfg.body_ids]
     reward = torch.sum((last_contact_time < threshold) * first_air, dim=-1)
     return reward
 
@@ -242,11 +242,11 @@ def wheel_contact_continuous(
     sensor_data = contact_sensor.data
     if sensor_data.current_contact_time is None:
         raise RuntimeError("Wheel contact reward requires the contact sensor to enable track_air_time.")
-    contact_time = sensor_data.current_contact_time[:, sensor_cfg.body_ids]
+    contact_time = sensor_data.current_contact_time.torch[:, sensor_cfg.body_ids]
     if contact_time.shape[1] != 2:
         raise ValueError("Wheel contact reward requires exactly two wheel bodies in sensor_cfg.")
 
-    vertical_force = sensor_data.net_forces_w[:, sensor_cfg.body_ids, 2]
+    vertical_force = sensor_data.net_normal_forces_w.torch[:, sensor_cfg.body_ids, 2]
     both_supported = (vertical_force > min_contact_force).all(dim=-1)
     continuity = torch.clamp(contact_time.min(dim=-1).values / stable_contact_time, min=0.0, max=1.0)
     start_frame = math.ceil(start_time_s * command.motion.fps.item())
@@ -313,7 +313,7 @@ def _wheel_phase_geometry_weight(
 ) -> torch.Tensor:
     """Select bilateral wheel geometry and apply its reference-time phase weight."""
     asset: Articulation = env.scene[asset_cfg.name]
-    if asset.data.body_link_pos_w[:, asset_cfg.body_ids].shape[1] != 2:
+    if asset.data.body_link_pos_w.torch[:, asset_cfg.body_ids].shape[1] != 2:
         raise ValueError("Wheel geometry rewards require exactly two wheel bodies in asset_cfg.")
     return _wheel_phase_weight(env, command_name, start_time_s, ramp_time_s, end_time_s)
 
@@ -335,7 +335,7 @@ def wheel_phase_joint_velocity_l2(
         raise ValueError("Wheel velocity penalty requires a finite, positive velocity scale.")
     blend = _wheel_phase_weight(env, command_name, start_time_s, ramp_time_s)
     asset: Articulation = env.scene[asset_cfg.name]
-    velocity = asset.data.joint_vel[:, asset_cfg.joint_ids]
+    velocity = asset.data.joint_vel.torch[:, asset_cfg.joint_ids]
     if velocity.shape[1] != 2:
         raise ValueError("Wheel velocity penalty requires exactly two wheel joints in asset_cfg.")
     return blend * (velocity / velocity_scale).square().mean(dim=-1)
@@ -358,7 +358,7 @@ def wheel_phase_joint_acceleration_l2(
         raise ValueError("Wheel acceleration penalty requires a finite, positive acceleration scale.")
     blend = _wheel_phase_weight(env, command_name, start_time_s, ramp_time_s)
     asset: Articulation = env.scene[asset_cfg.name]
-    acceleration = asset.data.joint_acc[:, asset_cfg.joint_ids]
+    acceleration = asset.data.joint_acc.torch[:, asset_cfg.joint_ids]
     if acceleration.shape[1] != 2:
         raise ValueError("Wheel acceleration penalty requires exactly two wheel joints in asset_cfg.")
     return blend * (acceleration / acceleration_scale).square().mean(dim=-1)
@@ -396,7 +396,7 @@ def joint_symmetry(
     command: MotionCommand = env.command_manager.get_term(command_name)
     if command.robot is not asset:
         raise ValueError("Joint mirror reference and actual positions must use the same robot.")
-    actual = asset.data.joint_pos[:, asset_cfg.joint_ids]
+    actual = asset.data.joint_pos.torch[:, asset_cfg.joint_ids]
     reference = command.joint_pos[:, asset_cfg.joint_ids]
     if actual.ndim != 2 or actual.shape[1] != len(names) or reference.shape != actual.shape:
         raise ValueError("Joint mirror positions must match the resolved joint pair order and batch shape.")
@@ -540,6 +540,17 @@ class ActionSmoothnessPenalty(ManagerTermBase):
         # Return the penalty scaled by the configured weight
         return penalty
 
+def _effort_limits(asset: Articulation) -> torch.Tensor:
+    """Resolve explicit clamps by name, including non-contiguous actuator groups."""
+    from isaaclab.actuators.newton import read_group_parameter
+
+    limits = {}
+    for name, group in asset.cfg.actuators.items():
+        values = read_group_parameter(asset.actuators, name, "clamping", "max_effort")
+        limits.update(zip(group.joint_names_expr, values.unbind(1), strict=True))
+    return torch.stack([limits[name] for name in asset.joint_names], dim=1)
+
+
 def soft_torque_limit_penalty(
     env: ManagerBasedRLEnv, 
     ratio: float, 
@@ -555,13 +566,11 @@ def soft_torque_limit_penalty(
     
     # Explicit actuators use a large solver limit to avoid double-clipping.
     # Resolve their actual limits in native joint order before selecting joints.
-    effort_limits = asset.data.joint_effort_limits.clone()
-    for actuator in asset.actuators.values():
-        effort_limits[:, actuator.joint_indices] = actuator.effort_limit
+    effort_limits = _effort_limits(asset)
     
     threshold = effort_limits[:, asset_cfg.joint_ids] * ratio
     
-    torques = asset.data.applied_torque[:, asset_cfg.joint_ids]
+    torques = asset.actuators.applied_effort.torch[:, asset_cfg.joint_ids]
     
     out_of_limits = torch.relu(torch.abs(torques) - threshold)
     
@@ -587,13 +596,11 @@ def joint_torque_margin_penalty(
         raise ValueError("Torque margin ratio must be finite and in [0, 1).")
 
     asset: Articulation = env.scene[asset_cfg.name]
-    effort_limits = asset.data.joint_effort_limits.clone()
-    for actuator in asset.actuators.values():
-        effort_limits[:, actuator.joint_indices] = actuator.effort_limit
+    effort_limits = _effort_limits(asset)
     limits = effort_limits[:, asset_cfg.joint_ids]
 
-    applied_ratio = torch.abs(asset.data.applied_torque[:, asset_cfg.joint_ids]) / limits
-    requested_ratio = torch.abs(asset.data.computed_torque[:, asset_cfg.joint_ids]) / limits
+    applied_ratio = torch.abs(asset.actuators.applied_effort.torch[:, asset_cfg.joint_ids]) / limits
+    requested_ratio = torch.abs(asset.actuators.computed_effort.torch[:, asset_cfg.joint_ids]) / limits
     margin_cost = (torch.relu(applied_ratio - ratio) / (1.0 - ratio)).square()
     request_cost = torch.relu(requested_ratio - 1.0).square()
     return torch.sum(margin_cost + request_cost, dim=1)
@@ -602,8 +609,8 @@ def joint_torque_margin_penalty(
 def joint_power(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """Sum absolute mechanical joint power over the selected joints."""
     asset: Articulation = env.scene[asset_cfg.name]
-    torque = asset.data.applied_torque[:, asset_cfg.joint_ids]
-    velocity = asset.data.joint_vel[:, asset_cfg.joint_ids]
+    torque = asset.actuators.applied_effort.torch[:, asset_cfg.joint_ids]
+    velocity = asset.data.joint_vel.torch[:, asset_cfg.joint_ids]
     return torch.sum(torch.abs(torque * velocity), dim=1)
 
 
@@ -612,4 +619,4 @@ def joint_pos_zero_l2(
 ) -> torch.Tensor:
     """Sum squared joint angles in radians relative to physical zero."""
     asset: Articulation = env.scene[asset_cfg.name]
-    return torch.sum(torch.square(asset.data.joint_pos[:, asset_cfg.joint_ids]), dim=1)
+    return torch.sum(torch.square(asset.data.joint_pos.torch[:, asset_cfg.joint_ids]), dim=1)

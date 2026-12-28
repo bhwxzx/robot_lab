@@ -1,6 +1,6 @@
 """CPU roll and reference-phase reward contracts without launching Isaac Sim.
 
-Run with: conda run -n isaacsim-5.1 python -B scripts/tests/test_motion_roll_reward.py
+Run with: conda run -n isaaclab-3.1 python -B scripts/tests/test_motion_roll_reward.py
 Execute production functions and LW Leg configuration assignments from their AST;
 only the simulation-dependent environment and configuration interfaces are stubbed.
 """
@@ -8,6 +8,7 @@ only the simulation-dependent environment and configuration interfaces are stubb
 from __future__ import annotations
 
 import ast
+from importlib.resources import files
 import math
 from pathlib import Path
 from types import SimpleNamespace
@@ -68,7 +69,7 @@ def load_rewards_and_config():
         }),
         commands=SimpleNamespace(motion=SimpleNamespace()),
     )
-    exec(compile(ast.Module(body=overrides, type_ignores=[]), str(config_path), "exec"), {"self": config})
+    exec(compile(ast.Module(body=overrides, type_ignores=[]), str(config_path), "exec"), {"self": config, "files": files})
     return namespace, registrations, config
 
 
@@ -78,16 +79,16 @@ ROLL_PARAMS = {"command_name": "motion", "std": 0.1}
 
 
 def quaternion(roll=0.0, pitch=0.0, yaw=0.0):
-    """Construct normalized wxyz quaternions for Rz(yaw) Ry(pitch) Rx(roll)."""
+    """Construct normalized xyzw quaternions for Rz(yaw) Ry(pitch) Rx(roll)."""
     roll, pitch, yaw = [torch.as_tensor(angle, dtype=torch.float64) / 2.0 for angle in (roll, pitch, yaw)]
     cr, sr = roll.cos(), roll.sin()
     cp, sp = pitch.cos(), pitch.sin()
     cy, sy = yaw.cos(), yaw.sin()
     return torch.stack((
-        cy * cp * cr + sy * sp * sr,
         cy * cp * sr - sy * sp * cr,
         cy * sp * cr + sy * cp * sr,
         sy * cp * cr - cy * sp * sr,
+        cy * cp * cr + sy * sp * sr,
     ), dim=-1).reshape(-1, 4)
 
 
@@ -157,7 +158,8 @@ class ReferenceTimingTests(unittest.TestCase):
     def test_selected_reference_and_all_phase_time_boundaries(self):
         self.assertEqual(
             CONFIG.commands.motion.motion_file,
-            "source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt/leg_to_wheel/2026-10-08/leg_to_wheel_transform_50hz.npz",
+            str(REPO_ROOT / "source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt"
+                / "leg_to_wheel/2026-10-08/leg_to_wheel_transform_50hz.npz"),
         )
         for name in PHASE_TERMS:
             with self.subTest(term=name):
@@ -177,7 +179,7 @@ class ReferenceTimingTests(unittest.TestCase):
 
     def test_wheel_geometry_ramp_begins_after_landing(self):
         self.command.time_steps = torch.tensor([79, 82, 83, 88, 93, 94])
-        self.env.scene = {"robot": SimpleNamespace(data=SimpleNamespace(body_link_pos_w=torch.zeros(6, 2, 3)))}
+        self.env.scene = {"robot": SimpleNamespace(data=SimpleNamespace(body_link_pos_w=SimpleNamespace(torch=torch.zeros(6, 2, 3))))}
         for name in ("same_foot_x_position",):
             with self.subTest(term=name):
                 params = getattr(CONFIG.rewards, name).params

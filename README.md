@@ -12,7 +12,7 @@ physics preset defaults to **OvPhysX** and also supports **Newton MJWarp**.
 
 | Capability | Coverage through phase 4 |
 |---|---|
-| Task discovery | 95 Gymnasium registrations, including 45 LW entries. Configuration loading is deferred. |
+| Task discovery | 94 Gymnasium registrations, including 44 LW entries. Configuration loading is deferred. |
 | GPU simulation | Upstream flat Go2 with the project physics preset, zero and random actions, resets and finite tensor checks |
 | Visualization | Newton Viewer in OpenGL and RTX modes with both physics backends |
 | LW asset | Leg and wheel poses, native delayed PD, collision filters, contacts and partial resets on flat ground |

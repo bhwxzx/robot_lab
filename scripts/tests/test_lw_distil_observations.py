@@ -79,20 +79,29 @@ class DistilObservationTests(unittest.TestCase):
     def test_newton_single_friction_and_distinct_shape_ids(self):
         # Backend bodies and shapes are independently permuted.
         self.robot.map_body_ids_to_backend = lambda ids: list(reversed(ids))
-        self.robot.root_view = SimpleNamespace(body_shapes=[[i] for i in range(11)])
+        from newton import ShapeFlags
+
+        self.robot.num_instances = 2
         mu = torch.rand(2, 11)
         restitution = torch.rand(2, 11)
-        ids = torch.roll(torch.arange(11), shifts=3)
+        ids = 2 * torch.roll(torch.arange(11), shifts=3)
+        flags = torch.full((2, 1, 22), int(ShapeFlags.VISIBLE), dtype=torch.int32)
+        flags[:, :, ::2] = int(ShapeFlags.COLLIDE_SHAPES)
+        shapes = [[i + 1, i] for i in ids.flip(0).tolist()]
+        self.robot.root_view = SimpleNamespace(body_shapes=shapes, get_attribute=lambda key, model: flags)
+        mu = mu.repeat_interleave(2, dim=1)
+        restitution = restitution.repeat_interleave(2, dim=1)
+        mu[:, 1::2] = restitution[:, 1::2] = torch.nan
         backend = SimpleNamespace(backend=SimpleNamespace(model=object()))
         with (
             patch("isaaclab_newton.envs.mdp.events.rigid_body_material_bindings",
-                  return_value=(mu, restitution, ids)),
+                  return_value=(mu, restitution, torch.arange(22))),
             patch.object(materials.wp, "to_torch", side_effect=lambda x: x),
         ):
             observed = materials._newton_materials(self.robot, backend, list(range(11)))
             expected = torch.stack((mu[:, ids], mu[:, ids], restitution[:, ids]), dim=-1)
             torch.testing.assert_close(observed, expected.flatten(1))
-            ids[0] = ids[1]
+            shapes[0] = shapes[1]
             with self.assertRaisesRegex(ValueError, "distinct"):
                 materials._newton_materials(self.robot, backend, list(range(11)))
 

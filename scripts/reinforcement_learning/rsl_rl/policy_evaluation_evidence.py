@@ -18,7 +18,7 @@ from typing import Any
 
 SKILL_SCRIPTS = Path(__file__).resolve().parents[3] / ".agents/skills/monitor-tune-isaaclab-training/scripts"
 sys.path.insert(0, str(SKILL_SCRIPTS))
-from algorithm_profiles import check_lw_identity, class_name, lw_task
+from algorithm_profiles import check_lw_identity, class_name, lw_motion_task, lw_task
 from evidence_provenance import read_reference, require_source_path, validate_provenance
 
 
@@ -484,12 +484,18 @@ def _lw_deployment(kind, receipt, checkpoint, artifact, run_identity, config, sc
     from policy_export_evidence import bound_artifact
 
     try:
-        if not scenario_ref or read_reference(read_reference(scenario_ref)["evaluator_source"])["version"] not in (3, 4):
-            raise ValueError("LW deployment requires version 3 or 4 evaluator source")
+        options = scenario["scenario_overrides"]
+        motion = "evaluation.motion_mode" in options
+        versions = (6,) if motion else (3, 4)
+        if not scenario_ref or read_reference(read_reference(scenario_ref)["evaluator_source"])["version"] not in versions:
+            expected = "6" if motion else "3 or 4"
+            raise ValueError(f"LW deployment requires evaluator source version {expected}")
         from algorithm_profiles import check_deployment_controller
         check_deployment_controller(scenario["scenario_overrides"])
         context = dict(path=run_identity["path"], sha256=run_identity["file_sha256"])
         expected, inputs = bound_artifact(receipt, kind, checkpoint, context, config)
+        if motion and inputs["tensor_contract"]["motion_file"]["sha256"] != options["evaluation.motion_sha256"]:
+            raise ValueError("deployment motion reference differs from export")
         if expected != artifact:
             raise ValueError("artifact does not match the selected export")
         return inputs
@@ -571,19 +577,26 @@ def preflight_evaluation(
     if batch_id is not None:
         try:
             validate_provenance(identity, effective_config, scenario_evidence, scenario_contract, live=True)
-            if lw_task(task) and video_path is not None:
+            if (lw_task(task) or lw_motion_task(task)) and video_path is not None:
                 source = read_reference(scenario_evidence)["evaluator_source"]
-                if read_reference(source)["version"] != 4:
-                    raise ValueError("LW video requires version 4 evaluator source")
+                expected = 6 if lw_motion_task(task) else 4
+                if read_reference(source)["version"] != expected:
+                    raise ValueError(f"LW video requires version {expected} evaluator source")
         except (ValueError, OSError, KeyError, TypeError) as exc:
             raise EvaluationEvidenceError(str(exc)) from exc
     elif identity["version"] != 1 or effective_config is not None or scenario_evidence is not None:
         raise EvaluationEvidenceError("new provenance requires a batch_id")
     export_inputs = None
-    if lw_task(task) and artifact_kind != "native":
+    if lw_motion_task(task):
+        from policy_evaluation_telemetry import check_motion_scenario
+
+        check_motion_scenario(scenario_contract)
+        if not batch_id or not telemetry_path:
+            raise EvaluationEvidenceError("LW motion requires a batch with telemetry")
+    if (lw_task(task) or lw_motion_task(task)) and artifact_kind != "native":
         export_inputs = _lw_deployment(artifact_kind, export_receipt, checkpoint, artifact, run_identity,
                                        effective_config, scenario_evidence, scenario_contract)
-    elif export_receipt is not None or (lw_task(task) and artifact != checkpoint):
+    elif export_receipt is not None or ((lw_task(task) or lw_motion_task(task)) and artifact != checkpoint):
         raise EvaluationEvidenceError("unexpected export receipt or Native checkpoint mismatch")
     return EvaluationPlan(
         export_receipt=export_receipt,
@@ -734,7 +747,7 @@ class EvaluationPublisher:
             "telemetry": telemetry_reference,
             "video": video_reference,
         }
-        if lw_task(self.plan.task) and "physics_steps" in result:
+        if (lw_task(self.plan.task) or lw_motion_task(self.plan.task)) and "physics_steps" in result:
             validate_lw_video(published_result, telemetry, self.plan.scenario_contract)
         _write_new_json(result_work, published_result)
 
@@ -932,6 +945,57 @@ def validate_evaluation_bundle(
             raise EvaluationEvidenceError("telemetry input binding mismatch")
 
     native_lw = False
+    if lw_motion_task(task):
+        native_motion = result.get("motion_diagnostics", {}).get("native_format") == 1
+        source_version = None
+        if result["version"] == 3:
+            source_version = read_reference(read_reference(inputs["scenario_evidence"])["evaluator_source"])["version"]
+        if native_motion != (source_version in (5, 6)) or ("physics_steps" in result and not native_motion):
+            raise EvaluationEvidenceError("motion telemetry and evaluator source generation mismatch")
+        if native_motion:
+            from capture_effective_training_config import lw_replay_options
+
+            native_lw = True
+            if source_version == 5 and (output_references["video"] or artifact["kind"] != "native"):
+                raise EvaluationEvidenceError("version 5 motion source is Native telemetry only")
+            if artifact["kind"] == "native":
+                if artifact_reference != checkpoint or "export_receipt" in inputs or "deployment" in result:
+                    raise EvaluationEvidenceError("Native motion requires only its bound checkpoint")
+            else:
+                export_inputs = _lw_deployment(artifact["kind"], inputs.get("export_receipt"), checkpoint,
+                                               artifact_reference, bound_identity, inputs["effective_config"],
+                                               inputs["scenario_evidence"], scenario_contract)
+                if (result.get("deployment", {}).get("limit") != export_inputs["parity_contract"]["max_abs_action_error"]
+                        or any(result["motion_diagnostics"].get(k) != export_inputs["tensor_contract"][k]
+                               for k in ("motion_file", "conversion_manifest"))):
+                    raise EvaluationEvidenceError("motion deployment differs from the bound export")
+
+            config = read_reference(inputs["effective_config"])
+            try:
+                _, backend, _ = lw_replay_options(loaded_identity, config)
+            except ValueError as exc:
+                raise EvaluationEvidenceError(str(exc)) from exc
+            if (Path(checkpoint["path"]).parent != Path(config["log_directory"])
+                    or not re.fullmatch(r"model_[0-9]+\.pt", Path(checkpoint["path"]).name)
+                    or result.get("artifact") != artifact["kind"] or not telemetry_reference
+                    or resource_mode.get("follow_robot_camera") is not bool(output_references["video"])
+                    or "evaluation.motion_mode" not in scenario_contract["scenario_overrides"]):
+                raise EvaluationEvidenceError("LW motion checkpoint, scenario or output mismatch")
+            validate_lw_video(result, telemetry, scenario_contract)
+            # The public summary is also consumed independently of the nested input references.
+            expected = {
+                "run_id": run_id, "candidate_id": evaluation["candidate_id"], "physics": backend,
+                "run_identity_sha256": bound_identity["identity_sha256"],
+                "scenario_sha256": scenario["sha256"], "scenario_id": scenario_contract["scenario_id"],
+                "seed": scenario_contract["seed"], "duration_steps": scenario_contract["duration_steps"],
+                "checkpoint_path": checkpoint["path"], "checkpoint_sha256": checkpoint["sha256"],
+                "artifact_path": artifact_reference["path"], "artifact_sha256": artifact_reference["sha256"],
+                "training_overlap": resource_mode["training_overlap"],
+                "telemetry_path": telemetry_reference["path"], "video_path": (output_references["video"] or {}).get("path", ""),
+            }
+            for field, value in expected.items():
+                if type(result.get(field)) is not type(value) or result[field] != value:
+                    raise EvaluationEvidenceError(f"LW motion {field} mismatch")
     if lw_task(task):
         if result["version"] == 3:
             source = read_reference(inputs["scenario_evidence"])["evaluator_source"]
@@ -1188,9 +1252,11 @@ def validate_motion_telemetry(result, telemetry, scenario):
     diagnostic = result.get("motion_diagnostics", {})
     resource = result["inputs"]["resource_mode"]
     modes = (resource.get("idle_gpu_required"), resource.get("training_overlap"))
-    if (result.get("artifact") != "native" or result.get("runner") != "OnPolicyRunner"
+    native = diagnostic.get("native_format") == 1
+    if (result.get("artifact") not in (("native", "jit", "onnx") if native else ("native",))
+            or result.get("runner") != "OnPolicyRunner"
             or scenario["num_envs"] != 1 or scenario["command_schedule"]
-            or resource.get("telemetry_stride") != 1 or resource.get("video_requested")
+            or resource.get("telemetry_stride") != 1 or (resource.get("video_requested") and (not native or modes != (True, False)))
             or any(type(value) is not bool for value in modes)
             or modes not in ((True, False), (False, True))
             or (resource.get("training_overlap") and scenario["duration_steps"] > 2000)):
@@ -1218,7 +1284,16 @@ def validate_motion_telemetry(result, telemetry, scenario):
     requested_action_mode = scenario["scenario_overrides"].get("evaluation.motion_action_mode", "mean")
     action_sampling = diagnostic.get("action_sampling")
     legacy_mean = action_sampling is None and "evaluation.motion_action_mode" not in scenario["scenario_overrides"]
-    if not legacy_mean:
+    if diagnostic.get("native_format") == 1:
+        from policy_evaluation_telemetry import validate_native_motion
+
+        manifest = _validate_reference(diagnostic.get("conversion_manifest"), label="motion conversion manifest")
+        checkpoint = _validate_reference(result["inputs"]["checkpoint"], label="native motion checkpoint")
+        try:
+            validate_native_motion(result, telemetry, scenario, motion, manifest, checkpoint)
+        except (ValueError, KeyError, TypeError, RuntimeError, IndexError, AssertionError, OSError) as exc:
+            raise EvaluationEvidenceError(f"invalid native motion evidence: {exc}") from exc
+    elif not legacy_mean:
         if not isinstance(action_sampling, dict) or action_sampling.get("mode") != requested_action_mode:
             raise EvaluationEvidenceError("motion action sampling mode differs from scenario")
         if requested_action_mode == "mean":
@@ -1498,7 +1573,7 @@ def validate_lw_video(result, telemetry, scenario):
                                   scenario["duration_steps"], ref["sha256"])
         if (result["video"] != expected or telemetry["video"] != expected
                 or type(result["video"]["frames"]) is not int
-                or telemetry["sampling_phase"] != expected["sampling_phase"]):
+                or telemetry.get("motion_diagnostics", telemetry)["sampling_phase"] != expected["sampling_phase"]):
             raise EvaluationEvidenceError("LW video does not match the telemetry or file hash")
     except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
         raise EvaluationEvidenceError(f"invalid LW video evidence: {exc}") from exc

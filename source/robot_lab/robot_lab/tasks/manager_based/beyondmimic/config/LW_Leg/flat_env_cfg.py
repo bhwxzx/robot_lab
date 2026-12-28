@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2025 Ziqi Fan
 # SPDX-License-Identifier: Apache-2.0
 
-import os
+from importlib.resources import files
 
 from isaaclab.utils import configclass
 from isaaclab.managers import RewardTermCfg as RewTerm
@@ -91,10 +91,8 @@ class LWLegBeyondMimicFlatEnvCfg(TrackingEnvCfg):
         super().__post_init__()
         # scene
         self.scene.robot = LW_LEG_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
-        self.scene.contact_forces.history_length = self.decimation
+        self.configure_lw_motion()
         # observations
-        self.observations.policy.history_length = 10
-        self.observations.policy.flatten_history_dim = True
         self.observations.policy.motion_anchor_pos_b = None
         self.observations.policy.base_lin_vel = None
         self.observations.policy.joint_pos.func = mdp.joint_pos_rel_without_wheel
@@ -191,8 +189,11 @@ class LWLegBeyondMimicFlatEnvCfg(TrackingEnvCfg):
         self.terminations.thigh_shank_ground_contact = None
         self.terminations.ee_body_pos.params["body_names"] = ["right_foot_link", "left_foot_link"]
         # commands
-        self.commands.motion.initialize_reset_targets = True
-        self.commands.motion.motion_file = "source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt/leg_to_wheel/2026-10-08/leg_to_wheel_transform_50hz.npz"
+        self.commands.motion.motion_file = str(
+            files("robot_lab").joinpath(
+                "datasets/LW/motion_beyondmimic/se3_trajopt/leg_to_wheel/2026-10-08/leg_to_wheel_transform_50hz.npz"
+            )
+        )
         self.commands.motion.anchor_body_name = "base_link"
         self.commands.motion.body_names = [ # 需要追踪的连杆
             "base_link",

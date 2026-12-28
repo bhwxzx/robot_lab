@@ -276,8 +276,14 @@ def expected_tensor_contract(runner: str, algorithm: str | None = None) -> dict[
     }
 
 
-def _native_lw(identity):
-    from algorithm_profiles import lw_task
+def _native_lw(identity, config):
+    from algorithm_profiles import lw_motion_task, lw_task
+
+    if lw_motion_task(identity.get("task", "")):
+        _, agent = _parse_yaml(config["source_files"]["agent"]["content_utf8"], label="agent")
+        fields = agent["items"]
+        # Old Kit motion runs share the exact task and runner name.
+        return "actor" in fields or "policy" not in fields
 
     # Only the historical Kit runners can use the old LW tensor descriptions.
     return lw_task(identity.get("task", "")) and identity["runner"] not in {
@@ -301,7 +307,7 @@ def _ref(value):
 
 
 def _matches_tensor_contract(contract: Any, identity: dict, effective_config: dict) -> bool:
-    if _native_lw(identity):
+    if _native_lw(identity, effective_config):
         return canonical_json(contract) == canonical_json(_lw_contract(identity, effective_config))
     runner, algorithm = identity["runner"], identity["algorithm"]
     if contract == expected_tensor_contract(runner, algorithm):
@@ -443,6 +449,7 @@ def _evaluation_references(
     identity: dict,
     identity_reference: dict,
     config_reference: dict,
+    tensor_contract: dict,
 ) -> list[dict[str, Any]]:
     if not paths:
         raise PolicyExportEvidenceError(
@@ -455,8 +462,14 @@ def _evaluation_references(
             raise PolicyExportEvidenceError("duplicate evaluation result path")
         seen.add(path)
         result = _load_json(path, label="evaluation result")
-        if _native_lw(identity):
-            from algorithm_profiles import check_deployment_controller, check_lw_identity
+        if "input_width" in tensor_contract:
+            from algorithm_profiles import check_deployment_controller, check_lw_identity, lw_motion_task
+
+            if lw_motion_task(task):
+                diagnostic = result.get("motion_diagnostics", {})
+                if diagnostic.get("native_format") != 1 or any(
+                        diagnostic.get(k) != tensor_contract[k] for k in ("motion_file", "conversion_manifest")):
+                    raise PolicyExportEvidenceError("Native motion evaluation and export reference mismatch")
 
             inputs = result.get("inputs", {})
             context = inputs.get("run_identity", {})
@@ -558,16 +571,16 @@ def record_checkpoint_selection(
         expected_sha256=effective_config_sha256,
         run_identity=identity,
     )
-    from algorithm_profiles import lw_task
+    from algorithm_profiles import native_lw_task
 
-    if lw_task(identity["task"]) and not _native_lw(identity):
+    if native_lw_task(identity["task"]) and not _native_lw(identity, effective_config):
         raise PolicyExportEvidenceError("historical LW selections are read-only")
-    if tensor_contract == "auto" and _native_lw(identity):
+    if tensor_contract == "auto" and _native_lw(identity, effective_config):
         tensor_contract = _lw_contract(identity, effective_config)
     if not _matches_tensor_contract(tensor_contract, identity, effective_config):
         raise PolicyExportEvidenceError("approved tensor contract does not match runner")
     evaluation_references = _evaluation_references(
-        evaluation_result_paths,
+        evaluation_result_paths, tensor_contract=tensor_contract,
         identity=identity, identity_reference=identity_reference, config_reference=effective_reference,
         task=identity["task"],
         run_id=identity["run_id"],
@@ -693,6 +706,7 @@ def validate_checkpoint_selection(
         raise PolicyExportEvidenceError("selection evaluation references are missing")
     evaluations = _evaluation_references(
         [Path(item.get("path", "")) for item in evaluation_values if isinstance(item, dict)],
+        tensor_contract=receipt["tensor_contract"],
         identity=identity, identity_reference=identity_reference, config_reference=config_reference,
         task=identity["task"],
         run_id=identity["run_id"],
@@ -779,9 +793,9 @@ def preflight_export(
         "reset_contract": reset_contract,
         "actor_input_order": tensor_contract["actor_input_order"],
     }
-    from algorithm_profiles import lw_task
+    from algorithm_profiles import lw_motion_task, native_lw_task
 
-    if lw_task(task) and not _native_lw(selection["run_identity"]["document"]):
+    if native_lw_task(task) and "input_width" not in tensor_contract:
         raise PolicyExportEvidenceError("historical LW exports are read-only")
     if any(tensor_contract.get(k) != v for k, v in supplied_contract.items()):
         raise PolicyExportEvidenceError("export tensor contract differs from selection")
@@ -814,7 +828,9 @@ def preflight_export(
         or max_abs_action_error < 0
     ):
         raise PolicyExportEvidenceError("max_abs_action_error must be finite and non-negative")
-    if lw_task(task) and max_abs_action_error > 1e-5:
+    if lw_motion_task(task) and (num_envs != 1 or onnx_export_profile != "static_batch_1_opset18"):
+        raise PolicyExportEvidenceError("LW motion requires one environment and static_batch_1_opset18")
+    if native_lw_task(task) and max_abs_action_error > 1e-5:
         raise PolicyExportEvidenceError("LW parity tolerance must be at most 1e-5")
     if seed != selection["run_identity"]["document"]["seed"]:
         raise PolicyExportEvidenceError("export seed does not match run identity")
@@ -1197,6 +1213,10 @@ def _validate_lw_export(receipt, selection):
     graph = receipt["onnx_export"]
     limit = contract["max_abs_action_error"]
     width, actions = tensor["input_width"], tensor["output_width"]
+    if receipt["version"] == 6 and (
+            contract["num_envs"] != 1 or inputs["onnx_export_contract"]["profile"] != "static_batch_1_opset18"
+            or (width, actions) != (590, 10)):
+        raise ValueError("motion export requires a single [1,590] to [1,10] actor")
     if (receipt["export"]["algorithm"] != identity["algorithm"]
             or receipt["export"]["physics"] != physics
             or Path(inputs["checkpoint"]["path"]).parent != Path(config["log_directory"])
@@ -1228,7 +1248,7 @@ def bound_artifact(reference, kind, checkpoint, identity_ref, config_ref):
     bundle = validate_export_bundle(path)
     document = bundle["document"]
     inputs = document["inputs"]
-    if (document["version"] != 5 or _ref(bundle["receipt"]) != reference
+    if (document["version"] not in (5, 6) or _ref(bundle["receipt"]) != reference
             or _ref(inputs["checkpoint"]) != checkpoint or _ref(inputs["run_identity"]) != identity_ref
             or _ref(inputs["effective_config"]) != config_ref):
         raise PolicyExportEvidenceError("LW export does not match the evaluation inputs")
@@ -1245,10 +1265,10 @@ def validate_export_bundle(
     version = receipt.get("version")
     if (
         type(version) is not int
-        or version not in (4, 5)
+        or version not in (4, 5, 6)
         or receipt.get("status") != "completed"
     ):
-        raise PolicyExportEvidenceError("completed version-4 or version-5 export receipt required")
+        raise PolicyExportEvidenceError("completed version-4, version-5 or version-6 export receipt required")
     export = receipt.get("export")
     inputs = receipt.get("inputs")
     outputs = receipt.get("outputs")
@@ -1283,13 +1303,18 @@ def validate_export_bundle(
         raise PolicyExportEvidenceError("export effective config differs from selection")
     if inputs.get("tensor_contract") != selection["tensor_contract"]:
         raise PolicyExportEvidenceError("export tensor contract differs from selection")
-    if _native_lw(selection["run_identity"]["document"]) != (version == 5):
-        raise PolicyExportEvidenceError("LW Native export requires version 5")
+    from algorithm_profiles import lw_motion_task
+
+    expected = 4
+    if "input_width" in selection["tensor_contract"]:
+        expected = 6 if lw_motion_task(task) else 5
+    if version != expected:
+        raise PolicyExportEvidenceError(f"selected policy requires export version {expected}")
     onnx_export_contract = _validate_receipt_onnx_contract(inputs.get("onnx_export_contract"))
     _validate_onnx_export_evidence(receipt.get("onnx_export"), contract=onnx_export_contract)
     parity_contract = _validate_parity_contract(inputs.get("parity_contract"))
     _validate_parity(receipt.get("parity"), contract=parity_contract)
-    if version == 5:
+    if version in (5, 6):
         try:
             _validate_lw_export(receipt, selection)
         except (ValueError, OSError, KeyError, TypeError, IndexError) as exc:

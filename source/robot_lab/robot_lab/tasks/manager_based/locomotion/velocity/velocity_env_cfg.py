@@ -28,6 +28,8 @@ from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 import robot_lab.tasks.manager_based.locomotion.velocity.mdp as mdp
 from robot_lab.sim import RobotLabPhysicsCfg
+from robot_lab.sim.lw_ground import configure_lw_visuals
+from robot_lab.sim.lw_materials import RandomizeLWMaterial
 
 ##
 # Pre-defined configs
@@ -418,7 +420,12 @@ class EventCfg:
 
 @configclass
 class LWEventCfg(EventCfg):
-    """Only LW velocity tasks opt into per-episode native actuator delays."""
+    """Limit the material selection and per-episode actuator delays to LW tasks."""
+
+    def __post_init__(self):
+        term = self.randomize_rigid_body_material
+        if term is not None and term.func is mdp.randomize_rigid_body_material:
+            self.randomize_rigid_body_material = term.replace(func=RandomizeLWMaterial)
 
     randomize_actuator_delays: EventTerm = EventTerm(
         func=mdp.randomize_lw_actuator_delays,
@@ -801,6 +808,8 @@ class LocomotionVelocityRoughEnvCfg(ManagerBasedRLEnvCfg):
 
     def __post_init__(self):
         """Post initialization."""
+        if isinstance(self.events, LWEventCfg):
+            configure_lw_visuals(self.scene, self.sim)
         # Position-controlled leg joints define the standing pose of a wheeled robot.
         leg_joints = getattr(self, "joint_names_without_wheels", None) or getattr(self, "leg_joint_names", None)
         if leg_joints and self.rewards.stand_still is not None:

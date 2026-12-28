@@ -22,13 +22,13 @@ def robot_anchor_ori_w(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
 def robot_anchor_lin_vel_w(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
     command: MotionCommand = env.command_manager.get_term(command_name)
 
-    return command.robot_anchor_vel_w[:, :3].view(env.num_envs, -1)
+    return command.robot_anchor_lin_vel_w.view(env.num_envs, -1)
 
 
 def robot_anchor_ang_vel_w(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
     command: MotionCommand = env.command_manager.get_term(command_name)
 
-    return command.robot_anchor_vel_w[:, 3:6].view(env.num_envs, -1)
+    return command.robot_anchor_ang_vel_w.view(env.num_envs, -1)
 
 
 def robot_body_pos_b(env: ManagerBasedEnv, command_name: str) -> torch.Tensor:
@@ -93,6 +93,6 @@ def joint_pos_rel_without_wheel(
     # extract the used quantities (to enable type-hinting)
     asset: Articulation = env.scene[asset_cfg.name]
     # Both selectors use asset indices. Mask before selecting/reordering columns.
-    joint_pos_rel = asset.data.joint_pos - asset.data.default_joint_pos
+    joint_pos_rel = asset.data.joint_pos.torch - asset.data.default_joint_pos.torch
     joint_pos_rel[:, wheel_asset_cfg.joint_ids] = 0
     return joint_pos_rel[:, asset_cfg.joint_ids]

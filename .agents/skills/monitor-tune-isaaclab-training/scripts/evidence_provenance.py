@@ -120,13 +120,23 @@ def require_object(reference: dict, root: Path, kind: str) -> dict:
     return value
 
 
-def evaluator_paths(*, native_lw=False, deployment=False, video=False):
+def evaluator_paths(*, native_lw=False, deployment=False, video=False, motion=False, legacy_motion=False):
     parent = Path("scripts/reinforcement_learning/rsl_rl")
     skill = Path(".agents/skills/monitor-tune-isaaclab-training")
     files = [parent / name for name in ("evaluate_policy.py", "policy_evaluation_evidence.py",
                                         "policy_evaluation_telemetry.py", "cli_args.py")]
     files += [skill / "scripts" / name for name in ("evidence_provenance.py", "capture_run_identity.py",
                                                    "capture_effective_training_config.py", "run_evaluation_batch.py")]
+    if motion:
+        if not legacy_motion:
+            # One complete snapshot for export and mixed Native/JIT/ONNX/video batches.
+            video = True
+            files.append(parent / "evaluation/motion_contracts.py")
+        native_lw = True
+        files += [parent / "evaluation" / name for name in ("motion.py", "motion_telemetry.py")]
+        files.append(parent / "diagnose_motion_policy_symmetry.py")
+        mdp = Path("source/robot_lab/robot_lab/tasks/manager_based/beyondmimic/mdp")
+        files += [mdp / name for name in ("motion_data.py", "commands.py", "symmetry.py")]
     if native_lw:
         files += [parent / "evaluation" / f"{name}.py" for name in
                   ("__init__", "commands", "diagnostics", "native", "policy", "telemetry", "velocity")]
@@ -161,6 +171,8 @@ def capture_evaluator_source(root: Path, repo: Path, files: list[Path]) -> dict:
         version = 3
     if any(item["path"].endswith("/evaluation/video.py") for item in captured):
         version = 4
+    if any(item["path"].endswith("/evaluation/motion.py") for item in captured):
+        version = 6 if any(item["path"].endswith("/evaluation/motion_contracts.py") for item in captured) else 5
     return store_object(root, "source", {"version": version, "repository_root": str(repo), "head": before, "files": captured})
 
 
@@ -196,9 +208,12 @@ def validate_provenance(identity: dict, config_ref: dict, scenario_ref: dict, co
 
 def validate_evaluator_source(identity, reference, *, live=False, deployment=False):
     source = require_object(reference, run_root(identity), "source")
-    if deployment and source.get("version") != 3:
-        raise ValueError("LW deployment requires version 3 evaluator source")
-    if source.get("version") not in (1, 2, 3, 4) or source.get("repository_root") != identity["source"]["repository_root"]:
+    from algorithm_profiles import lw_task, lw_motion_task
+
+    expected = 6 if lw_motion_task(identity["task"]) else 3
+    if deployment and source.get("version") != expected:
+        raise ValueError(f"LW deployment requires version {expected} evaluator source")
+    if source.get("version") not in (1, 2, 3, 4, 5, 6) or source.get("repository_root") != identity["source"]["repository_root"]:
         raise ValueError("evaluator source scope mismatch")
     if not re.fullmatch(r"[0-9a-f]{40}", source.get("head", "")) or not source.get("files"):
         raise ValueError("evaluator source missing")
@@ -215,7 +230,14 @@ def validate_evaluator_source(identity, reference, *, live=False, deployment=Fal
             safe_path(path)
             if digest(path.read_bytes()) != entry["sha256"]:
                 raise ValueError(f"live evaluator source drift: {relative}")
-    from algorithm_profiles import lw_task
+    if source["version"] in (5, 6) or (live and lw_motion_task(identity["task"])):
+        if source["version"] not in (5, 6) or not lw_motion_task(identity["task"]):
+            raise ValueError("native LW motion requires version 5 or 6 evaluator source")
+        if live and source["version"] != 6:
+            raise ValueError("version 5 motion source is read-only")
+        files = evaluator_paths(motion=True, legacy_motion=source["version"] == 5)
+        if not {str(p) for p in files} <= seen:
+            raise ValueError("missing required LW motion evaluator source files")
     if source["version"] in (2, 3, 4) or (live and lw_task(identity["task"])):
         if source["version"] not in (2, 3, 4) or not lw_task(identity["task"]):
             raise ValueError("LW evaluation requires version 2, 3 or 4 evaluator source")

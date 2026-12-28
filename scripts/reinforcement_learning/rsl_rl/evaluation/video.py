@@ -28,16 +28,15 @@ def configure_viewer(sim):
     from isaaclab.visualizers.visualizer_cfg import VisualizerCfg, WindowCfg
     from isaaclab_newton.physics import NewtonCfg
     from isaaclab_visualizers.newton import NewtonGLBackendCfg
+    from robot_lab.sim.lw_ground import BACKGROUND_COLOR
 
-    newton = isinstance(sim.physics, NewtonCfg)
-    viewer = NewtonGLBackendCfg(show_collision=newton)
-    sim.visualizer_cfgs = [VisualizerCfg(backend=viewer, headless=True, window=WindowCfg(size=SIZE))]
+    viewer = NewtonGLBackendCfg(show_collision=False)
+    sim.visualizer_cfgs = [
+        VisualizerCfg(backend=viewer, headless=True, background_color=BACKGROUND_COLOR, window=WindowCfg(size=SIZE))
+    ]
     sim.default_visualizer_cfg = None
-    if newton:
-        # Keep the same shape table as headless LW. Otherwise enabling GL adds
-        # visual-only entries to body_shapes, changing ROA material bindings.
-        # Newton draws the existing link collision geometry in this mode.
-        sim.physics.load_visual_shapes = False
+    if isinstance(sim.physics, NewtonCfg):
+        sim.physics.load_visual_shapes = True
 
 
 def video_metadata(offset, fps, frames, sha256):
@@ -84,8 +83,10 @@ def inspect_video(path, offset, fps, frames):
 class FollowVideo:
     """Attach only for the measured rollout. No warm-up step, extra reset or frame backlog."""
 
-    def __init__(self, raw, path, offset, duration):
-        self.recorder = raw.recorder_manager.get_term("transition")
+    def __init__(self, raw, path, offset, duration, *, recorder="transition"):
+        if recorder not in ("transition", "tracking"):
+            raise ValueError("unexpected LW video recorder")
+        self.recorder = raw.recorder_manager.get_term(recorder)
         self.sim = raw.sim
         self.path = Path(path)
         self.offset = check_offset(offset)

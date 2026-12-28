@@ -24,8 +24,9 @@ class TaskRegistryTests(unittest.TestCase):
         self.assertEqual([plugin.value for plugin in plugins], ["robot_lab.tasks"])
         load_external_tasks()
         specs = {task: spec for task, spec in gym.registry.items() if task.startswith("RobotLab-")}
-        self.assertEqual(len(specs), 95)
-        self.assertEqual(sum("-LW-" in task for task in specs), 45)
+        self.assertEqual(len(specs), 94)
+        self.assertEqual(sum("-LW-" in task for task in specs), 44)
+        self.assertNotIn("RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-dynamic-v0", specs)
         for task, spec in specs.items():
             with self.subTest(task=task):
                 self.assertTrue(spec.kwargs["env_cfg_entry_point"].startswith("robot_lab.tasks."))

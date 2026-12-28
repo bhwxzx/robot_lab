@@ -61,7 +61,7 @@ parser.add_argument("--num_envs", type=int, default=16)
 parser.add_argument("--seed", type=int, required=True)
 parser.add_argument("--require_idle_gpu", action="store_true")
 cli_args.add_rsl_rl_args(parser)
-lw_native = cli_args.lw_evaluation_args(parser, sys.argv[1:])
+lw_native = cli_args.lw_evaluation_args(parser, sys.argv[1:], include_motion=True)
 if "-h" in ORIGINAL_ARGV or "--help" in ORIGINAL_ARGV:
     parser.print_help()
     raise SystemExit(0)

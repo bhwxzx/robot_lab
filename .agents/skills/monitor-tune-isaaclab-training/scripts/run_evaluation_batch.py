@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from algorithm_profiles import check_lw_identity, lw_task, require_lw_runtime
+from algorithm_profiles import check_lw_identity, lw_motion_task, native_lw_task, require_lw_runtime
 from capture_effective_training_config import (_parse_yaml, _required_scalar, load_and_validate_effective_config,
                                                lw_replay_options)
 from capture_run_identity import validate_run_identity
@@ -37,8 +37,12 @@ def case_artifact(contract, case):
     from policy_export_evidence import bound_artifact
 
     check_deployment_controller(case["scenario"]["scenario_overrides"])
-    artifact, _ = bound_artifact(case.get("export_receipt"), kind, contract["checkpoint"],
+    artifact, inputs = bound_artifact(case.get("export_receipt"), kind, contract["checkpoint"],
                                  contract["run_identity"], contract["effective_config"])
+    options = case["scenario"]["scenario_overrides"]
+    if ("evaluation.motion_mode" in options
+            and inputs["tensor_contract"]["motion_file"]["sha256"] != options["evaluation.motion_sha256"]):
+        raise ValueError("motion scenario and export references differ")
     return artifact
 
 
@@ -59,7 +63,8 @@ def validate_contract(contract: dict) -> dict:
     require_source_path(Path(contract["effective_config"]["path"]), run_root(identity), "config")
     load_and_validate_effective_config(Path(contract["effective_config"]["path"]), expected_sha256=contract["effective_config"]["sha256"], run_identity=identity)
     checkpoint = contract["checkpoint"]
-    native = lw_task(identity["task"])
+    native = native_lw_task(identity["task"])
+    motion = lw_motion_task(identity["task"])
     if native:
         _, algorithm = check_lw_identity(identity)
         if ":" in identity["algorithm"]:
@@ -88,7 +93,12 @@ def validate_contract(contract: dict) -> dict:
         seen.add(case["attempt_id"])
         validate_scenario_contract(case["scenario"])
         options = case["scenario"]["scenario_overrides"]
-        if native:
+        if motion:
+            from policy_evaluation_telemetry import check_motion_scenario
+
+            check_motion_scenario(case["scenario"])
+            case_artifact(contract, case)
+        elif native:
             case_artifact(contract, case)
             if "evaluation.motion_mode" in options:
                 raise ValueError("LW Native requires velocity cases")
@@ -140,7 +150,7 @@ def evaluation_argv(contract: dict, identity: dict, case: dict, paths: dict, sce
     training_args, _ = parser.parse_known_args(identity["training"]["command"])
     if training_args.agent is not None:
         command.extend(["--agent", training_args.agent])
-    if lw_task(identity["task"]) and identity["runner"] not in {"OnPolicyRunnerAmp", "OnPolicyRunnerAmpROA"}:
+    if native_lw_task(identity["task"]) and identity["runner"] not in {"OnPolicyRunnerAmp", "OnPolicyRunnerAmpROA"}:
         _, physics, overrides = lw_replay_options(identity, read_reference(contract["effective_config"]))
         command.extend(["--physics", physics, *overrides])
         command.insert(1, "-B")
@@ -205,7 +215,7 @@ def run_batch(contract: dict, *, execute=run_process) -> dict:
     identity = validate_contract(contract)
     if Path(identity["source"]["repository_root"]) != REPO_ROOT:
         raise ValueError("batch runner must execute in the context repository")
-    if lw_task(identity["task"]):
+    if native_lw_task(identity["task"]):
         require_lw_runtime()
     elif os.environ.get("CONDA_DEFAULT_ENV") != "isaacsim-5.1":
         raise ValueError("run with conda run -n isaacsim-5.1")
@@ -216,7 +226,8 @@ def run_batch(contract: dict, *, execute=run_process) -> dict:
     deploy = any(case.get("artifact_kind", "native") != "native" for case in contract["cases"])
     video = any(case["video"] for case in contract["cases"])
     source_files = [REPO_ROOT / name for name in evaluator_paths(
-        native_lw=lw_task(identity["task"]), deployment=deploy, video=video)]
+        native_lw=native_lw_task(identity["task"]), deployment=deploy, video=video,
+        motion=lw_motion_task(identity["task"]))]
     source = capture_evaluator_source(root, REPO_ROOT, source_files)
     # Persist exact finite inputs before starting any process.
     contract_ref = write_bytes(directory / "contract.json", encode(contract))

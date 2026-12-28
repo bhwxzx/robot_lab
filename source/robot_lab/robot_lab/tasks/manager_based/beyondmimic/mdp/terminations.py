@@ -10,7 +10,6 @@ import isaaclab.utils.math as math_utils
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
-from isaaclab.assets import Articulation, RigidObject
 from isaaclab.managers import SceneEntityCfg
 
 from robot_lab.tasks.manager_based.beyondmimic.mdp.commands import MotionCommand
@@ -29,7 +28,7 @@ def thigh_shank_ground_contact(
     """
     if not math.isfinite(threshold) or threshold <= 0.0:
         raise ValueError("Ground contact termination requires a finite, positive force threshold.")
-    forces = env.scene[sensor_cfg.name].data.net_forces_w_history
+    forces = env.scene[sensor_cfg.name].data.net_normal_forces_w_history.torch
     if forces.ndim != 4 or forces.shape[1] < env.cfg.decimation:
         raise RuntimeError("Ground contact termination requires a full control-step contact history.")
     contact = torch.linalg.vector_norm(forces[:, :, sensor_cfg.body_ids], dim=-1) > threshold
@@ -49,12 +48,12 @@ def bad_anchor_pos_z_only(env: ManagerBasedRLEnv, command_name: str, threshold: 
 def bad_anchor_ori(
     env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg, command_name: str, threshold: float
 ) -> torch.Tensor:
-    asset: RigidObject | Articulation = env.scene[asset_cfg.name]
-
     command: MotionCommand = env.command_manager.get_term(command_name)
-    motion_projected_gravity_b = math_utils.quat_apply_inverse(command.anchor_quat_w, asset.data.GRAVITY_VEC_W)
+    gravity = command.anchor_quat_w.new_tensor(env.cfg.sim.gravity)
+    gravity = torch.nn.functional.normalize(gravity, dim=0).expand_as(command.anchor_pos_w)
+    motion_projected_gravity_b = math_utils.quat_apply_inverse(command.anchor_quat_w, gravity)
 
-    robot_projected_gravity_b = math_utils.quat_apply_inverse(command.robot_anchor_quat_w, asset.data.GRAVITY_VEC_W)
+    robot_projected_gravity_b = math_utils.quat_apply_inverse(command.robot_anchor_quat_w, gravity)
 
     return (motion_projected_gravity_b[:, 2] - robot_projected_gravity_b[:, 2]).abs() > threshold
 

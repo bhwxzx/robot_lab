@@ -41,13 +41,72 @@ all completed, failed and not-run cases in one manifest; recommendations and
 optional plot/video links belong in its report. Avoid parallel `summary.json` or
 per-case prose. Training log summaries remain separate machine evidence when needed.
 
+## LW Native motion evaluation
+
+On Isaac Lab 3.1, the exact tracking task IDs are
+`RobotLab-Isaac-BeyondMimic-Flat-LW-leg-v0` and
+`RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0`. Use the native Python
+interpreter and the same immutable batch layout as LW velocity. Require a
+version 2 training context, both effective YAML files, OnPolicyRunner/PPO and
+the RSL-RL 6.x actor from that run. Motion evaluator source v6 includes
+the motion reader, command, mirror map, deployment contract, exporters,
+artifact loader, video recorder and diagnostics. A mixed batch shares one
+source snapshot. Read v5 source snapshots only for prior Native telemetry.
+
+Use one environment, an empty command schedule and telemetry stride 1.
+Choose one explicit scenario mode and bind
+`evaluation.motion_sha256` to the actual 50 Hz NPZ. Its sibling conversion
+manifest supplies joint and body ordering and is also hashed.
+
+| `evaluation.motion_mode` | Start | Randomization |
+|---|---|---|
+| `nominal_start` | Frame zero | No noise, delays or reset and startup randomization |
+| `randomized_start` | Frame zero | Training defaults |
+| `randomized_phase` | Adaptive reference sampling | Training defaults |
+
+`evaluation.motion_action_mode` defaults to `mean`. Use `sample` only for the
+Native frozen Gaussian policy. Record the learned parameter, clamped standard
+deviation, actor input, mean, selected action and action applied by the
+environment. Replaying the mean verifies the network on the realized noisy
+observations. It does not reproduce a random draw.
+
+For `artifact_kind` of `jit` or `onnx`, include the exact path and SHA-256 in
+`export_receipt` for the [v6 motion export](policy-export.md#lw-motion-on-isaac-lab-31).
+Keep the checkpoint as the Native reference. The artifact drives the environment.
+Record `native_action`, `policy_action`, their signed difference (artifact minus
+Native) and the maximum absolute error for each step. Check the maximum against
+the receipt limit, at most 1e-5. Compare closed-loop behavior separately from
+same-input parity. Mixed batches support side-by-side inspection. Keep advisory
+comparisons homogeneous in artifact kind.
+
+Set `video` to true only with idle CUDA and the environment-zero robot follow
+camera. Verify a short Native recording visually before expanding coverage.
+Capture 640 × 384 H.264 at 50 FPS with headless Newton GL. Frame zero corresponds
+to control transition zero. The tracking recorder captures the robot root after
+physics and before reset. Verify each frame index, file hash and duration.
+Newton displays collision geometry. Record any missing natural reset coverage.
+
+Control records use XYZW and the public LW joint order. Capture the terminal
+state after physics and before automatic reset. The optional inclusive
+`evaluation.motion_physics_window` (for example `[0, 169]`) records four
+5 ms samples per selected control step after the articulation and contacts
+refresh. The fourth sample must match the control endpoint. Contact signals
+contain net normal forces. Self-contact isolation and landing pulls require
+separate instrumentation and are rejected by this route.
+
+Report full successes only for continuous frame-zero episodes reaching the
+last frame without another termination. Report random-phase completions and
+the final censored segment separately. Exclude synthetic migration fixtures
+from policy selection, training assessments and the tuning evidence store.
+
 ## LW Native evaluation
 
 On the Isaac Lab 3.1 branch set
 `PYTHON=/home/young/miniconda3/envs/isaaclab-3.1/bin/python` on the workstation,
 or use the Python 3.12 executable from an isolated project environment. The
-original BeyondMimic route still requires its matching legacy branch and
-interpreter. Sim2Sim reports are independent.
+legacy BeyondMimic checkpoints remain on their matching branch and interpreter.
+See [LW Native motion evaluation](#lw-native-motion-evaluation) for the three
+3.1 tracking tasks. Sim2Sim reports are independent.
 
 Use the registered LW velocity training ID without `-Play-`. Declare the
 training library as `rsl_rl` and supply the actual class names. The identity
@@ -355,7 +414,7 @@ Checkpoint selection receipts and export artifacts use their own immutable
 directories. Create a selection receipt only after explicit user choice. The
 exporter writes only below its private `.attempt/`, publishes JIT and ONNX with
 non-overwriting hard links, and publishes `receipt.json` last. LW velocity
-on Isaac Lab 3.1 uses v5. Complete v4 export bundles remain readable. The
+on Isaac Lab 3.1 uses v5. LW motion uses v6. Complete v4 bundles remain readable. The
 export validator rejects v3 receipts. Evaluation results v3 with telemetry
 v4 are a separate schema and remain supported.
 See [`policy-export.md`](policy-export.md) for the complete source, parity, and

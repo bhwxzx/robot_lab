@@ -346,6 +346,14 @@ class PolicyExportEvidenceTests(unittest.TestCase):
             },
         }
 
+    def test_motion_generation_uses_agent_snapshot(self):
+        identity = dict(task="RobotLab-Isaac-BeyondMimic-Flat-LW-leg-v0", runner="OnPolicyRunner", algorithm="PPO")
+        old = dict(source_files={"agent": dict(content_utf8="policy: {class_name: ActorCritic}\n")})
+        current = dict(source_files={"agent": dict(content_utf8="actor: {class_name: MLPModel}\ncritic: {}\n")})
+        self.assertFalse(EXPORT._native_lw(identity, old))
+        self.assertTrue(EXPORT._native_lw(identity, current))
+        self.assertTrue(EXPORT._matches_tensor_contract(EXPORT.expected_tensor_contract("OnPolicyRunner"), identity, old))
+
     def test_command_amp_history_contract_and_legacy_exports(self) -> None:
         identity = {"runner": "OnPolicyRunnerAmp", "algorithm": "CommandConditionedAMPPPO"}
         legacy = EXPORT.expected_tensor_contract(identity["runner"])

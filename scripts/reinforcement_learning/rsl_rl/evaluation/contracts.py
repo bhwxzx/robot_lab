@@ -23,7 +23,11 @@ def _channel(value, joint):
     return value
 
 
-def _contract(task, algorithm, agent, policy, actions, init, dt, decimation):
+def _contract(task, algorithm, agent, policy, actions, init, dt, decimation, motion=None):
+    if motion is not None:
+        from .motion_contracts import motion_contract
+
+        return motion_contract(task, algorithm, agent, policy, actions, init, dt, decimation, motion)
     teacher = "-teacher-" in task
     role = "student" if algorithm == "Distillation" else "actor"
     model = agent[role]
@@ -91,13 +95,14 @@ def live_contract(task, cfg, agent):
 
     return _contract(task, agent.algorithm.class_name.split(":")[-1].split(".")[-1], to_dict(agent),
                      to_dict(cfg.observations.policy), to_dict(cfg.actions), to_dict(cfg.scene.robot.init_state),
-                     cfg.sim.dt, cfg.decimation)
+                     cfg.sim.dt, cfg.decimation,
+                     to_dict(cfg.commands.motion) if hasattr(cfg.commands, "motion") else None)
 
 
 def saved_contract(identity, config):
     """Read ordered fields, including python/tuple tags, without constructing tagged classes."""
     import yaml
-    from algorithm_profiles import check_lw_identity
+    from algorithm_profiles import check_lw_identity, lw_motion_task
     from capture_effective_training_config import _mapping_items, _path_node, _scalar_value
 
     _, algorithm = check_lw_identity(identity)
@@ -118,7 +123,8 @@ def saved_contract(identity, config):
         return plain(_path_node(env, tuple(path.split(".")), label="deployment"))
 
     return _contract(identity["task"], algorithm, plain(root("agent")), field("observations.policy"),
-                     field("actions"), field("scene.robot.init_state"), field("sim.dt"), field("decimation"))
+                     field("actions"), field("scene.robot.init_state"), field("sim.dt"), field("decimation"),
+                     field("commands.motion") if lw_motion_task(identity["task"]) else None)
 
 
 def check_runtime(contract, env, obs):

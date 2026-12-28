@@ -1,7 +1,8 @@
-python scripts/reinforcement_learning/rsl_rl/train.py \
-    --task=RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0 \
-    --log_project_name=LW_leg_locomotion_ppo \
-    --logger=wandb \
-    --num_envs=4096 \
-    --headless \
-    # --resume \
+#!/usr/bin/env bash
+set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/lw_train_args.sh"
+
+lw_parse_train_args normal-ppo "--terrain Flat|Rough" "$@"
+(( ${#lw_extra[@]} == 0 )) || lw_usage_error "Unknown option ${lw_extra[0]}"
+lw_exec_train "RobotLab-Isaac-Velocity-${lw_terrain}-LW-${lw_type}-normal-ppo-v0" \
+    "LW_${lw_type}_locomotion_ppo"

@@ -3,13 +3,14 @@
 Selection/export/archive validators accept both legacy v1 identity/config paths and
 new content-addressed v2 provenance through `evidence_provenance.require_source_path`.
 Closed-loop result v3/gzip bundles are fully revalidated alongside legacy v2 bundles.
-LW velocity exports on Isaac Lab 3.1 use v5 in the existing lifecycle directories.
+LW velocity exports on Isaac Lab 3.1 use v5 and LW motion exports use v6.
 Completed v4 export bundles remain readable. Export receipt v3 is retired.
 
 
 ## Contents
 
 - [Prepare evidence paths](#prepare-evidence-paths)
+- [LW motion on Isaac Lab 3.1](#lw-motion-on-isaac-lab-31)
 - [Record the user selection](#record-the-user-selection)
 - [BeyondMimic export and archive](#beyondmimic-export-and-archive)
 - [GPU headroom and training overlap](#gpu-headroom-and-training-overlap)
@@ -81,6 +82,43 @@ Use [LW evaluation](evidence-layout.md#lw-native-evaluation) to test the
 export in closed loop. A synthetic acceptance receipt cannot stand in for
 a user selection or authorize an archive or hardware deployment.
 
+## LW motion on Isaac Lab 3.1
+
+Use the three [registered LW tracking tasks](evidence-layout.md#lw-native-motion-evaluation).
+Require an explicit user selection with a stable checkpoint, v2 context and
+effective configuration, and complete Native mean evaluation for the same
+reference, physics, run and checkpoint. Keep deployment results out of the
+selection inputs. Use `--tensor-contract-json auto` and review the generated
+contract before export. Production receipts use v6 and bind the v6 source
+snapshot separately. Synthetic fixtures stay outside the policy evidence store.
+
+Run the export transaction with Python 3.12 in `isaaclab-3.1`, the recorded
+seed and physics, and the RSL-RL 6.x PPO actor. Use the following bounded
+settings for the migration check.
+
+```bash
+--history_contract flat_term_major_history --normalization_contract none \
+--reset_contract environment_history_reset --onnx_export_profile static_batch_1_opset18 \
+--num_envs 1 --parity_steps 32 --reset_step 16 --minimum_parity_samples 32 \
+--max_abs_action_error 1e-5 --require_idle_gpu
+```
+
+JIT and ONNX produce deterministic mean actions. The float32 input has shape
+`[1,590]`. Ten samples per term run oldest first. The slices are motion command
+`0:200`, anchor orientation `200:260`, base angular velocity `260:290`, relative
+joint position `290:390` with wheel angles masked, relative joint velocity
+`390:490`, and previous action `490:590`. The environment initializes history at
+reset. The output has shape `[1,10]`. The environment scales eight position
+channels by 0.25 and two wheel velocity channels by 1.0, applies default
+offsets and clips targets. Preserve the 50 Hz NPZ and conversion manifest
+hashes, body order and four 5 ms physics steps per control transition.
+
+Capture initial, pre-reset, post-reset and final inputs. Validate Native
+device against CPU and CPU against both reloaded artifacts. Closed-loop
+checks run each artifact on its own trajectory alongside a frozen Native
+reference on the same input. The export receipt grants no archive or
+hardware deployment authorization.
+
 ## Record the user selection
 
 Run `policy_export_evidence.py record-selection` only after the user explicitly
@@ -131,7 +169,7 @@ python3 .agents/skills/monitor-tune-isaaclab-training/scripts/policy_export_evid
 
 ## BeyondMimic export and archive
 
-Use the existing selection/export/archive validators for BeyondMimic. Resolve
+For the historical Kit workflow on its matching branch, use the legacy validators. Resolve
 the actual algorithm and runner from the saved `params/agent.yaml`; the verified
 LW Leg history10 run uses `PPO` / `OnPolicyRunner` and the `rsl-rl-ppo` profile.
 BeyondMimic names a task family, not an ROA history encoder or a new runner.
@@ -330,7 +368,7 @@ not deployment or hardware qualification.
 
 ## Export receipt and validation
 
-Both v4 and v5 bind the following fields.
+Receipts v4, v5 and v6 bind the following fields.
 
 - task, run, runner, checkpoint ID, and export ID;
 - complete run identity and effective-config reference/fingerprints;
@@ -344,8 +382,8 @@ Both v4 and v5 bind the following fields.
 Use `policy_export_evidence.py validate-export RECEIPT` before any downstream
 use. Missing receipt, source drift, hash mismatch, incomplete boundaries,
 parity failure, or a changed artifact invalidates the entire export.
-Keep complete historical LW v4 bundles read-only. BeyondMimic retains its
-legacy v4 path. LW velocity v5 is required for new artifact evaluations.
+Keep complete historical LW v4 bundles read-only. Use v5 for new LW velocity
+and v6 for new LW motion artifact evaluations.
 The validator rejects v3 export receipts.
 
 ## Archive gate

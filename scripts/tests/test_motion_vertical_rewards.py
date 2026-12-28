@@ -1,6 +1,6 @@
 """CPU tests for phase-gated takeoff velocity and flight height rewards.
 
-Run: conda run -n isaacsim-5.1 python -B scripts/tests/test_motion_vertical_rewards.py
+Run: conda run -n isaaclab-3.1 python -B scripts/tests/test_motion_vertical_rewards.py
 Execute production functions and the Wheel height reward configuration from their
 AST. Verify height tracking is registered only for Wheel; velocity stays optional.
 No Isaac Sim launch or user preference changes are needed.
@@ -71,13 +71,14 @@ CONFIG = {
 }
 # The velocity helper remains independent of task reward registration.
 VELOCITY_TEST_WEIGHT = -2.0
-HEIGHT_TEST_WEIGHT = 2.0
+# The restored wheel task retains the helper with a disabled weight.
+HEIGHT_TEST_WEIGHT = 0.0
 
 
 def make_env(frames, fps=50.0):
     count = len(frames)
     data = SimpleNamespace(
-        body_com_lin_vel_w=torch.full((count, 3, 3), 1000.0, dtype=torch.float64),
+        body_com_lin_vel_w=SimpleNamespace(torch=torch.full((count, 3, 3), 1000.0, dtype=torch.float64)),
         body_link_lin_vel_w=torch.full((count, 3, 3), -1000.0, dtype=torch.float64),
         body_com_pos_w=torch.full((count, 3, 3), 1000.0, dtype=torch.float64),
         root_lin_vel_b=torch.full((count, 3), -1000.0, dtype=torch.float64),
@@ -92,7 +93,7 @@ def make_env(frames, fps=50.0):
         robot_anchor_pos_w=torch.zeros(count, 3, dtype=torch.float64),
     )
     command.anchor_lin_vel_w[:, 2] = 2.26
-    data.body_com_lin_vel_w[:, 1, 2] = 2.26
+    data.body_com_lin_vel_w.torch[:, 1, 2] = 2.26
     env = SimpleNamespace(
         command_manager=SimpleNamespace(get_term=lambda name: {"motion": command}[name]),
         episode_length_buf=torch.arange(count) * 10000,
@@ -122,24 +123,24 @@ class MotionVerticalRewardTests(unittest.TestCase):
     def test_velocity_huber_has_quadratic_center_and_linear_tails(self):
         errors = torch.tensor([-5.0, -1.0, -0.5, 0.0, 0.5, 1.0, 5.0], dtype=torch.float64)
         env, command = make_env([63] * len(errors))
-        command.robot.data.body_com_lin_vel_w[:, 1, 2] = command.anchor_lin_vel_w[:, 2] + errors
+        command.robot.data.body_com_lin_vel_w.torch[:, 1, 2] = command.anchor_lin_vel_w[:, 2] + errors
         expected = torch.tensor([4.5, 0.5, 0.125, 0.0, 0.125, 0.5, 4.5], dtype=torch.float64)
         torch.testing.assert_close(reward(TERMS[0], env), expected)
         torch.testing.assert_close(VELOCITY_TEST_WEIGHT * reward(TERMS[0], env), VELOCITY_TEST_WEIGHT * expected)
 
     def test_velocity_normalizes_error_before_huber(self):
         env, command = make_env([63])
-        command.robot.data.body_com_lin_vel_w[:, 1, 2] += 2.0
+        command.robot.data.body_com_lin_vel_w.torch[:, 1, 2] += 2.0
         torch.testing.assert_close(reward(TERMS[0], env, velocity_scale=2.0), torch.tensor([0.5], dtype=torch.float64))
 
     def test_velocity_uses_selected_anchor_com_world_z_only(self):
         env, command = make_env([63, 63])
-        command.robot.data.body_com_lin_vel_w[1, 1, 2] += 1.0
+        command.robot.data.body_com_lin_vel_w.torch[1, 1, 2] += 1.0
         torch.testing.assert_close(reward(TERMS[0], env), torch.tensor([0.0, 0.5], dtype=torch.float64))
 
     def test_takeoff_window_includes_peak_and_smoothly_enters_and_exits(self):
         env, command = make_env([0, 54, 55, 56, 57, 63, 66, 67, 68, 100])
-        command.robot.data.body_com_lin_vel_w[:, 1, 2] += 1.0
+        command.robot.data.body_com_lin_vel_w.torch[:, 1, 2] += 1.0
         expected = torch.tensor([0.0, 0.0, 0.0, 0.25, 0.5, 0.5, 0.5, 0.25, 0.0, 0.0], dtype=torch.float64)
         torch.testing.assert_close(reward(TERMS[0], env), expected, atol=1e-6, rtol=1e-5)
 
@@ -172,8 +173,8 @@ class MotionVerticalRewardTests(unittest.TestCase):
         frames = [55, 56, 63, 67, 68, 75, 78, 84, 93, 95]
         env50, command50 = make_env(frames)
         env100, command100 = make_env([2 * frame for frame in frames], fps=100.0)
-        command50.robot.data.body_com_lin_vel_w[:, 1, 2] += 1.0
-        command100.robot.data.body_com_lin_vel_w[:, 1, 2] += 1.0
+        command50.robot.data.body_com_lin_vel_w.torch[:, 1, 2] += 1.0
+        command100.robot.data.body_com_lin_vel_w.torch[:, 1, 2] += 1.0
         env100.episode_length_buf = env50.episode_length_buf.flip(0)
         for name in TERMS:
             with self.subTest(term=name):
@@ -181,20 +182,20 @@ class MotionVerticalRewardTests(unittest.TestCase):
 
     def test_per_environment_reference_reset_and_rewards_do_not_modify_inputs(self):
         env, command = make_env([63, 63])
-        command.robot.data.body_com_lin_vel_w[:, 1, 2] += 1.0
+        command.robot.data.body_com_lin_vel_w.torch[:, 1, 2] += 1.0
         command.time_steps[1] = 0
         before = copy.deepcopy(command)
         torch.testing.assert_close(reward(TERMS[0], env), torch.tensor([0.5, 0.0], dtype=torch.float64))
         torch.testing.assert_close(reward(TERMS[1], env), torch.tensor([1.0, 0.0], dtype=torch.float64))
         torch.testing.assert_close(command.time_steps, before.time_steps)
-        torch.testing.assert_close(command.robot.data.body_com_lin_vel_w, before.robot.data.body_com_lin_vel_w)
+        torch.testing.assert_close(command.robot.data.body_com_lin_vel_w.torch, before.robot.data.body_com_lin_vel_w.torch)
         torch.testing.assert_close(command.robot_anchor_pos_w, before.robot_anchor_pos_w)
         torch.testing.assert_close(command.anchor_pos_w, before.anchor_pos_w)
 
     def test_velocity_gradient_does_not_saturate_for_large_errors(self):
         env, command = make_env([63] * 4)
         errors = torch.tensor([-2.0, -0.25, 0.25, 2.0], dtype=torch.float64, requires_grad=True)
-        command.robot.data.body_com_lin_vel_w[:, 1, 2] = command.anchor_lin_vel_w[:, 2] + errors
+        command.robot.data.body_com_lin_vel_w.torch[:, 1, 2] = command.anchor_lin_vel_w[:, 2] + errors
         (VELOCITY_TEST_WEIGHT * reward(TERMS[0], env)).sum().backward()
         torch.testing.assert_close(errors.grad, torch.tensor([2.0, 0.5, -0.5, -2.0], dtype=torch.float64))
 

@@ -147,6 +147,13 @@ def _validate_training_env(env) -> int:
         ):
             raise ValueError(f"LW symmetry requires the declared {group} observation/history layout.")
         group_cfg = getattr(env.cfg.observations, group)
+        if group == "policy" and (
+            group_cfg.history_length != history
+            or not group_cfg.flatten_history_dim
+            or group_cfg.history_order != "term"
+            or group_cfg.history_newest_first is not False
+        ):
+            raise ValueError("LW symmetry requires oldest-first, term-major policy history.")
         for name in ("joint_pos", "joint_vel"):
             selector = getattr(group_cfg, name).params["asset_cfg"]
             if tuple(selector.joint_names) != JOINT_NAMES or not selector.preserve_order:

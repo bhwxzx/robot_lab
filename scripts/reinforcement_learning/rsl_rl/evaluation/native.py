@@ -4,10 +4,21 @@
 import re
 from contextlib import contextmanager
 
+if __package__ == "evaluation":
+    from cli_args import is_lw_motion, is_lw_velocity
+else:
+    from ..cli_args import is_lw_motion, is_lw_velocity
+
 PHYSICS = ("ovphysx", "newton_mjwarp")
 
 
 def check_request(args, overrides):
+    if is_lw_motion(args.task) and (
+        not args.batch_id
+        or args.num_envs != 1 or args.telemetry_env_index != 0
+        or (args.allow_training_overlap and args.duration_steps > 2000)
+    ):
+        raise ValueError("LW BeyondMimic requires a bounded one-env batch")
     if args.no_video:
         if args.follow_robot_camera or getattr(args, "follow_camera_offset_json", None) or getattr(args, "video_path", None):
             raise ValueError("camera options conflict with --no_video")
@@ -24,7 +35,7 @@ def check_request(args, overrides):
         if receipt is not None:
             raise ValueError("Native evaluation cannot use an export receipt")
     elif args.artifact_kind not in ("jit", "onnx") or not receipt or not args.batch_id:
-        raise ValueError("LW JIT/ONNX evaluation requires a batch and a v5 export receipt")
+        raise ValueError("LW JIT/ONNX evaluation requires a batch and a matching export receipt")
     if "-Play-" in args.task or not re.fullmatch(r"cuda:\d+|cpu", args.device):
         raise ValueError("expected exact LW training task and device")
     if args.require_idle_gpu == args.allow_training_overlap:
@@ -61,7 +72,8 @@ def resolve_config(task, scenario, *, entry="rsl_rl_cfg_entry_point", overrides=
 
     import robot_lab.tasks  # noqa: F401
 
-    if (not task.startswith("RobotLab-Isaac-Velocity-") or "-LW-" not in task
+    motion = is_lw_motion(task)
+    if (not (is_lw_velocity(task) or motion)
             or "-Play-" in task or task not in gym.registry or entry not in gym.spec(task).kwargs):
         raise ValueError("expected exact registered LW training task and agent")
     selectors = [item.partition("=")[2] for item in overrides if item.startswith("physics=")]
@@ -75,7 +87,14 @@ def resolve_config(task, scenario, *, entry="rsl_rl_cfg_entry_point", overrides=
     cfg, agent = resolve_task_config(task, entry, play_mode=False, overrides=options)
     if hasattr(agent, "resolve_amp_policy"):
         agent.resolve_amp_policy()
+    if motion:
+        from .motion import check_motion_scenario
+
+        check_motion_scenario(scenario)
     for key, value in scenario["scenario_overrides"].items():
+        if motion:
+            # Apply the three bounded scenarios only after checking the training snapshot.
+            continue
         if key.startswith("evaluation."):
             if key not in {"evaluation.roa_mode", "evaluation.dwaq_mode", "evaluation.roa_sensor_delay_steps",
                            "evaluation.roa_foot_ground"}:
@@ -88,7 +107,10 @@ def resolve_config(task, scenario, *, entry="rsl_rl_cfg_entry_point", overrides=
     cfg.seed = agent.seed = scenario["seed"]
     cfg.sim.device = agent.device = device
     cfg.log_dir = None
-    cfg.commands.base_velocity.debug_vis = False
+    if motion:
+        cfg.commands.motion.debug_vis = False
+    else:
+        cfg.commands.base_velocity.debug_vis = False
     configure_rsl_rl_env_cfg(cfg, agent, inference=True)
     agent.validate()
     return cfg, agent
@@ -137,7 +159,10 @@ def evaluate_native(args, overrides, plan, publisher, argv):
     from pathlib import Path
     from capture_effective_training_config import capture_effective_config
     from evidence_provenance import read_reference
-    from .velocity import evaluate
+    if is_lw_motion(args.task):
+        from .motion import evaluate
+    else:
+        from .velocity import evaluate
 
     identity = read_reference({"path": plan.run_identity["path"], "sha256": plan.run_identity["file_sha256"]})
     config = (read_reference(plan.effective_config) if plan.effective_config else

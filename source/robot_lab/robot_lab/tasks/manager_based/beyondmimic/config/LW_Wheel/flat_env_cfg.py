@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2025 Ziqi Fan
 # SPDX-License-Identifier: Apache-2.0
 
-import os
+from importlib.resources import files
 
 from isaaclab.utils import configclass
 from isaaclab.managers import RewardTermCfg as RewTerm
@@ -90,10 +90,8 @@ class LWWheelBeyondMimicFlatEnvCfg(TrackingEnvCfg):
         # The USD groups exclude thigh/shank self-contact; the only other collider is the plane.
         if self.scene.terrain.terrain_type != "plane":
             raise ValueError("LW wheel ground-contact termination requires the robot-and-ground flat scene.")
-        self.scene.contact_forces.history_length = self.decimation
+        self.configure_lw_motion()
         # observations
-        self.observations.policy.history_length = 10
-        self.observations.policy.flatten_history_dim = True
         self.observations.policy.motion_anchor_pos_b = None
         self.observations.policy.base_lin_vel = None
         self.observations.policy.joint_pos.func = mdp.joint_pos_rel_without_wheel
@@ -232,8 +230,11 @@ class LWWheelBeyondMimicFlatEnvCfg(TrackingEnvCfg):
         # self.terminations.anchor_pos.params["threshold"] = 0.15
         self.terminations.ee_body_pos.params["body_names"] = ["right_foot_link", "left_foot_link"]
         # commands
-        self.commands.motion.initialize_reset_targets = True
-        self.commands.motion.motion_file = "source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt/wheel_to_leg/2026-10-23/wheel_to_leg_transform_50hz.npz"
+        self.commands.motion.motion_file = str(
+            files("robot_lab").joinpath(
+                "datasets/LW/motion_beyondmimic/se3_trajopt/wheel_to_leg/2026-10-23/wheel_to_leg_transform_50hz.npz"
+            )
+        )
         self.commands.motion.anchor_body_name = "base_link"
         self.commands.motion.body_names = [ # 需要追踪的连杆
             "base_link",

@@ -22,11 +22,21 @@ def is_lw_velocity(task: str) -> bool:
     return task.startswith("RobotLab-Isaac-Velocity-") and "-LW-" in task
 
 
-def lw_evaluation_args(parser, argv):
-    """Select the native parser before importing the Kit launcher or legacy runners."""
+def is_lw_motion(task: str) -> bool:
+    return task in {
+        "RobotLab-Isaac-BeyondMimic-Flat-LW-leg-v0",
+        "RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0",
+    }
+
+
+def lw_evaluation_args(parser, argv, *, include_motion=False):
+    """Register native options for velocity clients and opt-in motion evaluation."""
     probe = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     probe.add_argument("--task", default="")
-    if not is_lw_velocity(probe.parse_known_args(argv)[0].task):
+    task = probe.parse_known_args(argv)[0].task
+    if include_motion and task.startswith("RobotLab-Isaac-BeyondMimic-Flat-LW-") and not is_lw_motion(task):
+        parser.error("expected an exact registered LW BeyondMimic training ID")
+    if not (is_lw_velocity(task) or (include_motion and is_lw_motion(task))):
         return False
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--device", default="cuda:0")

@@ -2,74 +2,64 @@
 # Run in the isaaclab-3.1 environment. Each stage gets a fresh simulator process.
 set -euo pipefail
 
-usage() {
-    cat <<'USAGE'
-Usage: bash scripts/start_distil.sh [--type leg|wheel] [--physics ovphysx|newton_mjwarp]
-       [--stage all|teacher|student] [--resume] [--checkpoint FILE]
-       [--num_envs N] [--logger wandb|tensorboard]
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/lw_train_args.sh"
+lw_parse_train_args Distil "--type leg|wheel --stage all|teacher|student [--resume] [--checkpoint FILE]
+  all       Verify the teacher's final checkpoint before starting a new student.
+  teacher   Run only PPO. With --resume, teacher and all require a PPO checkpoint.
+  student   Supply a teacher checkpoint to start or --resume with a student checkpoint." "$@"
 
-Defaults are leg, ovphysx, all, wandb and the task's environment count.
-all       Train a teacher, verify its final checkpoint, then distil a new student.
-teacher   Run only PPO. With --resume, both teacher and all require a PPO checkpoint.
-student   Supply a teacher checkpoint to start or --resume with a student checkpoint.
-USAGE
-}
-
-fail() { printf 'start_distil.sh: %s\n' "$*" >&2; exit 2; }
-
-mode=leg
-physics=ovphysx
+mode=$lw_type
 stage=all
 checkpoint=
 resume=false
-logger=wandb
-num_envs=
+set -- "${lw_extra[@]}"
+declare -A stage_seen=()
 while (( $# )); do
-    case $1 in
-        -h|--help) usage; exit 0 ;;
-        --resume) resume=true; shift; continue ;;
-        --*=*) key=${1%%=*}; value=${1#*=}; shift ;;
-        --type|--physics|--stage|--checkpoint|--num_envs|--logger)
-            (( $# >= 2 )) || fail "Missing value for $1"
-            key=$1; value=$2; shift 2 ;;
-        *) fail "Unknown option $1" ;;
+    key=${1%%=*}
+    case "$key" in
+        --resume) [[ $1 == --resume ]] || lw_usage_error "Unexpected value for --resume"
+                  resume=true; shift; continue ;;
+        --stage|--checkpoint) ;;
+        *) lw_usage_error "Unknown option $1" ;;
     esac
-    [[ -n $value ]] || fail "Missing value for $key"
-    case $key in
-        --type) mode=$value ;;
-        --physics) physics=$value ;;
-        --stage) stage=$value ;;
-        --checkpoint) checkpoint=$value ;;
-        --num_envs) num_envs=$value ;;
-        --logger) logger=$value ;;
-        *) fail "Unknown option $key" ;;
-    esac
+    [[ ! -v stage_seen[$key] ]] || lw_usage_error "Duplicate option $key"
+    stage_seen[$key]=1
+    if [[ $1 == *=* ]]; then value=${1#*=}; else shift; value=${1:-}; fi
+    [[ -n $value && $value != --* ]] || lw_usage_error "Missing value for $key"
+    shift
+    if [[ $key == --stage ]]; then stage=$value; else checkpoint=$value; fi
 done
-[[ $mode == leg || $mode == wheel ]] || fail "Invalid --type"
-[[ $physics == ovphysx || $physics == newton_mjwarp ]] || fail "Invalid --physics"
-[[ $stage == all || $stage == teacher || $stage == student ]] || fail "Invalid --stage"
-[[ $logger == wandb || $logger == tensorboard ]] || fail "Invalid --logger"
-[[ -z $num_envs || $num_envs =~ ^[1-9][0-9]*$ ]] || fail "Invalid --num_envs"
+[[ $stage == all || $stage == teacher || $stage == student ]] || lw_usage_error "Invalid --stage"
 if [[ $stage == student || $resume == true ]]; then
-    [[ -f $checkpoint ]] || fail "An explicit local --checkpoint FILE is required"
+    [[ -f $checkpoint ]] || lw_usage_error "An explicit local --checkpoint FILE is required"
     checkpoint=$(realpath -e -- "$checkpoint")
 elif [[ -n $checkpoint ]]; then
-    fail "Use --resume for a PPO checkpoint or --stage student to distil it"
+    lw_usage_error "Use --resume for a PPO checkpoint or --stage student to distil it"
 fi
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 run_id=$(date +%Y-%m-%d_%H-%M-%S_%6N)
 teacher_dir="$PWD/logs/rsl_rl/LW_${mode}_rough_teacher/$run_id"
 student_dir="$PWD/logs/rsl_rl/LW_${mode}_rough_student/$run_id"
-[[ ! -e $teacher_dir && ! -e $student_dir ]] || fail "Run directory already exists"
+[[ ! -e $teacher_dir && ! -e $student_dir ]] || lw_usage_error "Run directory already exists"
 task="RobotLab-Isaac-Velocity-Rough-LW-$mode"
-common=(--run_timestamp "$run_id" --headless --logger "$logger" "physics=$physics")
-if [[ -n $num_envs ]]; then common+=(--num_envs "$num_envs"); fi
+common=(--run_timestamp "$run_id" "${lw_common[@]}")
 train=scripts/reinforcement_learning/rsl_rl/train.py
 # A KeyboardInterrupt can be suppressed by Isaac Lab. Never continue to the next stage on a signal.
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+
+if [[ $stage == all && ${#lw_dashboard[@]} -gt 0 ]]; then
+    # Keep one dashboard alive across both simulator processes. Closing the pipe
+    # releases only our worker, including on interrupts and failed handoffs.
+    exec {dashboard_fd}> >(export CUDA_VISIBLE_DEVICES=""; exec python -B scripts/reinforcement_learning/rsl_rl/tensorboard_utils.py \
+        "${lw_dashboard[@]}" "${teacher_dir%/*}" "${student_dir%/*}" >&2)
+    dashboard_pid=$!
+    trap 'exec {dashboard_fd}>&-; wait "$dashboard_pid" || true' EXIT
+else
+    common+=("${lw_dashboard[@]}")
+fi
 
 if [[ $stage != student ]]; then
     teacher_task="$task-teacher-v0"

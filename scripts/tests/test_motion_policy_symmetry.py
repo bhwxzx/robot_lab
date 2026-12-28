@@ -1,16 +1,13 @@
 """CPU tests for LW policy reflection and telemetry-history reconstruction.
 
-Run with isaacsim-5.1 Python -B. No simulator or training configuration imports.
-PPO interface tests use synthetic data and block optimizer updates.
+Run with isaaclab-3.1 Python -B. RSL-RL 6 symmetry tests use inference only.
 """
 
 from __future__ import annotations
 
 import ast
-import contextlib
 import copy
 import importlib.util
-import io
 import math
 from pathlib import Path
 import sys
@@ -197,7 +194,8 @@ def fake_training_env(with_wheels=False):
     for group in groups:
         terms = {name: SimpleNamespace(params={'asset_cfg': SimpleNamespace(
             joint_names=list(mirror.JOINT_NAMES), preserve_order=True)}) for name in ('joint_pos', 'joint_vel')}
-        observations[group] = SimpleNamespace(**terms)
+        observations[group] = SimpleNamespace(**terms, history_length=groups[group][1],
+                                              flatten_history_dim=True, history_order="term", history_newest_first=False)
     actions = {name: SimpleNamespace(joint_names=list(names), preserve_order=True, scale=scale, use_default_offset=True)
                for name, names, scale in (('joint_pos', mirror.JOINT_NAMES[:8], .25),
                                           ('joint_vel', mirror.JOINT_NAMES[8:], 1.0))}
@@ -287,12 +285,16 @@ class TrainingSymmetryTests(unittest.TestCase):
                 mirror.compute_symmetric_states(None, valid, actions)
 
     def test_runtime_contract_rejects_semantic_reordering(self):
-        for case in ('observation_terms', 'history', 'joint_names', 'body_names', 'action_order', 'action_scale'):
+        for case in ('observation_terms', 'history', 'time', 'newest', 'joint_names', 'body_names', 'action_order', 'action_scale'):
             env = fake_training_env()
             if case == 'observation_terms':
                 env.observation_manager.active_terms['policy'].reverse()
             elif case == 'history':
                 env.observation_manager.group_obs_term_dim['policy'][0] = (20,)
+            elif case == 'time':
+                env.cfg.observations.policy.history_order = 'time'
+            elif case == 'newest':
+                env.cfg.observations.policy.history_newest_first = True
             elif case == 'joint_names':
                 env.cfg.observations.critic.joint_pos.params['asset_cfg'].joint_names.reverse()
             elif case == 'body_names':
@@ -305,7 +307,7 @@ class TrainingSymmetryTests(unittest.TestCase):
                 mirror.compute_symmetric_states(env, actions=torch.zeros(2, 10))
 
     def test_task_config_enables_and_resolves_lw_callback(self):
-        from rsl_rl.utils import string_to_callable
+        from rsl_rl.utils import resolve_callable
         cfg = training_symmetry_cfg()
         self.assertIs(cfg['use_data_augmentation'], True)
         self.assertIs(cfg['use_mirror_loss'], True)
@@ -313,69 +315,36 @@ class TrainingSymmetryTests(unittest.TestCase):
         module, name = cfg['data_augmentation_func'].split(':')
         self.assertEqual(module, 'robot_lab.tasks.manager_based.beyondmimic.mdp.symmetry')
         with patch.dict(sys.modules, {module: mirror}):
-            self.assertIs(string_to_callable(cfg['data_augmentation_func']), mirror.compute_symmetric_states)
+            self.assertIs(resolve_callable(cfg['data_augmentation_func']), mirror.compute_symmetric_states)
 
-    def test_local_ppo_modes_and_mirror_loss_gradient_without_updates(self):
-        for width in (146, 164):
-            with self.subTest(critic_width=width):
-                self._check_ppo_modes_without_updates(width)
-
-    def _check_ppo_modes_without_updates(self, critic_width):
-        from rsl_rl.algorithms import PPO
-        from rsl_rl.modules import ActorCritic
-        from rsl_rl.modules.symmetry import resolve_symmetry_config
-
-        class OneBatch:
-            def __init__(self, batch):
-                self.batch = batch
-            def mini_batch_generator(self, *_):
-                yield self.batch
-            def clear(self):
-                pass
-
-        def flatten_grad(params, grads):
-            return torch.cat([(torch.zeros_like(p) if g is None else g).flatten() for p, g in zip(params, grads)])
+    @torch.inference_mode()
+    def test_rsl_rl_6_augmentation_and_mirror_loss_without_training(self):
+        from rsl_rl.extensions.symmetry import Symmetry
+        from rsl_rl.models import MLPModel
 
         cfg = training_symmetry_cfg()
-        results = {}
-        for do_aug, do_loss in ((False, False), (False, True), (True, False), (True, True)):
-            with self.subTest(augmentation=do_aug, mirror_loss=do_loss):
-                torch.manual_seed(11)
-                obs = TensorDict({'policy': torch.randn(4, 590), 'critic': torch.randn(4, critic_width)}, batch_size=[4])
-                symmetry = dict(cfg, use_data_augmentation=do_aug, use_mirror_loss=do_loss,
-                                data_augmentation_func=mirror.compute_symmetric_states)
-                with contextlib.redirect_stdout(io.StringIO()):
-                    policy = ActorCritic(obs, {'policy': ['policy'], 'critic': ['critic']}, 10,
-                                         actor_hidden_dims=[32, 16], critic_hidden_dims=[32, 16])
-                    ppo = PPO(policy, num_learning_epochs=1, num_mini_batches=1, max_grad_norm=1e9,
-                              **resolve_symmetry_config({'symmetry_cfg': symmetry},
-                                                        fake_training_env(with_wheels=critic_width == 164)))
-                with torch.no_grad():
-                    actions = policy.act(obs).clone()
-                    old_log = policy.get_actions_log_prob(actions).unsqueeze(-1).clone()
-                    old_mu, old_sigma = policy.action_mean.clone(), policy.action_std.clone()
-                    values = policy.evaluate(obs).clone()
-                    advantages, returns = torch.randn(4, 1), values+torch.randn(4, 1)
-                params = list(policy.parameters())
-                mirrored_obs = TensorDict({'policy': mirror.mirror_policy_observations(obs['policy']),
-                                           'critic': mirror.mirror_critic_observations(obs['critic'])}, batch_size=[4])
-                expected_loss = torch.nn.functional.mse_loss(
-                    policy.act_inference(mirrored_obs), mirror.mirror_actions(policy.act_inference(obs)).detach())
-                expected_grad = flatten_grad(params, torch.autograd.grad(expected_loss, params, allow_unused=True))
-                before = {key: value.detach().clone() for key, value in policy.state_dict().items()}
-                ppo.storage = OneBatch((obs, actions, values, advantages, returns, old_log, old_mu, old_sigma,
-                                        (None, None), None))
-                with patch.object(ppo.optimizer, 'step', return_value=None) as blocked_step:
-                    losses = ppo.update()
-                    self.assertEqual(blocked_step.call_count, 1)
-                self.assertTrue(all(math.isfinite(value) for value in losses.values()))
-                self.assertAlmostEqual(losses['symmetry'], expected_loss.item(), places=7)
-                for key, value in policy.state_dict().items():
-                    torch.testing.assert_close(value, before[key], rtol=0, atol=0)
-                results[do_aug, do_loss] = flatten_grad(params, [p.grad for p in params])
-        for do_aug in (False, True):
-            torch.testing.assert_close(results[do_aug, True]-results[do_aug, False],
-                                       cfg['mirror_loss_coeff']*expected_grad, atol=2e-6, rtol=2e-4)
+        for width in (146, 164):
+            env = fake_training_env(with_wheels=width == 164)
+            obs = TensorDict({'policy': torch.randn(4, 590), 'critic': torch.randn(4, width)}, batch_size=[4])
+            actor = MLPModel(obs, {'actor': ['policy']}, 'actor', 10, hidden_dims=[32, 16])
+            actions = actor(obs)
+            mirror_obs = TensorDict({'policy': mirror.mirror_policy_observations(obs['policy']),
+                                     'critic': mirror.mirror_critic_observations(obs['critic'])}, batch_size=[4])
+            expected = torch.nn.functional.mse_loss(actor(mirror_obs), mirror.mirror_actions(actions))
+            for augment, loss in ((False, False), (False, True), (True, False), (True, True)):
+                with self.subTest(critic=width, augmentation=augment, mirror_loss=loss):
+                    symmetry = Symmetry(env, mirror.compute_symmetric_states, augment, loss, cfg['mirror_loss_coeff'])
+                    fields = {key: torch.randn(4, 1) for key in ('old_actions_log_prob', 'values', 'advantages', 'returns')}
+                    batch = SimpleNamespace(observations=obs.clone(), actions=actions.clone(), **fields)
+                    symmetry.augment_batch(batch, 4)
+                    self.assertEqual(batch.actions.shape[0], 8 if augment else 4)
+                    if augment:
+                        torch.testing.assert_close(batch.actions[4:], mirror.mirror_actions(actions))
+                        for key, value in fields.items():
+                            torch.testing.assert_close(getattr(batch, key), value.repeat(2, 1))
+                    torch.testing.assert_close(symmetry.compute_loss(actor, batch, 4), expected)
+                    torch.testing.assert_close(batch.observations['critic'][4:], mirror_obs['critic'])
+                    self.assertTrue(all(p.grad is None for p in actor.parameters()))
 
 
 def fake_telemetry():
@@ -405,6 +374,25 @@ def fake_telemetry():
 
 
 class ReconstructionTests(unittest.TestCase):
+    def test_native_replays_realized_noisy_inputs_and_mean_including_resets(self):
+        inputs = torch.randn(3, 590)
+        expected = inputs[:, :10].numpy()
+        meta = dict(native_format=1, body_names=list(mirror.BODY_NAMES), fps=50.0, observation_history=dict(
+            term_order=dict(policy=[name for name, _ in mirror.POLICY_TERMS]), input_shapes=dict(policy=[1, 590]),
+            history_lengths=dict(policy=dict.fromkeys((k for k, _ in mirror.POLICY_TERMS), 10)),
+            flatten_order="per-term history, oldest to newest"))
+        telemetry = dict(motion_diagnostics=meta, joint_names=list(mirror.JOINT_NAMES), quaternion_order="xyzw",
+                         step_dt_seconds=.02, samples=[
+                             dict(actor_input=x.tolist(), mean_action=x[:10].tolist(), action=[0.] * 10,
+                                  episode_id=i, frame_index=50+i, step=i) for i, x in enumerate(inputs)])
+        obs, target, labels = diagnostic.reconstruct_observations(telemetry, None, {})
+        torch.testing.assert_close(obs, inputs)
+        np.testing.assert_array_equal(expected, target)
+        self.assertEqual([r["episode_id"] for r in labels], [0, 1, 2])
+        telemetry["quaternion_order"] = "wxyz"
+        with self.assertRaises(ValueError):
+            diagnostic.reconstruct_observations(telemetry, None, {})
+
     def test_next_reference_frame_history_and_reset_exclusion(self):
         t, motion, env = fake_telemetry()
         before = copy.deepcopy(t)
@@ -419,6 +407,24 @@ class ReconstructionTests(unittest.TestCase):
         self.assertEqual(obs[5, 490].item(), 1.)  # no preceding episode in history
         self.assertEqual(actions[0, 0], 10.)
         self.assertEqual(t, before)
+
+    def test_native_short_episodes_keep_mean_replay_without_inventing_phase_metrics(self):
+        obs = torch.zeros(3, 590)
+        labels = [dict(phase="other", episode_id=i) for i in range(3)]
+        recorded = np.zeros((3, 10))
+
+        def actor(x):
+            return x[:, -10:]
+
+        result, _, _ = diagnostic.diagnose(actor, obs, recorded, labels, False, 1e-4, native=True)
+        self.assertTrue(result["recorded_action_comparison"]["exact_replay_claimed"])
+        self.assertEqual(result["phases"]["other"]["count"], 3)
+        for phase in ("takeoff", "landing"):
+            self.assertEqual(result["phases"][phase], {"available": False, "count": 0})
+        with self.assertRaisesRegex(ValueError, "No samples"):
+            diagnostic.diagnose(actor, obs, recorded, labels, False, 1e-4)
+        with self.assertRaisesRegex(ValueError, "Mean action replay"):
+            diagnostic.diagnose(actor, obs, recorded + 1, labels, False, 1e-4, native=True)
 
     def test_missing_control_sample_does_not_silently_compress_time(self):
         t, motion, env = fake_telemetry()

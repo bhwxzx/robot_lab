@@ -19,9 +19,12 @@ from isaaclab.terrains import TerrainImporterCfg
 # Pre-defined configs
 ##
 from isaaclab.utils import configclass
-from isaaclab.utils.noise import AdditiveUniformNoiseCfg as Unoise
+from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 
 import robot_lab.tasks.manager_based.beyondmimic.mdp as mdp
+from robot_lab.sim import RobotLabPhysicsCfg
+from robot_lab.sim.lw_ground import configure_lw_visuals
+from robot_lab.sim.lw_materials import RandomizeLWMaterial
 
 ##
 # Scene definition
@@ -69,7 +72,7 @@ class MySceneCfg(InteractiveSceneCfg):
         spawn=sim_utils.DomeLightCfg(color=(0.13, 0.13, 0.13), intensity=1000.0),
     )
     contact_forces = ContactSensorCfg(
-        prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=3, track_air_time=True, force_threshold=10.0, debug_vis=True
+        prim_path="{ENV_REGEX_NS}/Robot/.*", history_length=3, track_air_time=True, force_threshold=10.0, debug_vis=False
     )
 
 
@@ -85,7 +88,7 @@ class CommandsCfg:
     motion = mdp.MotionCommandCfg(
         asset_name="robot",
         resampling_time_range=(1.0e9, 1.0e9),
-        debug_vis=True,
+        debug_vis=False,
         pose_range={
             "x": (-0.05, 0.05),
             "y": (-0.05, 0.05),
@@ -159,6 +162,8 @@ class ObservationsCfg:
 @configclass
 class EventCfg:
     """Configuration for events."""
+
+    randomize_actuator_delays: EventTerm | None = None
 
     # startup
     physics_material = EventTerm(
@@ -463,7 +468,9 @@ class CurriculumCfg:
 
 @configclass
 class TrackingEnvCfg(ManagerBasedRLEnvCfg):
-    """Configuration for the locomotion velocity-tracking environment."""
+    """Configuration for the reference tracking environment."""
+
+    sim: sim_utils.SimulationCfg = sim_utils.SimulationCfg(physics=RobotLabPhysicsCfg())
 
     # Scene settings
     scene: MySceneCfg = MySceneCfg(num_envs=4096, env_spacing=2.5)
@@ -486,8 +493,22 @@ class TrackingEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.dt = 0.005
         self.sim.render_interval = self.decimation
         self.sim.physics_material = self.scene.terrain.physics_material
-        self.sim.physx.gpu_max_rigid_patch_count = 10 * 2**15
-        # viewer settings
-        # self.viewer.eye = (1.5, 1.5, 1.5)
-        # self.viewer.origin_type = "asset_root"
-        # self.viewer.asset_name = "robot"
+        self.scene.contact_forces.update_period = self.sim.dt
+
+    def configure_lw_motion(self):
+        """Shared control and temporal layout for both LW transitions."""
+        configure_lw_visuals(self.scene, self.sim)
+        if self.events.physics_material is not None:
+            self.events.physics_material = self.events.physics_material.replace(func=RandomizeLWMaterial)
+        self.commands.motion.lw_motion = True
+        self.commands.motion.initialize_reset_targets = True
+        self.scene.contact_forces.history_length = self.decimation
+        self.observations.policy.history_length = 10
+        self.observations.policy.flatten_history_dim = True
+        self.observations.policy.history_order = "term"
+        self.observations.policy.history_newest_first = False
+        self.events.randomize_actuator_delays = EventTerm(
+            func=mdp.randomize_lw_actuator_delays,
+            mode="reset",
+            params={"strategy": "random", "fixed_steps": {"legs": 0, "foots": 0, "wheels": 0}},
+        )

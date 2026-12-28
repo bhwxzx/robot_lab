@@ -137,6 +137,22 @@ class EffectiveTrainingConfigTests(unittest.TestCase):
         self.agent_path.write_text(AGENT_YAML, encoding="utf-8")
         self.identity = run_identity(self.repository_root)
 
+    def test_motion_replay_requires_native_snapshot_and_matching_backend(self):
+        identity = dict(task="RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-v0", backend="rsl_rl",
+                        algorithm="PPO", runner="OnPolicyRunner",
+                        training=dict(command=["python", "train.py"], hydra_overrides=["physics=ovphysx"]))
+        config = {"source_files": {
+            "environment": {"content_utf8": "sim:\n  physics:\n    class_type: isaaclab_ov.physics.ovphysx_manager:OvPhysxManager\n"},
+            "agent": {"content_utf8": "actor: {}\ncritic: {}\nobs_groups: {}\n"},
+        }}
+        self.assertEqual(MODULE.lw_replay_options(identity, config), ("rsl_rl_cfg_entry_point", "ovphysx", []))
+        identity["training"]["hydra_overrides"] = ["physics=newton_mjwarp"]
+        with self.assertRaisesRegex(ValueError, "physics"):
+            MODULE.lw_replay_options(identity, config)
+        config["source_files"]["agent"]["content_utf8"] = "policy: {}\n"
+        with self.assertRaisesRegex(ValueError, "6.x"):
+            MODULE.lw_replay_options(identity, config)
+
     def test_qualified_runner_algorithm_and_switch_are_bound(self):
         value = self.identity
         task = "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0"

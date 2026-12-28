@@ -21,8 +21,10 @@ wp.config.enable_backward = False
 from isaaclab_rl.entrypoints import run_train_cli  # noqa: E402
 
 if __package__:
+    from . import tensorboard_utils
     from .cli_args import amp_train_argv, native_argv
 else:
+    import tensorboard_utils
     from cli_args import amp_train_argv, native_argv
 
 
@@ -105,16 +107,39 @@ def completed_teacher_checkpoint(directory: Path, task: str, start_iteration: in
     return checkpoint
 
 
+def check_wandb() -> None:
+    """Check the SDK used by the installed writer without logging in or starting a run."""
+    from rsl_rl.utils import wandb_log_writer
+
+    # A local wandb/ log directory may import as an empty namespace package.
+    if not callable(getattr(wandb_log_writer.wandb, "init", None)):
+        raise ModuleNotFoundError("W&B SDK unavailable for --logger wandb. Use --logger tensorboard.")
+
+
 def main(argv: list[str]) -> int:
-    if "--help" in argv or "-h" in argv:
-        print("Project options: --headless, --resume, --load_run RUN")
+    help_requested = "--help" in argv or "-h" in argv
+    if help_requested:
+        print("Project options: --headless, --resume, --load_run RUN, "
+              "--tensorboard, --open-tensorboard, --tb-port PORT")
+    dashboard_parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    tensorboard_utils.add_dashboard_args(dashboard_parser)
+    dashboard, argv = dashboard_parser.parse_known_args(argv)
+    enabled = not help_requested and tensorboard_utils.dashboard_enabled(dashboard_parser, dashboard)
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--task", default="")
     parser.add_argument("--checkpoint", default="")
     parser.add_argument("--resume", action="store_true")
-    options, _ = parser.parse_known_args(argv)
+    parser.add_argument("--logger")
+    options, remaining = parser.parse_known_args(argv)
+    logger = options.logger
+    if logger is None:
+        for arg in remaining:
+            if arg.startswith("agent.logger="):
+                logger = arg.split("=", 1)[1].strip("\"'")
+    if logger == "wandb" and not help_requested:
+        check_wandb()
     lw = options.task.startswith("RobotLab-Isaac-Velocity-Rough-LW-")
-    if lw and options.task.endswith("-student-v0") and not ("--help" in argv or "-h" in argv):
+    if lw and options.task.endswith("-student-v0") and not help_requested:
         if options.checkpoint and Path(options.checkpoint).is_file():
             check_lw_checkpoint(Path(options.checkpoint), options.task, resume=options.resume)
     # The native training backend suppresses KeyboardInterrupt inside learn(). Report interruption
@@ -131,7 +156,8 @@ def main(argv: list[str]) -> int:
         previous = signal.signal(signal.SIGINT, on_interrupt)
     try:
         launch_args = amp_train_argv(options.task, native_argv(argv))
-        result = run_train_cli(["--rl_library", "rsl_rl", *launch_args])
+        with tensorboard_utils.training_dashboard(enabled, dashboard, launch_args):
+            result = run_train_cli(["--rl_library", "rsl_rl", *launch_args])
         return 130 if interrupted else result
     except KeyError as error:
         if error.args == ("actor_state_dict",):

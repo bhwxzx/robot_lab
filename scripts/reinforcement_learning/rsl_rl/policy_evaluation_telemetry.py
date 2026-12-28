@@ -173,6 +173,25 @@ class RoaSensorDelay:
 MOTION_MODES = ("nominal_start", "randomized_start", "randomized_phase")
 
 
+def check_motion_scenario(scenario):
+    """Only explicitly supported native tracking interventions may change the saved task."""
+    import re
+
+    options = scenario["scenario_overrides"]
+    allowed = {"evaluation.motion_mode", "evaluation.motion_action_mode", "evaluation.motion_sha256",
+               "evaluation.motion_physics_window"}
+    if (scenario["num_envs"] != 1 or scenario["command_schedule"] or set(options) - allowed
+            or options.get("evaluation.motion_mode") not in MOTION_MODES
+            or options.get("evaluation.motion_action_mode", "mean") not in ("mean", "sample")
+            or not re.fullmatch("[0-9a-f]{64}", str(options.get("evaluation.motion_sha256", "")))):
+        raise ValueError("expected one LW motion environment, bound reference and supported motion options only")
+    if "evaluation.motion_physics_window" in options:
+        window = options["evaluation.motion_physics_window"]
+        if (not isinstance(window, list) or len(window) != 2 or any(type(i) is not int for i in window)
+                or not 0 <= window[0] <= window[1] < 170):
+            raise ValueError("invalid inclusive motion physics window")
+
+
 class LandingPullPulse:
     """One pulse after a recorded airborne interval and bilateral wheel contact.
 
@@ -271,9 +290,201 @@ MOTION_PHYSICS_VECTOR_WIDTHS = {
     "contact_forces_w": 12, "wheel_center_position_w": 6,
     "wheel_center_velocity_w": 6, "wheel_center_velocity_before_w": 6,
 }
+NATIVE_MOTION_WIDTHS = {
+    "actor_input": 590, "mean_action": 10, "policy_action": 10, "action_std": 10,
+    "joint_position_target": 10, "joint_velocity_target": 10, "delay_steps": 10,
+    "default_joint_position": 10, "default_joint_velocity": 10,
+}
+NATIVE_MOTION_SIGNALS = MOTION_REQUIRED_SIGNALS | frozenset(NATIVE_MOTION_WIDTHS)
 MOTION_PHYSICS_JOINT_SIGNALS = (
     "joint_velocity", "joint_acceleration", "computed_torque", "applied_torque",
 )
+
+
+def motion_signals(deployed, video):
+    required = NATIVE_MOTION_SIGNALS
+    if deployed:
+        required = required.union(DEPLOYMENT_SIGNALS)
+    if video:
+        required = required.union({"video_frame"})
+    return required
+
+
+def validate_native_motion(result, telemetry, scenario, motion, manifest, checkpoint):
+    """Rebuild all mean actions from the recorded, potentially noisy policy inputs."""
+    import hashlib
+    from pathlib import Path
+
+    import numpy as np
+    import torch
+    from evaluation.policy import motion_distribution, replay_actor
+    from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES
+    from robot_lab.tasks.manager_based.beyondmimic.mdp.motion_data import LWMotion
+    from robot_lab.tasks.manager_based.beyondmimic.mdp.symmetry import POLICY_TERMS
+
+    check_motion_scenario(scenario)
+    rows = telemetry["samples"]
+    metadata = telemetry["motion_diagnostics"]
+    sampling = metadata["action_sampling"]
+    opts = scenario["scenario_overrides"]
+    mode = opts.get("evaluation.motion_action_mode", "mean")
+    resource = result["inputs"]["resource_mode"]
+    if (metadata["frame_count"] != 170 or metadata["fps"] != 50 or not rows or telemetry["stride"] != 1
+            or telemetry["environment_index"] != 0 or telemetry["quaternion_order"] != "xyzw"
+            or resource["num_envs"] != 1 or resource["telemetry_env_index"] != 0
+            or result["algorithm"] != "PPO" or result["physics"] not in ("ovphysx", "newton_mjwarp")
+            or result["control_steps"] != len(rows) or result["physics_steps"] != 4 * len(rows)
+            or result["physics_dt_s"] != 0.005 or tuple(telemetry["joint_names"]) != LW_JOINT_NAMES
+            or tuple(metadata["body_names"]) != LW_BODY_NAMES[:9]
+            or metadata["joint_position_scale"] != 0.25 or metadata["wheel_velocity_scale"] != 1.0
+            or telemetry["joint_effort_limits"] != [120.] * 6 + [27., 27., 40., 40.]):
+        raise ValueError("native motion dimensions, order, timing or limits differ")
+    if Path(manifest["path"]) != Path(motion["path"]).with_name("conversion_manifest.json"):
+        raise ValueError("unexpected motion manifest")
+    history = metadata["observation_history"]
+    keys = [name for name, _ in POLICY_TERMS]
+    if (history["term_order"]["policy"] != keys or history["history_lengths"]["policy"] != dict.fromkeys(keys, 10)
+            or history["input_shapes"] != {"policy": [1, 590], "critic": [1, 146]}
+            or history["flatten_order"] != "per-term history, oldest to newest"):
+        raise ValueError("incorrect observation layout")
+    deployed = result["artifact"] in ("jit", "onnx")
+    video = resource["video_requested"]
+    required = sorted(motion_signals(deployed, video))
+    if video:
+        if any(type(r.get("video_frame")) is not int or r["video_frame"] != i for i, r in enumerate(rows)):
+            raise ValueError("video frame does not match pre-reset transition")
+    elif any("video_frame" in r for r in rows):
+        raise ValueError("unrequested motion video frames")
+    if (telemetry["required_signals"] != required or telemetry["missing_required_signals"] != []
+            or result["missing_required_signals"] != []
+            or any(value["telemetry_required_for_complete_assessment"] is not True for value in (result, telemetry))
+            or result["telemetry"] != {key: telemetry[key] for key in (
+                "telemetry_status", "telemetry_required_for_complete_assessment", "required_signals",
+                "missing_required_signals", "signal_status")}):
+        raise ValueError("inconsistent Native motion signal report")
+    for name in required:
+        item = telemetry["signal_status"][name]
+        if (not item["complete"] or not item["available"] or not item["required"]
+                or item["error_count"] or item["error"] is not None
+                or item["sample_count"] != len(rows) or item["expected_sample_count"] != len(rows)):
+            raise ValueError(f"incomplete tracking signal {name}")
+    if result["metric_availability"] != metric_availability_report(
+            telemetry["signal_status"], dict.fromkeys(result["metrics"], required)):
+        raise ValueError("inconsistent Native motion metric availability")
+
+    def array(key, width):
+        values = np.asarray([row[key] for row in rows])
+        if values.dtype.kind not in "fiu" or values.shape != (len(rows), width) or not np.isfinite(values).all():
+            raise ValueError(f"invalid motion signal {key}")
+        return values
+
+    def close(actual, expected, label, atol=2e-6):
+        if not np.allclose(actual, expected, atol=atol, rtol=0):
+            raise ValueError(f"inconsistent {label}")
+
+    for name, width in NATIVE_MOTION_WIDTHS.items():
+        array(name, width)
+    reference = LWMotion(motion["path"], metadata["body_names"])
+    if reference.sha256 != motion["sha256"] or hashlib.sha256(Path(manifest["path"]).read_bytes()).hexdigest() != manifest["sha256"]:
+        raise ValueError("motion or conversion manifest drift")
+    frames = [s["frame_index"] for s in rows]
+    if any(type(f) is not int or not 0 <= f < 170 for f in frames):
+        raise ValueError("invalid tracking reference frame")
+    origin = np.asarray(metadata["environment_origin"])
+    if origin.shape != (3,) or not np.isfinite(origin).all():
+        raise ValueError("invalid world origin")
+    close(array("reference_body_position_w", 27).reshape(-1, 9, 3), reference.body_pos_w.numpy()[frames] + origin, "body positions")
+    close(array("reference_body_quaternion_w", 36), reference.body_quat_w.numpy()[frames].reshape(-1, 36), "body rotations")
+    for name in ("root_quaternion_w", "body_quaternion_w"):
+        q = array(name, 4 if name.startswith("root") else 36).reshape(-1, 4)
+        close(np.linalg.norm(q, axis=-1), 1, name, 1e-4)
+    commands = []
+    for name, values in (("position", reference.joint_pos), ("velocity", reference.joint_vel)):
+        expected = values.numpy()[frames]
+        commands.append(expected)
+        close(array("reference_joint_" + name, 10), expected, name)
+        close(array("joint_" + name + "_error", 10), expected - array("joint_" + name, 10), name + " errors", 2e-5)
+    command = np.concatenate(commands, axis=1)
+    close(array("command", 20), command, "motion command")
+    policy = array("actor_input", 590)
+    first = np.asarray([True] + [row["done"] for row in rows[:-1]], dtype=bool)
+    offset = 0
+    for key, width in POLICY_TERMS:
+        slots = policy[:, offset:offset + width * 10].reshape(-1, 10, width)
+        offset += width * 10
+        close(slots[first], slots[first, -1:], "reset history", 0)
+        close(slots[1:][~first[1:], :-1], slots[:-1][~first[1:], 1:], "rolling history", 0)
+        if key == "command":
+            close(slots[:, -1], np.clip(command, -100, 100), "policy command")
+        if key == "joint_pos":
+            close(slots[:, :, -2:], 0, "masked wheel angles", 0)
+        if key == "actions":
+            close(slots[first], 0, "reset actions", 0)
+            close(slots[1:][~first[1:], -1], np.clip(array("action", 10)[:-1][~first[1:]], -100, 100), "last action")
+    checks = history["reset_checks"]
+    expected_checks = [-1] + [i for i, row in enumerate(rows) if row["done"]]
+    if [c["after_control_step"] for c in checks] != expected_checks:
+        raise ValueError("missing reset history verification")
+    for entry in checks:
+        index = entry["after_control_step"] + 1
+        if (index < len(rows) and entry["reference_frame"] != frames[index]) or not 0 <= entry["reference_frame"] < 170:
+            raise ValueError("reset frame mismatch")
+    actor = replay_actor(Path(checkpoint["path"]).read_bytes(), checkpoint["sha256"], std_type=sampling["noise_std_type"])
+    expected_sampling = dict(mode=mode, distribution="Normal", std_source="checkpoint",
+                             checkpoint_sha256=checkpoint["sha256"], **motion_distribution(actor))
+    if sampling != expected_sampling:
+        raise ValueError("checkpoint sampling parameters differ")
+    close(array("action_std", 10), sampling["action_std"], "effective sampling std")
+    with torch.inference_mode():
+        predicted = actor({"policy": torch.tensor(policy, dtype=torch.float32)}).numpy()
+    mean = array("mean_action", 10)
+    close(mean, predicted, "checkpoint mean replay", 1e-5 if deployed else 1e-4)
+    selected = array("policy_action", 10)
+    if deployed:
+        from evaluation.artifacts import Artifact
+        from onnx_export_contract import get_onnx_export_contract
+
+        binding = result["deployment"]
+        artifact = result["inputs"]["artifact"]
+        limit = binding["limit"]
+        if (mode != "mean" or binding != telemetry["deployment"] or binding["device"] != "cpu"
+                or binding["kind"] != artifact["kind"] or binding["kind"] != result["artifact"]
+                or binding["artifact_sha256"] != artifact["sha256"] or binding["reference_device"] != resource["device"]
+                or type(binding["sample_count"]) is not int or binding["sample_count"] != len(rows)
+                or type(limit) not in (float, int) or not 0 <= limit <= 1e-5):
+            raise ValueError("motion artifact binding, action mode or coverage mismatch")
+        close(array("native_action", 10), mean, "native reference action", 0)
+        errors = selected.astype(np.float32) - mean.astype(np.float32)
+        close(array("action_error", 10), errors, "deployment action error", 0)
+        peaks = np.abs(errors).max(axis=1)
+        if (any(type(r["max_abs_action_error_all_envs"]) not in (float, int)
+                or r["max_abs_action_error_all_envs"] != float(v) for r, v in zip(rows, peaks, strict=True))
+                or type(result["metrics"]["max_abs_action_error"]) not in (float, int)
+                or result["metrics"]["max_abs_action_error"] != float(peaks.max()) or float(peaks.max()) > limit):
+            raise ValueError("invalid motion deployment peak error")
+        module = Artifact(artifact["kind"], Path(artifact["path"]).read_bytes(), artifact["sha256"],
+                          dict(input_width=590, output_width=10), get_onnx_export_contract("static_batch_1_opset18"))
+        replay = module(torch.tensor(policy, dtype=torch.float32))
+        close(selected, replay.numpy(), "artifact action replay", 1e-5)
+    else:
+        if ("deployment" in result or "deployment" in telemetry or "max_abs_action_error" in result["metrics"]
+                or any(set(DEPLOYMENT_SIGNALS).intersection(r) for r in rows)):
+            raise ValueError("unexpected motion deployment evidence")
+        if mode == "mean":
+            close(selected, mean, "deterministic action", 0)
+    clip = metadata["action_clip"]
+    applied = selected if clip is None else np.clip(selected, -clip, clip)
+    close(array("action", 10), applied, "applied action")
+    for name, indices, scale in (("position", slice(0, 8), 0.25), ("velocity", slice(8, 10), 1.0)):
+        target = applied[:, indices] * scale + array("default_joint_" + name, 10)[:, indices]
+        close(array("joint_" + name + "_target", 10)[:, indices], np.clip(target, -100, 100), name + " targets", 1e-5)
+    delays = array("delay_steps", 10)
+    if delays.dtype.kind not in "iu" or np.any(delays < 0) or np.any(delays > 3):
+        raise ValueError("invalid actuator delays")
+    if metadata["mode"] == "nominal_start" and delays.any():
+        raise ValueError("unexpected nominal delay")
+    if np.any((delays[1:] != delays[:-1]) & ~first[1:, None]):
+        raise ValueError("actuator delays changed without reset")
 
 
 def summarize_motion_physics(samples, effort_limits, physics_dt):

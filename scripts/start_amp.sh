@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+source "$(dirname -- "${BASH_SOURCE[0]}")/lib/lw_train_args.sh"
 
-terrain=Flat
 kind=Amp
 project=LW_leg_locomotion_amp
 case ${1:-} in
@@ -10,55 +10,40 @@ case ${1:-} in
     --amp-roa) kind=Amp-Roa; project=LW_leg_locomotion_amp_roa; shift ;;
 esac
 
+terrain_help="--terrain Flat|Rough"
+velocity_help=" --velocity on|off"
+if [[ $kind == CommandAmp ]]; then terrain_help="--terrain Flat"; fi
+if [[ $kind == Amp-Dwaq ]]; then velocity_help=""; fi
+lw_parse_train_args "$kind" "$terrain_help$velocity_help --rsi-probability P --rsi-path DIR" "$@"
+if [[ $kind == CommandAmp && $lw_terrain != Flat ]]; then
+    lw_usage_error "CommandAmp requires Flat terrain"
+fi
+
+set -- "${lw_extra[@]}"
 train_args=()
+declare -A amp_seen=()
 while (( $# )); do
-    case "$1" in
-        --terrain|--physics|--velocity|--rsi-probability|--rsi-path)
-            option=$1
-            value=${2:?"Missing value for $1"}
-            shift ;;
-        --terrain=*|--physics=*|--velocity=*|--rsi-probability=*|--rsi-path=*)
-            option=${1%%=*}
-            value=${1#*=} ;;
-        --rsi-*) echo "Unknown RSI option: $1" >&2; exit 2 ;;
+    option=${1%%=*}
+    case "$option" in
+        --velocity|--rsi-probability|--rsi-path) ;;
+        --rsi-*) lw_usage_error "Unknown RSI option: $1" ;;
         *) train_args+=("$1"); shift; continue ;;
     esac
+    [[ ! -v amp_seen[$option] ]] || lw_usage_error "Duplicate option $option"
+    amp_seen[$option]=1
+    if [[ $1 == *=* ]]; then value=${1#*=}; else shift; value=${1:-}; fi
+    [[ -n $value && $value != --* ]] || lw_usage_error "Missing value for $option"
+    shift
     case "$option" in
-        --terrain) terrain=$value ;;
-        --physics)
-            case "$value" in
-                ovphysx|newton_mjwarp) train_args+=("physics=$value") ;;
-                *) echo "Expected --physics ovphysx or newton_mjwarp" >&2; exit 2 ;;
-            esac ;;
         --velocity)
-            if [[ $kind == Amp-Dwaq ]]; then
-                echo "AMP-DWAQ always estimates velocity through its VAE" >&2
-                exit 2
-            fi
+            [[ $kind != Amp-Dwaq ]] || lw_usage_error "AMP-DWAQ always estimates velocity through its VAE"
             case "$value" in
                 on|true) train_args+=(agent.use_velocity_estimation=true) ;;
                 off|false) train_args+=(agent.use_velocity_estimation=false) ;;
-                *) echo "Expected --velocity on or off" >&2; exit 2 ;;
+                *) lw_usage_error "Expected --velocity on or off" ;;
             esac ;;
-        --rsi-*)
-            case "$option" in
-                --rsi-probability) train_args+=("agent.amp_rsi_probability=$value") ;;
-                --rsi-path) train_args+=("agent.amp_rsi_path=\"$value\"") ;;
-            esac ;;
+        --rsi-probability) train_args+=("agent.amp_rsi_probability=$value") ;;
+        --rsi-path) train_args+=("agent.amp_rsi_path=\"$value\"") ;;
     esac
-    shift
 done
-
-if [[ $terrain != Flat && ( $kind == CommandAmp || $terrain != Rough ) ]]; then
-    printf 'Unsupported LW Leg %s terrain %s\n' "$kind" "$terrain" >&2
-    exit 2
-fi
-
-cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-exec python scripts/reinforcement_learning/rsl_rl/train.py \
-    --task="RobotLab-Isaac-Velocity-$terrain-LW-leg-$kind-v0" \
-    --log_project_name="$project" \
-    --logger=wandb \
-    --num_envs=4096 \
-    --headless \
-    "${train_args[@]}"
+lw_exec_train "RobotLab-Isaac-Velocity-$lw_terrain-LW-leg-$kind-v0" "$project" "${train_args[@]}"

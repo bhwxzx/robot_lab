@@ -1,6 +1,6 @@
 """CPU diagnostics contracts; filesystem writes are mocked, no IsaacSim launch.
 
-Run: conda run -n isaacsim-5.1 python -B scripts/tests/test_motion_sampling_diagnostics.py
+Run: conda run -n isaaclab-3.1 python -B scripts/tests/test_motion_sampling_diagnostics.py
 """
 
 from __future__ import annotations
@@ -247,7 +247,8 @@ class SamplingDiagnosticsTests(unittest.TestCase):
             active_terms=list(TERMS), terminated=torch.zeros(2, dtype=torch.bool),
             get_term=flags.__getitem__, get_term_cfg=lambda name: SimpleNamespace(time_out=TERMS[name]),
         )
-        c._env = SimpleNamespace(common_step_counter=0, termination_manager=manager)
+        c._env = SimpleNamespace(common_step_counter=0, termination_manager=manager,
+                                 episode_length_buf=torch.ones(2, dtype=torch.long))
         c._sampling_diagnostics = None
         c.time_steps = torch.zeros(2, dtype=torch.long)
         c.time_left = torch.zeros(2)

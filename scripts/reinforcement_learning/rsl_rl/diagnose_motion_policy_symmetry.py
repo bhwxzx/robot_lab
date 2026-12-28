@@ -1,9 +1,7 @@
 """CPU-only mirror diagnosis from a frozen LW checkpoint and sealed telemetry.
 
-No Isaac Sim, optimizer, rollout, export or configuration mutation. The nominal
-observations must reproduce recorded mean actions within --replay-atol. Noisy
-randomized observations cannot be recovered from these telemetry bundles: their
-results are explicitly noise-free state probes using nominal default positions.
+Native 3.1 bundles carry the realized actor input, including noise. Legacy
+randomized bundles only support probes using nominal defaults.
 """
 
 from __future__ import annotations
@@ -86,11 +84,28 @@ def validate_config(env_cfg, agent_cfg):
         action = env_cfg["actions"][name]
         if tuple(action["joint_names"]) != names or action["scale"] != scale or not action["use_default_offset"]:
             raise ValueError("Unsupported action mapping.")
-    if agent_cfg["policy"]["actor_obs_normalization"] or agent_cfg["policy"]["activation"] != "elu":
+    if "actor" in agent_cfg:
+        actor = agent_cfg["actor"]
+        if (actor["obs_normalization"] or actor["activation"] != "elu" or actor["hidden_dims"] != [512, 256, 128]
+                or agent_cfg["obs_groups"] != {"actor": ["policy"], "critic": ["critic"]}
+                or policy["history_order"] != "term" or policy["history_newest_first"] is not False):
+            raise ValueError("Unsupported Native motion actor or history layout.")
+    elif agent_cfg["policy"]["actor_obs_normalization"] or agent_cfg["policy"]["activation"] != "elu":
         raise ValueError("Only the saved unnormalized ELU actor is supported.")
 
 
 def load_actor(checkpoint, agent_cfg):
+    if "actor" in agent_cfg:
+        from evaluation.policy import motion_distribution, replay_actor
+
+        payload = Path(checkpoint).read_bytes()
+        dist = agent_cfg["actor"]["distribution_cfg"]
+        actor = replay_actor(payload, hashlib.sha256(payload).hexdigest(), std_type=dist["std_type"],
+                             std_range=dist["std_range"])
+        import io
+
+        iteration = torch.load(io.BytesIO(payload), weights_only=True, map_location="cpu")["iter"]
+        return lambda tensor: actor({"policy": tensor}), iteration, motion_distribution(actor)["action_std"]
     data = torch.load(checkpoint, map_location="cpu", weights_only=True)
     state = data["model_state_dict"]
     dimensions = [590, *agent_cfg["policy"]["actor_hidden_dims"], 10]
@@ -105,12 +120,23 @@ def load_actor(checkpoint, agent_cfg):
     return actor, data["iter"], state["std"].tolist()
 
 
-def reconstruct_observations(telemetry, motion, env_cfg):
-    """Match input at action f using the preceding ten post-physics states.
+def check_native_inputs(telemetry, env_binding, agent_binding, std):
+    """Match the supplied diagnostic files to the validated bundle's saved YAML."""
+    from evidence_provenance import read_reference
 
-    Command/reference orientation advance to f+1 after recording state f. Drop
-    the first ten actions of each episode rather than inventing reset history.
-    Randomized observation noise and default-pose offsets are NOT reconstructed.
+    config = read_reference(telemetry["inputs"]["effective_config"])
+    for key, supplied in (("environment", env_binding), ("agent", agent_binding)):
+        if config["source_files"][key]["sha256"] != supplied["sha256"]:
+            raise ValueError(f"Requested {key} YAML differs from the bound effective configuration.")
+    if telemetry["motion_diagnostics"]["action_sampling"]["action_std"] != std:
+        raise ValueError("Recorded action distribution differs from the configured actor.")
+
+
+def reconstruct_observations(telemetry, motion, env_cfg):
+    """Read Native pre-action inputs or reconstruct legacy inputs from post-physics states.
+
+    Only legacy reconstruction excludes the first ten actions per episode and
+    cannot recover observation noise or randomized default-pose offsets.
     """
     d = telemetry["motion_diagnostics"]
     history = d["observation_history"]
@@ -121,6 +147,23 @@ def reconstruct_observations(telemetry, motion, env_cfg):
         raise ValueError("Unsupported history flatten order.")
     if history["history_lengths"]["policy"] != dict.fromkeys(expected, 10):
         raise ValueError("Unexpected per-term history lengths.")
+    if d.get("native_format") == 1:
+        if (telemetry["quaternion_order"] != "xyzw" or d["fps"] != 50 or telemetry["step_dt_seconds"] != 0.02
+                or tuple(telemetry["joint_names"]) != mirror.JOINT_NAMES or tuple(d["body_names"]) != mirror.BODY_NAMES):
+            raise ValueError("Unexpected Native reference or observation layout.")
+        # validate_evaluation_bundle has already verified the reordered NPZ against the manifest.
+        rows = telemetry["samples"]
+        obs = torch.tensor([s["actor_input"] for s in rows], dtype=torch.float32)
+        means = np.asarray([s["mean_action"] for s in rows])
+        if obs.shape != (len(rows), 590) or means.shape != (len(rows), 10):
+            raise ValueError("Incomplete Native actor inputs or mean actions.")
+        labels = []
+        for s in rows:
+            t = s["frame_index"] / d["fps"]
+            phase = next((name for name, (start, end) in PHASES.items() if start <= t < end), "other")
+            labels.append(dict(episode_id=s["episode_id"], frame_index=s["frame_index"],
+                               reference_time_s=t, phase=phase, step=s["step"]))
+        return obs, means, labels
     if d["action_sampling"] != {"mode": "mean"} or d["fps"] != 50.0:
         raise ValueError("Expected 50 Hz mean-action telemetry.")
     if d["sampling_phase"] != "post_physics_pre_reset" or telemetry["step_dt_seconds"] != .02:
@@ -182,7 +225,7 @@ def error_statistics(error, original):
                            for j, name in enumerate(mirror.JOINT_NAMES)}}
 
 
-def diagnose(actor, obs, recorded, labels, exact, replay_atol):
+def diagnose(actor, obs, recorded, labels, exact, replay_atol, *, native=False):
     with torch.inference_mode():
         pred = actor(obs)
         reflected_pred = actor(mirror.mirror_policy_observations(obs))
@@ -190,17 +233,22 @@ def diagnose(actor, obs, recorded, labels, exact, replay_atol):
     error = (reflected_pred-target).numpy()
     pred = pred.numpy()
     replay_error = pred-recorded
-    if not np.isfinite(error).all() or not np.isfinite(pred).all():
+    if not np.isfinite(error).all() or not np.isfinite(pred).all() or not np.isfinite(replay_error).all():
         raise ValueError("Non-finite frozen actor output.")
     max_replay = float(abs(replay_error).max())
+    exact = exact or native
     if exact and max_replay > replay_atol:
-        raise ValueError(f"Nominal reconstruction failed action replay: {max_replay} > {replay_atol}")
+        raise ValueError(f"Mean action replay failed: {max_replay} > {replay_atol}")
     result = {"input_semantics": "action_replay_verified" if exact else "noise_free_nominal_default_probe_only",
               "recorded_action_comparison": {"max_abs": max_replay, "rms": float(np.sqrt(np.mean(replay_error**2))),
                                              "exact_replay_claimed": exact, "tolerance": replay_atol if exact else None},
               "all": error_statistics(error, pred), "phases": {}}
     for phase in (*PHASES, "other"):
         indices = [i for i, row in enumerate(labels) if row["phase"] == phase]
+        if not indices and native:
+            # Early termination or a late adaptive start can leave a phase unobserved.
+            result["phases"][phase] = {"count": 0, "available": False}
+            continue
         if not indices:
             raise ValueError(f"No samples for phase {phase}")
         result["phases"][phase] = error_statistics(error[indices], pred[indices])
@@ -250,14 +298,24 @@ def main():
             raise ValueError("Motion file hash differs from telemetry.")
         inputs.extend([file_binding(path), file_binding(tp), mb])
         mode = diagnostic["mode"]
-        if mode not in ("nominal_start", "randomized_start") or mode in cases:
-            raise ValueError("Expected distinct nominal_start/randomized_start inputs.")
+        native = diagnostic.get("native_format") == 1
+        if native != ("actor" in agent_cfg):
+            raise ValueError("Actor and telemetry generations differ.")
+        if native:
+            check_native_inputs(telemetry, inputs[1], inputs[2], std)
+        modes = ("nominal_start", "randomized_start", "randomized_phase") if native else ("nominal_start", "randomized_start")
+        if mode not in modes or mode in cases:
+            raise ValueError("Expected distinct tracking scenarios.")
         with np.load(motion_path) as motion:
             obs, recorded, labels = reconstruct_observations(telemetry, motion, env_cfg)
-        value, error, prediction = diagnose(actor, obs, recorded, labels, mode == "nominal_start", args.replay_atol)
+        value, error, prediction = diagnose(actor, obs, recorded, labels, mode == "nominal_start",
+                                            args.replay_atol, native=native)
         value["total_control_samples"] = len(telemetry["samples"])
         value["excluded_initial_history_samples"] = len(telemetry["samples"])-len(labels)
-        value["completed_episode_ids"] = [s["episode_id"] for s in telemetry["samples"] if s["done"] and s["termination_terms"].get("motion_finished")]
+        value["completed_episode_ids"] = [
+            s["episode_id"] for s in telemetry["samples"] if s["done"] and s["episode_start_frame"] == 0
+            and {name for name, fired in s["termination_terms"].items() if fired} == {"motion_finished"}
+        ]
         cases[mode] = value
         plot_data[mode] = (labels, error)
         for i, label in enumerate(labels):
@@ -290,7 +348,7 @@ def main():
             axes[row, col].axvspan(1.0, 1.45, color="orange", alpha=.12)
             axes[row, col].axvspan(1.45, 1.90, color="green", alpha=.10)
             axes[row, col].grid(alpha=.2)
-        axes[0, col].set_title(mode + (" (verified replay)" if mode == "nominal_start" else " (noise-free proxy)"))
+        axes[0, col].set_title(mode + (" (verified replay)" if native or mode == "nominal_start" else " (noise-free proxy)"))
         axes[0, col].legend(fontsize=8)
         axes[1, col].set_xlabel("Reference frame time (s)")
     axes[0, 0].set_ylabel("Mirror disagreement: position targets RMS (deg)")
@@ -305,7 +363,9 @@ def main():
               "mapping_contract": {"policy_terms": mirror.POLICY_TERMS, "history_length": 10,
                                    "joint_action_order": mirror.JOINT_NAMES, "critic_body_order": mirror.BODY_NAMES},
               "checkpoint_exploration_std_raw": std,
-              "limitations": ["Randomized telemetry lacks realized observation noise and randomized default joint positions.",
+              "limitations": ["Recorded inputs verify the policy mean only. Sampled actions also contain Gaussian noise.",
+                              "One seed cannot establish controller performance."] if native else [
+                              "Randomized telemetry lacks realized observation noise and randomized default joint positions.",
                               "Randomized numbers are noise-free probes at nominal default positions, not exact replay.",
                               "The first ten actions of every episode are excluded; histories never cross resets.",
                               "Nominal cycles repeat; one rollout seed does not establish population performance.",
@@ -317,7 +377,7 @@ def main():
         json.dump(output, f, indent=2, ensure_ascii=False, allow_nan=False)
     print(json.dumps({"output": str(args.output_dir.resolve()), "cases": {
         k: {"replay": v["recorded_action_comparison"], "phases": {
-            p: {key: stats[key] for key in ("count", "mse_raw_action", "position_target_rms_deg", "wheel_velocity_target_rms_rad_s")}
+            p: {key: stats.get(key) for key in ("count", "mse_raw_action", "position_target_rms_deg", "wheel_velocity_target_rms_rad_s")}
             for p, stats in v["phases"].items()}} for k, v in cases.items()}}, indent=2))
 
 

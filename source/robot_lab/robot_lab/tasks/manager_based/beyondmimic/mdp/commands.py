@@ -8,7 +8,6 @@ from collections.abc import Sequence
 from dataclasses import MISSING
 from typing import TYPE_CHECKING
 
-from isaaclab.actuators import DelayedPDActuator
 from isaaclab.assets import Articulation
 from isaaclab.managers import CommandTerm, CommandTermCfg
 from isaaclab.markers import VisualizationMarkers, VisualizationMarkersCfg
@@ -24,6 +23,9 @@ from isaaclab.utils.math import (
     yaw_quat,
 )
 
+from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES
+
+from .motion_data import LWMotion
 from .sampling_diagnostics import MotionSamplingDiagnostics
 
 if TYPE_CHECKING:
@@ -79,11 +81,16 @@ class MotionCommand(CommandTerm):
             self.robot.find_joints(self.cfg.joint_names, preserve_order=True)[0], dtype=torch.long, device=self.device
         )
 
-        self.motion = MotionLoader(self.cfg.motion_file, self.body_indexes, device=self.device)
+        if cfg.lw_motion:
+            if tuple(self.robot.joint_names) != LW_JOINT_NAMES or tuple(self.robot.body_names) != LW_BODY_NAMES:
+                raise ValueError("LW motion requires the public LW articulation order")
+            self.motion = LWMotion(cfg.motion_file, cfg.body_names, device=self.device, step_dt=env.step_dt)
+        else:
+            self.motion = MotionLoader(self.cfg.motion_file, self.body_indexes, device=self.device)
         self.time_steps = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         self._body_pos_relative_w = torch.zeros(self.num_envs, len(cfg.body_names), 3, device=self.device)
         self._body_quat_relative_w = torch.zeros(self.num_envs, len(cfg.body_names), 4, device=self.device)
-        self._body_quat_relative_w[:, :, 0] = 1.0
+        self._body_quat_relative_w[:, :, 3] = 1.0
         self._body_targets_valid = False
 
         self.bin_count = int(self.motion.time_step_total // (1 / (env.cfg.decimation * env.cfg.sim.dt))) + 1
@@ -169,43 +176,43 @@ class MotionCommand(CommandTerm):
 
     @property
     def robot_joint_pos(self) -> torch.Tensor:
-        return self.robot.data.joint_pos
+        return self.robot.data.joint_pos.torch
 
     @property
     def robot_joint_vel(self) -> torch.Tensor:
-        return self.robot.data.joint_vel
+        return self.robot.data.joint_vel.torch
 
     @property
     def robot_body_pos_w(self) -> torch.Tensor:
-        return self.robot.data.body_pos_w[:, self.body_indexes]
+        return self.robot.data.body_link_pos_w.torch[:, self.body_indexes]
 
     @property
     def robot_body_quat_w(self) -> torch.Tensor:
-        return self.robot.data.body_quat_w[:, self.body_indexes]
+        return self.robot.data.body_link_quat_w.torch[:, self.body_indexes]
 
     @property
     def robot_body_lin_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_lin_vel_w[:, self.body_indexes]
+        return self.robot.data.body_com_lin_vel_w.torch[:, self.body_indexes]
 
     @property
     def robot_body_ang_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_ang_vel_w[:, self.body_indexes]
+        return self.robot.data.body_com_ang_vel_w.torch[:, self.body_indexes]
 
     @property
     def robot_anchor_pos_w(self) -> torch.Tensor:
-        return self.robot.data.body_pos_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_link_pos_w.torch[:, self.robot_anchor_body_index]
 
     @property
     def robot_anchor_quat_w(self) -> torch.Tensor:
-        return self.robot.data.body_quat_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_link_quat_w.torch[:, self.robot_anchor_body_index]
 
     @property
     def robot_anchor_lin_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_lin_vel_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_com_lin_vel_w.torch[:, self.robot_anchor_body_index]
 
     @property
     def robot_anchor_ang_vel_w(self) -> torch.Tensor:
-        return self.robot.data.body_ang_vel_w[:, self.robot_anchor_body_index]
+        return self.robot.data.body_com_ang_vel_w.torch[:, self.robot_anchor_body_index]
 
     def _refresh_relative_body_targets(self):
         """Update cached body targets at the current motion frame without advancing it."""
@@ -330,10 +337,15 @@ class MotionCommand(CommandTerm):
         self.metrics["sampling_top1_prob"][:] = pmax
         self.metrics["sampling_top1_bin"][:] = imax.float() / self.bin_count
 
-    def _resample_command(self, env_ids: Sequence[int]):
+    def _resample_command(self, env_ids: Sequence[int] | slice):
+        if isinstance(env_ids, slice):
+            env_ids = torch.arange(self.num_envs, device=self.device)[env_ids]
         if len(env_ids) == 0:
             return
-        self._adaptive_sampling(env_ids)
+        if self.cfg.fixed_start:
+            self.time_steps[env_ids] = 0
+        else:
+            self._adaptive_sampling(env_ids)
 
         root_pos = self.body_pos_w[:, 0].clone()
         root_ori = self.body_quat_w[:, 0].clone()
@@ -356,14 +368,17 @@ class MotionCommand(CommandTerm):
         joint_vel = self.joint_vel.clone()
 
         joint_pos += sample_uniform(*self.cfg.joint_position_range, joint_pos.shape, joint_pos.device)
-        soft_joint_pos_limits = self.robot.data.soft_joint_pos_limits[env_ids]
+        soft_joint_pos_limits = self.robot.data.soft_joint_pos_limits.torch[env_ids]
         joint_pos[env_ids] = torch.clip(
             joint_pos[env_ids], soft_joint_pos_limits[:, :, 0], soft_joint_pos_limits[:, :, 1]
         )
-        self.robot.write_joint_state_to_sim(joint_pos[env_ids], joint_vel[env_ids], env_ids=env_ids)
-        self.robot.write_root_state_to_sim(
-            torch.cat([root_pos[env_ids], root_ori[env_ids], root_lin_vel[env_ids], root_ang_vel[env_ids]], dim=-1),
-            env_ids=env_ids,
+        self.robot.write_joint_position_to_sim_index(position=joint_pos[env_ids], env_ids=env_ids)
+        self.robot.write_joint_velocity_to_sim_index(velocity=joint_vel[env_ids], env_ids=env_ids)
+        self.robot.write_root_link_pose_to_sim_index(
+            root_pose=torch.cat((root_pos[env_ids], root_ori[env_ids]), dim=-1), env_ids=env_ids
+        )
+        self.robot.write_root_com_velocity_to_sim_index(
+            root_velocity=torch.cat((root_lin_vel[env_ids], root_ang_vel[env_ids]), dim=-1), env_ids=env_ids
         )
         if self.cfg.initialize_reset_targets:
             self._initialize_reset_targets(env_ids, joint_pos[env_ids])
@@ -371,20 +386,16 @@ class MotionCommand(CommandTerm):
 
     def _initialize_reset_targets(self, env_ids: Sequence[int], joint_pos: torch.Tensor):
         """Synchronize targets after teleporting selected environments, without advancing delays."""
-        self.robot.set_joint_position_target(joint_pos, env_ids=env_ids)
-        # Position actions do not overwrite velocity/effort targets: keep their normal zero values.
+        # Clear only these actuator histories, retaining the delays sampled by reset events.
+        self.robot.actuators.reset(env_ids=env_ids)
         zeros = torch.zeros_like(joint_pos)
-        self.robot.set_joint_velocity_target(zeros, env_ids=env_ids)
-        self.robot.set_joint_effort_target(zeros, env_ids=env_ids)
-        for actuator in self.robot.actuators.values():
-            if isinstance(actuator, DelayedPDActuator):
-                # Preserve sampled lags; the next normal write initializes only cleared histories.
-                actuator.positions_delay_buffer.reset(env_ids)
-                actuator.velocities_delay_buffer.reset(env_ids)
-                actuator.efforts_delay_buffer.reset(env_ids)
+        self.robot.set_joint_position_target_index(target=joint_pos, env_ids=env_ids)
+        self.robot.set_joint_velocity_target_index(target=zeros, env_ids=env_ids)
+        self.robot.set_joint_effort_target_index(target=zeros, env_ids=env_ids)
 
     def _update_command(self):
-        self.time_steps += 1
+        # The manager computes again after an automatic reset. Keep its selected first frame.
+        self.time_steps += self._env.episode_length_buf > 0
         env_ids = torch.where(self.time_steps >= self.motion.time_step_total)[0]
         self._resample_command(env_ids)
         self._refresh_relative_body_targets()
@@ -453,6 +464,8 @@ class MotionCommandCfg(CommandTermCfg):
     asset_name: str = MISSING
 
     motion_file: str = MISSING
+    lw_motion: bool = False
+    fixed_start: bool = False
     anchor_body_name: str = MISSING # 锚点连杆名称
     body_names: list[str] = MISSING # 需要追踪的关键连杆列表
 

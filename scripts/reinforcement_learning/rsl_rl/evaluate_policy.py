@@ -99,7 +99,7 @@ parser.add_argument("--num_envs", type=int, default=16)
 parser.add_argument("--seed", type=int, required=True)
 parser.add_argument("--require_idle_gpu", action="store_true")
 cli_args.add_rsl_rl_args(parser)
-lw_native = cli_args.lw_evaluation_args(parser, sys.argv[1:])
+lw_native = cli_args.lw_evaluation_args(parser, sys.argv[1:], include_motion=True)
 if "-h" in ORIGINAL_ARGV or "--help" in ORIGINAL_ARGV:
     parser.print_help()
     raise SystemExit(0)
@@ -192,6 +192,10 @@ try:
         num_envs=args_cli.num_envs,
         seed=args_cli.seed,
     )
+    if cli_args.is_lw_motion(args_cli.task):
+        from policy_evaluation_telemetry import check_motion_scenario
+
+        check_motion_scenario(scenario_contract)
     evaluation_plan = preflight_evaluation(
         repo_root=REPO_ROOT,
         task=args_cli.task,

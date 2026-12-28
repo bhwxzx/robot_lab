@@ -109,6 +109,257 @@ class EvaluationBatchTests(unittest.TestCase):
         contract["cases"][0]["scenario"]["scenario_overrides"] = {"evaluation.roa_mode": "student"}
         return contract, context
 
+    def test_motion_source_generations_and_dispatch(self):
+        context = copy.deepcopy(self.context)
+        task = "RobotLab-Isaac-BeyondMimic-Flat-LW-leg-v0"
+        context.update(task=task, runner="OnPolicyRunner", algorithm="PPO")
+        context["training"].update(command=["python", "train.py", "--task", task], hydra_overrides=[])
+        self.rehash(context)
+        root = P.run_root(context)
+        (self.log_dir / "params/env.yaml").write_text(fixture.ENV_YAML +
+            "sim:\n  physics:\n    class_type: isaaclab_ov.physics.ovphysx_manager:OvPhysxManager\n")
+        (self.log_dir / "params/agent.yaml").write_text(
+            "seed: 42\nexperiment_name: export-test\nclass_name: OnPolicyRunner\nalgorithm: {class_name: PPO}\n"
+            "actor: {}\ncritic: {}\nobs_groups: {actor: [policy], critic: [critic]}\n")
+        config = CONFIG.capture_effective_config(context, self.log_dir)
+        contract = self.contract(count=1)
+        contract.update(run_identity=P.store_object(root, "context", context),
+                        effective_config=P.store_object(root, "config", config))
+        case = contract["cases"][0]
+        case["scenario"].update(command_schedule=[], num_envs=1, scenario_overrides={
+            "evaluation.motion_mode": "nominal_start", "evaluation.motion_sha256": "a"*64})
+        self.assertEqual(B.validate_contract(contract), context)
+        paths = [self.repo_root / p for p in P.evaluator_paths(motion=True)]
+        for path in paths:
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text("fixture")
+        with patch.object(P.subprocess, "check_output", return_value="1"*40):
+            source = P.capture_evaluator_source(root, self.repo_root, paths)
+            missing = P.capture_evaluator_source(root, self.repo_root, [p for p in paths if p.name != "motion_data.py"])
+        self.assertEqual(P.read_reference(source)["version"], 6)
+        old = [self.repo_root / p for p in P.evaluator_paths(motion=True, legacy_motion=True)]
+        with patch.object(P.subprocess, "check_output", return_value="1"*40):
+            prior = P.capture_evaluator_source(root, self.repo_root, old)
+        self.assertEqual(P.read_reference(prior)["version"], 5)
+        P.validate_evaluator_source(context, prior)
+        with self.assertRaisesRegex(ValueError, "read-only"):
+            P.validate_evaluator_source(context, prior, live=True)
+        P.validate_evaluator_source(context, source, live=True)
+        with self.assertRaisesRegex(ValueError, "required"):
+            P.validate_evaluator_source(context, missing, live=True)
+        video_contract = {**contract, "cases": [{**case, "video": True}]}
+        self.assertEqual(B.validate_contract(video_contract), context)
+        with self.assertRaisesRegex(ValueError, "video"):
+            B.validate_contract({**video_contract, "resource_mode": "training_overlap"})
+        for changes in (dict(artifact_kind="onnx"), dict(artifact_kind="jit")):
+            with self.assertRaises(ValueError):
+                B.validate_contract({**contract, "cases": [{**case, **changes}]})
+
+    def test_motion_cli_cpu_publication_and_readback(self):
+        """Use the actual CLI, runner, publisher and reader without launching physics."""
+        import runpy
+        from contextlib import nullcontext
+        from types import SimpleNamespace
+
+        import torch
+        from tensordict import TensorDict
+        from isaaclab_rl.entrypoints.backends.runner_rsl_rl import create_rsl_rl_runner
+        import diagnose_motion_policy_symmetry as diagnostic
+        from evaluation import motion
+        from evaluation.native import resolve_config
+        from scripts.tests.test_lw_motion_evaluation_runtime import fixture as make_fixture
+        from scripts.tests.test_lw_motion_evaluation_telemetry import MotionTelemetryTests
+
+        task = "RobotLab-Isaac-BeyondMimic-Flat-LW-leg-v0"
+        context = copy.deepcopy(self.context)
+        context.update(task=task, runner="OnPolicyRunner", algorithm="PPO", run_id="synthetic-cpu")
+        context["training"].update(command=["synthetic", "--task", task], hydra_overrides=[])
+        self.rehash(context)
+        root = P.run_root(context)
+        scenario = MotionTelemetryTests.short_scenario()
+        cfg, agent = resolve_config(task, scenario, physics="ovphysx", device="cpu")
+        log_dir = self.repo_root / "logs/rsl_rl" / agent.experiment_name / context["run_id"]
+        checkpoint, _ = make_fixture(log_dir, task, cfg, agent)
+        config = CONFIG.capture_effective_config(context, log_dir)
+        case = dict(attempt_id="cpu-01", scenario=scenario, video=False, timeout_seconds=30)
+        contract = dict(version=1, batch_id="synthetic", checkpoint=checkpoint, cases=[case],
+                        run_identity=P.store_object(root, "context", context),
+                        effective_config=P.store_object(root, "config", config))
+        self.assertEqual(B.validate_contract(contract), context)
+        paths = []
+        for name in P.evaluator_paths(motion=True, deployment=True):
+            target = self.repo_root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((fixture.REPO_ROOT / name).read_bytes())
+            paths.append(target)
+        with patch.object(P.subprocess, "check_output", return_value=context["source"]["head"]):
+            source = P.capture_evaluator_source(root, self.repo_root, paths)
+        scenario_ref = P.capture_scenario(context, scenario, source)
+        layout = B.prepare_batch_layout(root.parents[1], task=task, run_id=context["run_id"],
+                                        batch_id=contract["batch_id"], evaluation_id=case["attempt_id"])
+        with patch.object(B, "REPO_ROOT", self.repo_root):
+            argv = B.evaluation_argv(contract, context, case, layout["paths"], scenario_ref)
+        self.assertEqual(argv[:2], [sys.executable, "-B"])
+        argv[argv.index("--device") + 1] = "cpu"
+
+        def cpu_environment(name, env_cfg, agent_cfg, *, video=False):
+            self.assertFalse(video)
+            self.assertEqual((name, agent_cfg.device), (task, "cpu"))
+            obs = TensorDict({"policy": torch.zeros(1, 590), "critic": torch.zeros(1, 146)}, batch_size=[1])
+            env = SimpleNamespace(cfg=env_cfg, unwrapped=SimpleNamespace(), device="cpu", num_actions=10, num_envs=1, get_observations=lambda: obs)
+            return nullcontext((env, create_rsl_rl_runner(env, agent_cfg, inference=True)))
+
+        def cpu_transitions(env, runner, actor, contract, digest, artifact=None, limit=1e-5):
+            self.assertEqual((contract, digest), (scenario, checkpoint["sha256"]))
+            self.assertFalse(actor.training or runner.alg.optimizer.state)
+            result, telemetry = MotionTelemetryTests.cpu_rollout(checkpoint, artifact)
+            obs = torch.tensor([row["actor_input"] for row in telemetry["samples"]])
+            with torch.inference_mode():
+                torch.testing.assert_close(actor({"policy": obs}),
+                                           torch.tensor([row["mean_action"] for row in telemetry["samples"]]))
+            return result, telemetry
+
+        with (patch.object(sys, "argv", argv[2:]), patch.object(motion, "open_environment", cpu_environment),
+              patch.object(motion, "rollout", cpu_transitions), self.assertRaises(SystemExit) as exit_code):
+            runpy.run_path(argv[2], run_name="__main__")
+        self.assertEqual(exit_code.exception.code, 0)
+        path = Path(layout["paths"]["play_result"])
+        receipt = E.validate_evaluation_bundle(path)
+        self.assertEqual(receipt["artifact"], checkpoint)
+        result = json.loads(path.read_text())
+        with gzip.open(layout["paths"]["telemetry"], "rt") as stream:
+            telemetry = json.load(stream)
+        self.assertEqual((result["version"], telemetry["version"]), (3, 4))
+        self.assertEqual(telemetry["inputs"], result["inputs"])
+        self.assertEqual(result["inputs"]["scenario_evidence"], scenario_ref)
+        self.assertEqual(result["inputs"]["effective_config"], contract["effective_config"])
+        self.assertEqual(result["metrics"]["failed_episodes"], 1)
+        self.assertEqual(result["metrics"]["censored_episodes"], 1)
+        self.assertNotIn("omni.kit.app", sys.modules)
+        env_path, agent_path = log_dir / "params/env.yaml", log_dir / "params/agent.yaml"
+        env_ref, agent_ref = diagnostic.file_binding(env_path), diagnostic.file_binding(agent_path)
+        _, _, std = diagnostic.load_actor(checkpoint["path"], diagnostic.read_config(agent_path))
+        diagnostic.check_native_inputs(telemetry, env_ref, agent_ref, std)
+        with self.assertRaisesRegex(ValueError, "environment YAML"):
+            diagnostic.check_native_inputs(telemetry, agent_ref, agent_ref, std)
+        with self.assertRaisesRegex(ValueError, "agent YAML"):
+            diagnostic.check_native_inputs(telemetry, env_ref, env_ref, std)
+        with self.assertRaisesRegex(ValueError, "distribution"):
+            diagnostic.check_native_inputs(telemetry, env_ref, agent_ref, [0.] * 10)
+        # Read private copies as the publisher would, leaving the published bundle intact.
+        bad_config = {**contract["effective_config"], "sha256": "0" * 64}
+        for field, value in (("scenario_sha256", "0" * 64), ("artifact_path", str(self.checkpoint)),
+                             ("inputs", {**result["inputs"], "effective_config": bad_config}),
+                             ("checkpoint_sha256", "0" * 64), ("physics", "newton_mjwarp"),
+                             ("missing_required_signals", ["actor_input"]), ("metric_availability", {}),
+                             ("metrics", {**result["metrics"], "failed_episodes": 0})):
+            with self.subTest(field=field):
+                candidate = self.repo_root / f"invalid-{field}.json"
+                candidate.write_text(json.dumps({**result, field: value}))
+                with self.assertRaises(E.EvaluationEvidenceError):
+                    E.validate_evaluation_bundle(candidate, canonical_result_path=path)
+        self.assertEqual(E.validate_evaluation_bundle(path), receipt)
+        self._motion_export_and_evaluate(contract, context, path, source, cpu_environment, cpu_transitions)
+
+    def _motion_export_and_evaluate(self, contract, context, native_path, source, environment, transitions):
+        """Run both production CLIs and re-open their published bundles in the isolated repository."""
+        import runpy
+        import torch
+        from evaluation import export, motion, native, velocity
+        from evaluation.parity import Corpus
+        from scripts.tests.test_lw_motion_evaluation_telemetry import MotionTelemetryTests
+
+        task, run = context["task"], context["run_id"]
+        checkpoint = contract["checkpoint"]
+        report = self.repo_root / "synthetic-report.json"
+        report_hash = fixture.write_json(report, dict(version=1, advisory_only=True,
+                                         inventory=[dict(**checkpoint, step=0, stable=True)]))
+        selection = EXPORT.expected_selection_path(self.repo_root, task=task, run_id=run, selection_id="test")
+        selection.parent.mkdir(parents=True, exist_ok=True)
+        common = dict(approved_at="2026-12-28T00:00:00+08:00", checkpoint_id="model_0",
+                      checkpoint_path=Path(checkpoint["path"]), checkpoint_sha256=checkpoint["sha256"],
+                      selection_report_path=report, selection_report_sha256=report_hash,
+                      run_identity_path=Path(contract["run_identity"]["path"]),
+                      run_identity_file_sha256=contract["run_identity"]["sha256"],
+                      effective_config_path=Path(contract["effective_config"]["path"]),
+                      effective_config_sha256=contract["effective_config"]["sha256"], tensor_contract="auto")
+        EXPORT.record_checkpoint_selection(selection_id="test", evaluation_result_paths=[native_path],
+                                           output_path=selection, **common)
+        targets = EXPORT.expected_export_paths(self.repo_root, task=task, run_id=run, export_id="test")
+        targets["export_dir"].mkdir(parents=True)
+        script = self.repo_root / fixture.SCRIPT_DIR.relative_to(fixture.REPO_ROOT) / "rsl_rl_export_policy.py"
+        argv = [str(script), "--task", task, "--run_id", run, "--export_run_id", "test", "--device", "cpu",
+                "--checkpoint", checkpoint["path"], "--checkpoint_id", "model_0", "--checkpoint_sha256", checkpoint["sha256"],
+                "--selection_receipt_path", str(selection), "--selection_receipt_sha256", P.digest(selection.read_bytes()),
+                "--jit_path", str(targets["jit"]), "--onnx_path", str(targets["onnx"]), "--result_path", str(targets["receipt"]),
+                "--history_contract", "flat_term_major_history", "--normalization_contract", "none",
+                "--reset_contract", "environment_history_reset", "--onnx_export_profile", "static_batch_1_opset18",
+                "--parity_steps", "3", "--reset_step", "2", "--minimum_parity_samples", "3",
+                "--max_abs_action_error", "1e-5", "--num_envs", "1", "--seed", "42"]
+
+        def collect(env, actor, tensor, window):
+            _, data = MotionTelemetryTests.cpu_rollout(checkpoint)
+            corpus = Corpus(3, 2, 1)
+            for row in data["samples"]:
+                obs = {"policy": torch.tensor([row["actor_input"]])}
+                corpus.add(obs, actor(obs))
+            return corpus
+
+        with (patch.object(sys, "argv", argv), patch.object(native, "open_environment", environment),
+              patch.object(export, "sample_window", collect), patch.object(velocity, "backend_name", return_value="ovphysx"),
+              patch.object(P.subprocess, "check_output", return_value=context["source"]["head"]),
+              self.assertRaises(SystemExit) as exported):
+            runpy.run_path(str(script), run_name="__main__")
+        self.assertEqual(exported.exception.code, 0)
+        bundle = EXPORT.validate_export_bundle(targets["receipt"])
+        self.assertEqual(bundle["document"]["version"], 6)
+        self.assertEqual(bundle["document"]["inputs"]["export_source"], source)
+        ref = S.file_ref(targets["receipt"])
+        for field, value in (("version", 5), ("parity", {**bundle["document"]["parity"], "sample_count": 4})):
+            bad_path = self.repo_root / f"bad-export-{field}.json"
+            fixture.write_json(bad_path, {**bundle["document"], field: value})
+            with self.assertRaises(EXPORT.PolicyExportEvidenceError):
+                EXPORT.validate_export_bundle(bad_path, canonical_receipt_path=targets["receipt"])
+        contract = {**contract, "batch_id": "mixed"}
+        cases = contract["cases"]
+        for kind in ("jit", "onnx"):
+            cases.append(dict(cases[0], attempt_id=kind, artifact_kind=kind, export_receipt=ref))
+
+        def execute(argv, console, timeout):
+            argv[argv.index("--device") + 1] = "cpu"
+            console.write_text(json.dumps(dict(argv=argv)))
+            with (patch.object(sys, "argv", argv[2:]), patch.object(motion, "open_environment", environment),
+                  patch.object(motion, "rollout", transitions), self.assertRaises(SystemExit) as evaluated):
+                runpy.run_path(argv[2], run_name="__main__")
+            return evaluated.exception.code, None
+
+        with (patch.object(B, "REPO_ROOT", self.repo_root),
+              patch.object(P.subprocess, "check_output", return_value=context["source"]["head"])):
+            batch = B.run_batch(contract, execute=execute)
+        manifest = S.validate_batch(Path(batch["batch"]["path"]), expected_sha256=batch["batch"]["sha256"])
+        self.assertTrue(batch["all_completed"], manifest["cases"])
+        self.assertEqual(len(manifest["cases"]), 3)
+        self.assertIn("partial_successes", Path(manifest["report"]["path"]).read_text())
+        for item in manifest["cases"][1:]:
+            kind = item["attempt_id"]
+            result_path = Path(item["result"]["path"])
+            valid = E.validate_evaluation_bundle(result_path)
+            self.assertEqual(valid["artifact"], S.file_ref(targets[kind]))
+            result = P.read_reference(valid["result"])
+            self.assertEqual(result["inputs"]["export_receipt"], ref)
+            self.assertLessEqual(result["metrics"]["max_abs_action_error"], 1e-5)
+            self.assertEqual(S.motion_metrics(result)["early_terminations"], 1)
+            bad = EXPORT.expected_selection_path(self.repo_root, task=task, run_id=run, selection_id=kind)
+            bad.parent.mkdir(parents=True, exist_ok=True)
+            with self.assertRaisesRegex(EXPORT.PolicyExportEvidenceError, "Native"):
+                EXPORT.record_checkpoint_selection(selection_id=kind, evaluation_result_paths=[result_path],
+                                                   output_path=bad, **common)
+        for change in ({"evaluation.motion_action_mode": "sample"}, {"evaluation.motion_sha256": "0"*64}):
+            invalid = copy.deepcopy(contract)
+            invalid["cases"][-1]["scenario"]["scenario_overrides"].update(change)
+            with self.assertRaises(ValueError):
+                B.validate_contract(invalid)
+
     def test_native_batch_replays_configuration_and_refuses_cross_run_inputs(self):
         contract, context = self.native_case()
         self.assertEqual(B.validate_contract(contract), context)

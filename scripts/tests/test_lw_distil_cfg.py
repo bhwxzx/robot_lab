@@ -127,6 +127,7 @@ source scripts/start_distil.sh "$@"
                     self.assertEqual(args.task, f"{PREFIX}{mode}-{role}-v0")
                     env, agent = resolve_task_config(args.task, args.agent)
                     self.assertEqual(args.run_timestamp, stamp)
+                    self.assertEqual(args.logger, "tensorboard")
                     self.assertEqual(agent.experiment_name, f"LW_{mode}_rough_{role}")
                     self.assertEqual(agent.run_name, "")
                     self.assertEqual(args.num_envs, 4)

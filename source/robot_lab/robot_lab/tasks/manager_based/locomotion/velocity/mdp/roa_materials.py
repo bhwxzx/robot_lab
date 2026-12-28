@@ -7,6 +7,8 @@ import torch
 import warp as wp
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 
+from robot_lab.sim.lw_materials import collision_indices
+
 
 def _ordered_rows(requested, resolved):
     """A native binding may reorder both environment and link rows."""
@@ -43,11 +45,8 @@ def _newton_materials(asset, manager, body_ids):
     from isaaclab_newton.envs.mdp.events import rigid_body_material_bindings
 
     model = manager.backend.model
-    friction, restitution, indices = rigid_body_material_bindings(asset, body_ids, model)
-    backend_ids = asset.map_body_ids_to_backend(body_ids)
-    if any(len(asset.root_view.body_shapes[i]) != 1 for i in backend_ids) or indices.unique().numel() != len(body_ids):
-        raise ValueError("Expected one distinct Newton collision shape per LW link")
-    ids = indices.to(asset.device)
+    friction, restitution, _ = rigid_body_material_bindings(asset, slice(None), model)
+    ids = collision_indices(asset, model, body_ids).to(asset.device)
     mu = wp.to_torch(friction)[:, ids]
     bounce = wp.to_torch(restitution)[:, ids]
     # MJWarp has a single friction parameter. Both friction channels observe that same value.

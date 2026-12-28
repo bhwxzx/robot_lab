@@ -40,12 +40,20 @@ Read only the references needed for the current action:
 Resolve the most specific profile in `references/algorithm-profiles.json`.
 A generic profile may parse progress but cannot supply missing algorithm-specific
 observation, normalization, history, reset or deployment contracts.
-On the Isaac Lab 3.1 branch run LW velocity evaluation with the project's Python
+On the Isaac Lab 3.1 branch run LW velocity and LW BeyondMimic evaluation with the project's Python
 3.12 interpreter directly. On this workstation use
 `/home/young/miniconda3/envs/isaaclab-3.1/bin/python -B`. An isolated environment
 from the project lock also works. Keep the legacy RSL-RL tree off the import path.
-Use the matching legacy environment on older branches and for the existing
-BeyondMimic route. Independent Sim2Sim reporting still uses its own environment.
+Use the matching legacy environment on older branches. Independent Sim2Sim reporting still uses its own environment.
+
+For the leg and wheel LW BeyondMimic tracking tasks use [Native motion evaluation](references/evidence-layout.md#lw-native-motion-evaluation).
+Use a matched RSL-RL 6.x actor checkpoint, the bound reference motion, one
+environment and stride 1. Start with Native. For an authorized artifact or
+video batch follow [LW motion export](references/policy-export.md#lw-motion-on-isaac-lab-31).
+Require the exact v6 export for JIT or ONNX. Compare deterministic actions on
+the same realized input. Keep Gaussian sampling exclusive to Native. Separate
+frame-zero completions from partial segments, simultaneous failures and
+censored tails. Exclude synthetic fixtures from checkpoint selection.
 
 For LW velocity tasks use the exact training ID and telemetry stride 1.
 Keep video off for numerical comparisons unless visual evidence is requested.
@@ -78,7 +86,7 @@ See [LW Native evaluation](references/evidence-layout.md#lw-native-evaluation).
 ## Evaluate a bounded question
 
 Use `scripts/run_evaluation_batch.py` for a finite list of explicitly supplied
-Native cases. The operator's authorized question defines the cases and budget;
+cases. The operator's authorized question defines the cases and budget;
 the runner never generates cases or launches training. It requires an idle GPU,
 executes cases sequentially, retains one console log per attempt, publishes
 lossless `telemetry.json.gz`, and seals one `manifest.json` and one `report.md`.
@@ -110,6 +118,8 @@ Missing signals are unknown, never zero. Simulation evidence is not hardware rea
 
 ## Export and archive a selected policy
 
+For LW motion on Isaac Lab 3.1, use the v6 route in
+[policy-export.md](references/policy-export.md#lw-motion-on-isaac-lab-31).
 For LW velocity on Isaac Lab 3.1, use the v5 route in
 [policy-export.md](references/policy-export.md#lw-velocity-on-isaac-lab-31).
 The teacher policy needs privileged inputs. Keep the old LW v4 files read-only.

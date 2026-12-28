@@ -208,6 +208,34 @@ class PolicyEvaluationEvidenceTests(unittest.TestCase):
             with self.subTest(kind=kind), self.assertRaisesRegex(MODULE.EvaluationEvidenceError, "version 3"):
                 MODULE._lw_deployment(kind, {}, {}, {}, {}, {}, binding, self.scenario)
 
+    def test_motion_deployment_requires_mean_and_v6_source(self):
+        from algorithm_profiles import check_deployment_controller
+
+        options = {"evaluation.motion_mode": "nominal_start", "evaluation.motion_sha256": "a"*64}
+        check_deployment_controller(options)
+        with self.assertRaises(ValueError):
+            check_deployment_controller({**options, "evaluation.motion_action_mode": "sample"})
+        for version in (3, 4, 5):
+            with (patch.object(MODULE, "read_reference", side_effect=[{"evaluator_source": {}}, {"version": version}]),
+                  self.assertRaisesRegex(MODULE.EvaluationEvidenceError, "source version")):
+                MODULE._lw_deployment("jit", {}, {}, {}, {}, {}, {"path": "test"}, {"scenario_overrides": options})
+
+    def test_motion_is_distinct_from_velocity_and_rejects_unsupported_experiments(self):
+        from policy_evaluation_telemetry import check_motion_scenario
+
+        self.assertFalse(MODULE.lw_motion_task("RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-dynamic-v0"))
+        for kind in ("leg", "wheel"):
+            task = f"RobotLab-Isaac-BeyondMimic-Flat-LW-{kind}-v0"
+            self.assertTrue(MODULE.lw_motion_task(task))
+            self.assertFalse(MODULE.lw_task(task))
+            with self.assertRaises(ValueError):
+                MODULE.check_lw_identity(dict(task=task, runner="OnPolicyRunner", algorithm="AmpPPO", backend="rsl_rl"))
+        opts = {"evaluation.motion_mode": "nominal_start", "evaluation.motion_sha256": "a"*64}
+        for key in ("evaluation.motion_ground_contacts", "evaluation.landing_pull", "evaluation.roa_mode",
+                    "env.rewards.joint_symmetry.weight"):
+            with self.assertRaises(ValueError):
+                check_motion_scenario(dict(num_envs=1, command_schedule=[], scenario_overrides={**opts, key: True}))
+
     def test_native_velocity_switch_reads_nested_config_and_rejects_conflicts(self):
         agent = self.repo_root / "agent-config.json"
         for yaml, expected in (("actor: {use_velocity_estimation: false}", False),

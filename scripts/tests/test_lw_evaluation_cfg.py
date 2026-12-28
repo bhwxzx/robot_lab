@@ -25,9 +25,9 @@ class NativeConfigTests(unittest.TestCase):
                     self.assertFalse(kit)
                     self.assertFalse(cfg.video_recorders)
                     if physics == "newton_mjwarp":
-                        self.assertIs(cfg.sim.physics.load_visual_shapes, False)
+                        self.assertIs(cfg.sim.physics.load_visual_shapes, True)
                     viewer, = cfg.sim.visualizer_cfgs
-                    self.assertEqual(viewer.backend.show_collision, physics == "newton_mjwarp")
+                    self.assertFalse(viewer.backend.show_collision)
                     self.assertEqual((viewer.backend.visualizer_type, viewer.headless, viewer.window.size),
                                      ("newton", True, (640, 384)))
                     for kind in ("native", "jit", "onnx"):

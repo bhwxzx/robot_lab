@@ -143,8 +143,12 @@ class LwRunnerConfigTests(unittest.TestCase):
             "--load_run", "20261212_test", "--num_envs=4", "physics=newton_mjwarp",
             "--seed=17", "--checkpoint=synthetic.pt", "--agent=" + ENTRY,
         ]
-        with patch.object(train, "run_train_cli", return_value=0) as launch:
+        with (
+            patch.object(train, "check_wandb") as preflight,
+            patch.object(train, "run_train_cli", return_value=0) as launch,
+        ):
             train.main([*common, "--resume", "--max_iterations=7"])
+        preflight.assert_called_once_with()
         argv, = launch.call_args.args
         self.assertEqual(argv[:2], ["--rl_library", "rsl_rl"])
         for backend, options in ((train_rsl_rl, argv[2:]), (play.play_rsl_rl, cli_args.native_argv(common))):
@@ -175,7 +179,8 @@ class LwRunnerConfigTests(unittest.TestCase):
         for use_training_cfg in (False, True):
             with (
                 patch.object(sys, "argv", ["test"]),
-                patch.object(play.play_rsl_rl, "_resolve_checkpoint", return_value="synthetic.pt"),
+                patch.object(play.play_rsl_rl, "_resolve_checkpoint", return_value="synthetic.pt") as select,
+                patch.object(play.lw_playback, "read_checkpoint", return_value={"actor_state_dict": {}}) as read,
                 patch.object(play, "launch_simulation"),
                 patch.object(play, "create_isaaclab_env") as make,
                 patch.object(play, "wrap_rsl_rl_env"),
@@ -190,7 +195,10 @@ class LwRunnerConfigTests(unittest.TestCase):
                 self.assertEqual(task, TASK if use_training_cfg else play_id)
                 strategy = cfg.events.randomize_actuator_delays.params["strategy"]
                 self.assertEqual(strategy, "random" if use_training_cfg else "off")
-                self.assertEqual(build.return_value.load.call_args.kwargs["load_cfg"], {"actor": True})
+                self.assertEqual(select.call_args.args[0].task, TASK)
+                self.assertEqual(read.call_args.args[1], TASK)
+                build.return_value.alg.load.assert_called_once_with(read.return_value, load_cfg={"actor": True},
+                                                                    strict=True)
                 self.assertEqual(run.call_args.kwargs["max_steps"], 2)
                 export.assert_not_called()
         mock_runner = Mock()

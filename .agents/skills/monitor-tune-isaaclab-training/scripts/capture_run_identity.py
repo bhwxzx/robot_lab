@@ -406,8 +406,8 @@ def capture_run_identity(
     """Capture a host-local identity using only read-only Git queries."""
     # Events and identifiers use short names. Keep full callable strings in
     # the hash-bound YAML and normalize only known class-valued arguments.
-    from algorithm_profiles import class_name, lw_task
-    if isinstance(task, str) and lw_task(task):
+    from algorithm_profiles import class_name, native_lw_task
+    if isinstance(task, str) and native_lw_task(task):
         try:
             algorithm = class_name(algorithm)
             runner = class_name(runner)

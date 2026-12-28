@@ -6,6 +6,7 @@ import io
 import json
 import signal
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -92,14 +93,19 @@ class DistillationCheckpointTests(unittest.TestCase):
         env = SimpleNamespace(unwrapped=SimpleNamespace(device="cpu"))
         with (
             patch.object(sys, "argv", ["test"]),
-            patch.object(play.play_rsl_rl, "_resolve_checkpoint", side_effect=[save(source, 3), save(teacher, 3)]),
-            patch.object(play, "launch_simulation"),
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(play.play_rsl_rl, "_resolve_checkpoint") as select,
+            patch.object(play, "launch_simulation") as launch,
             patch.object(play, "create_isaaclab_env"),
             patch.object(play, "wrap_rsl_rl_env", return_value=env),
             patch.object(play, "create_rsl_rl_runner", return_value=target),
             patch.object(play.play_rsl_rl, "play_policy") as invoke,
             patch.object(play, "close_env"),
         ):
+            paths = [Path(directory) / name for name in ("student.pt", "teacher.pt")]
+            for path, runner in zip(paths, (source, teacher), strict=True):
+                path.write_bytes(save(runner, 3).getvalue())
+            select.side_effect = paths
             argv = ["--task", task, "--headless", "--max_steps=1", "agent.device=cpu"]
             play.main(argv)
             policy = invoke.call_args.args[1]
@@ -108,6 +114,7 @@ class DistillationCheckpointTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "student checkpoint"):
                 play.main(argv)
             self.assertEqual(invoke.call_count, 1)
+            launch.assert_called_once()
 
     @torch.no_grad()
     def test_student_only_exports(self):

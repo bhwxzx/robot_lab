@@ -233,10 +233,15 @@ def check_startup(wrapped, args):
 
             props = wp.to_torch(robot.root_view.get_attribute(SHAPE_FRICTION_AND_RESTITUTION))
             return dict(zip(("static_friction", "dynamic_friction", "restitution"), props.unbind(-1)))
-        from isaaclab_newton.envs.mdp.events import rigid_body_material_bindings
+        from newton import ShapeFlags
 
-        friction, restitution, _ = rigid_body_material_bindings(robot, slice(None), env.sim.backend_manager.backend.model)
-        return {"static_friction": wp.to_torch(friction), "restitution": wp.to_torch(restitution)}
+        view = robot.root_view
+        model = env.sim.backend_manager.backend.model
+        flags = wp.to_torch(view.get_attribute("shape_flags", model))[:, 0]
+        collisions = (flags & int(ShapeFlags.COLLIDE_SHAPES)) != 0
+        assert (collisions.sum(dim=1) == robot.num_bodies).all()
+        return {name: wp.to_torch(view.get_attribute(attr, model))[:, 0][collisions].view(robot.num_instances, -1)
+                for name, attr in (("static_friction", "shape_material_mu"), ("restitution", "shape_material_restitution"))}
 
     values = {k: x.clone() for k, x in materials().items()}
     ranges = {k: [x.min().item(), x.max().item()] for k, x in values.items()}

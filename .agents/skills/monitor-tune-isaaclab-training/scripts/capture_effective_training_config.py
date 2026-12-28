@@ -16,7 +16,7 @@ from typing import Any
 import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
-from algorithm_profiles import check_lw_identity, class_name, lw_task
+from algorithm_profiles import check_lw_identity, class_name, lw_motion_task, native_lw_task
 from capture_run_identity import RunIdentityError, validate_run_identity
 
 
@@ -273,6 +273,12 @@ def lw_replay_options(identity, config):
     sources = config["source_files"]
     env, _ = _parse_yaml(sources["environment"]["content_utf8"], label="env")
     agent, _ = _parse_yaml(sources["agent"]["content_utf8"], label="agent")
+    if lw_motion_task(identity["task"]):
+        fields = _mapping_items(agent, label="agent")
+        if "policy" in fields or not {"actor", "critic", "obs_groups"} <= set(fields):
+            raise EffectiveConfigError("LW motion replay requires RSL-RL 6.x actor and critic snapshots")
+        if parsed.agent != "rsl_rl_cfg_entry_point":
+            raise EffectiveConfigError("unregistered LW motion agent")
     physics = _required_scalar(env, ("sim", "physics", "class_type"), label="env")
     if physics == "isaaclab_ov.physics.ovphysx_manager:OvPhysxManager":
         backend = "ovphysx"
@@ -314,7 +320,7 @@ def _check_classes(identity, root, runner, algorithm):
     fields = _mapping_items(root, label="agent")
     native = (":" in str(runner) or ":" in algorithm or "actor" in fields or "student" in fields
               or ("policy" not in fields and runner in ("OnPolicyRunner", "RoaRunner", "DistillationRunner")))
-    if not lw_task(identity["task"]) or not native:
+    if not native_lw_task(identity["task"]) or not native:
         if runner != identity["runner"]:
             raise EffectiveConfigError("effective runner class does not match run_identity.runner")
         return

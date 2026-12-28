@@ -1,9 +1,6 @@
 """Motion evaluation contracts without launching Isaac Sim."""
 import copy
-import ast
-import contextlib
 import hashlib
-import io
 import sys
 import tempfile
 import unittest
@@ -309,62 +306,55 @@ class MotionEvaluationTests(unittest.TestCase):
 
 
 class FrozenMotionActionTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        # Extract the pure selector without importing the simulator CLI entrypoint.
-        path = Path(__file__).resolve().parents[1] / 'reinforcement_learning/rsl_rl/evaluate_policy.py'
-        node = next(n for n in ast.parse(path.read_text()).body
-                    if isinstance(n, ast.FunctionDef) and n.name == '_select_motion_action_policy')
-        namespace = {'torch': torch}
-        exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
-        cls.select = staticmethod(namespace['_select_motion_action_policy'])
-        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'rsl_rl'))
-        from rsl_rl.modules import ActorCritic
-        cls.policy_class = ActorCritic
+    def policy(self, noise_type="scalar"):
+        from rsl_rl.models import MLPModel
+        from tensordict import TensorDict
 
-    def policy(self, noise_type='scalar'):
-        obs = {'policy': torch.ones(2, 3)}
-        with contextlib.redirect_stdout(io.StringIO()):
-            policy = self.policy_class(obs, {'policy': ['policy'], 'critic': ['policy']}, 2,
-                                       actor_hidden_dims=[4], critic_hidden_dims=[4],
-                                       init_noise_std=.15, noise_std_type=noise_type,
-                                       actor_obs_normalization=True)
-        policy.eval()
-        return policy, obs
+        obs = TensorDict({"policy": torch.ones(1, 590)}, batch_size=[1])
+        model = MLPModel(obs, {"actor": ["policy"]}, "actor", 10, hidden_dims=[4], obs_normalization=True,
+                         distribution_cfg=dict(class_name="GaussianDistribution", init_std=.15, std_type=noise_type))
+        return model.eval(), obs
 
+    @torch.inference_mode()
     def test_mean_keeps_original_callable_outputs_and_rng(self):
-        policy, obs = self.policy()
-        original = policy.act_inference
+        from evaluation.motion import action
+
+        actor, obs = self.policy()
         rng = torch.random.get_rng_state().clone()
-        selected, metadata = self.select(original, policy, 'mean', '1' * 64)
-        self.assertIs(selected, original)
-        self.assertEqual(metadata, {'mode': 'mean'})
-        self.assertTrue(torch.equal(selected(obs), original(obs)))
+        selected, mean = action(actor, obs, "mean")
+        self.assertTrue(torch.equal(selected, actor(obs)) and torch.equal(mean, selected))
         self.assertTrue(torch.equal(rng, torch.random.get_rng_state()))
 
+    @torch.inference_mode()
     def test_sampling_matches_native_ppo_and_leaves_model_state_unchanged(self):
-        for noise_type in ('scalar', 'log'):
+        from evaluation.motion import action
+        from evaluation.policy import motion_distribution
+
+        for noise_type in ("scalar", "log"):
             with self.subTest(noise_type=noise_type):
-                policy, obs = self.policy(noise_type)
-                state = {k: v.clone() for k, v in policy.state_dict().items()}
-                selected, metadata = self.select(policy.act_inference, policy, 'sample', '1' * 64)
+                actor, obs = self.policy(noise_type)
+                before = {k: v.clone() for k, v in actor.state_dict().items()}
+                metadata = motion_distribution(actor)
                 torch.manual_seed(71)
-                expected = policy.act(obs)
+                expected = actor(obs, stochastic_output=True)
                 torch.manual_seed(71)
-                actual = selected(obs)
-                self.assertTrue(torch.equal(expected, actual))
-                self.assertFalse(torch.equal(actual, policy.act_inference(obs)))
-                np.testing.assert_allclose(metadata['action_std'], [.15, .15], rtol=1e-6)
-                self.assertEqual(metadata['noise_std_type'], noise_type)
-                for key, value in policy.state_dict().items():
-                    self.assertTrue(torch.equal(value, state[key]), key)
+                selected, mean = action(actor, obs, "sample")
+                self.assertTrue(torch.equal(expected, selected))
+                self.assertTrue(torch.equal(actor(obs), mean))
+                self.assertFalse(torch.equal(selected, mean))
+                np.testing.assert_allclose(metadata["action_std"], [.15] * 10, rtol=1e-6)
+                self.assertEqual(metadata["noise_std_type"], noise_type)
+                for key, value in actor.state_dict().items():
+                    self.assertTrue(torch.equal(value, before[key]), key)
 
     def test_invalid_checkpoint_std_rejected(self):
-        policy, _ = self.policy()
+        from evaluation.policy import motion_distribution
+
+        actor, _ = self.policy()
         with torch.no_grad():
-            policy.std[0] = 0
-        with self.assertRaisesRegex(ValueError, 'standard deviations'):
-            self.select(policy.act_inference, policy, 'sample', '1' * 64)
+            actor.distribution.std_param[0] = float("nan")
+        with self.assertRaisesRegex(ValueError, "standard deviations"):
+            motion_distribution(actor)
 
 
 if __name__ == '__main__':

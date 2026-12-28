@@ -35,22 +35,35 @@ def sample_window(env, policy, contract, window):
     corpus = Corpus(window["parity_steps"], window["reset_step"], env.num_envs, window["max_abs_action_error"])
     obs = env.get_observations()
     check_runtime(contract, env, obs)
+    tracking = "motion_file" in contract
+    if tracking:
+        from .motion_telemetry import check_history, history_contract
+
+        cmd = env.unwrapped.command_manager.get_term("motion")
+        if cmd.motion.sha256 != contract["motion_file"]["sha256"]:
+            raise ValueError("export reference changed")
+        history = history_contract(env.unwrapped, obs)
+        reset = True
     for step in range(corpus.steps):
         if step == corpus.reset_step:
             obs, _ = env.reset()
             policy.reset(torch.ones(env.num_envs, device=env.device, dtype=torch.bool))
+        if tracking:
+            check_history(obs, cmd, history, step - 1, reset or step == corpus.reset_step)
         action = policy(obs)
         corpus.add(obs, action)
         if step + 1 not in (corpus.reset_step, corpus.steps):
             obs, _, dones, _ = env.step(action)
             policy.reset(dones)
+            if tracking:
+                reset = bool(dones[0])
     return corpus
 
 
 def export_selected(args, overrides, plan, publisher):
     from pathlib import Path
 
-    from algorithm_profiles import check_lw_identity
+    from algorithm_profiles import check_lw_identity, lw_motion_task
     from evidence_provenance import (capture_evaluator_source, evaluator_paths, read_reference,
                                      run_root, validate_evaluator_source)
     from .contracts import live_contract
@@ -63,14 +76,23 @@ def export_selected(args, overrides, plan, publisher):
     config = read_reference({k: selection["effective_config"][k] for k in ("path", "sha256")})
     window = plan.parity_contract
     scenario = dict(seed=window["seed"], num_envs=window["num_envs"], scenario_overrides={})
+    motion = lw_motion_task(plan.task)
+    if motion:
+        from .motion_contracts import export_scenario
+
+        scenario = export_scenario(plan.tensor_contract, window)
     cfg, agent, physics = replay_config(args, overrides, scenario, identity, config)
     check_configuration(cfg, agent, identity, config, plan)
     tensor = live_contract(plan.task, cfg, agent)
     if tensor != plan.tensor_contract:
         raise ValueError("live deployment contract differs from the selected checkpoint")
-    paths = evaluator_paths(native_lw=True, deployment=True)
+    paths = evaluator_paths(native_lw=True, deployment=True, motion=motion)
     source = capture_evaluator_source(run_root(identity), plan.repo_root, [plan.repo_root / p for p in paths])
     profile = plan.onnx_export_contract
+    if motion:
+        from .motion import prepare
+
+        prepare(cfg, scenario, record=False)
     with open_environment(plan.task, cfg, agent) as (env, runner):
         if ((type(runner).__name__, type(runner.alg).__name__) != check_lw_identity(identity)
                 or backend_name(env.unwrapped) != physics):
@@ -92,5 +114,5 @@ def export_selected(args, overrides, plan, publisher):
     export = dict(task=plan.task, run_id=plan.run_id, export_id=plan.export_id, physics=physics,
                   checkpoint_id=plan.checkpoint["checkpoint_id"], runner=identity["runner"],
                   algorithm=identity["algorithm"])
-    return publisher.publish(dict(version=5, status="completed", export=export, inputs=inputs,
+    return publisher.publish(dict(version=6 if motion else 5, status="completed", export=export, inputs=inputs,
                                   onnx_export=graph, parity=parity))

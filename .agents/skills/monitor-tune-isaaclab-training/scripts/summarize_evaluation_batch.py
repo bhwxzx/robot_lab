@@ -113,6 +113,25 @@ def _validate_manifest(manifest: dict, path: Path) -> dict:
     return manifest
 
 
+def motion_metrics(result):
+    values = result["metrics"]
+    metrics = {key: values[key] for key in (
+        "frame_zero_successful_episodes", "censored_episodes", "position_joint_rmse_rad",
+        "wheel_velocity_rmse_rad_s", "body_position_rmse_m", "body_orientation_rmse_rad",
+        "anchor_position_rmse_m", "anchor_orientation_rmse_rad", "max_abs_applied_torque",
+        "torque_saturation_sample_fraction")}
+    finished = values["termination_count_motion_finished"]
+    metrics.update(partial_successes=values["successful_motion_episodes"] - values["frame_zero_successful_episodes"],
+                   early_terminations=values["completed_episodes"] - finished,
+                   simultaneous_failures=finished - values["successful_motion_episodes"])
+    window = result.get("physics_window_metrics")
+    if window:
+        metrics["physics_window"] = {k: window[k] for k in (
+            "sample_count", "max_single_wheel_normal_force_n", "max_single_foot_normal_force_n",
+            "max_abs_applied_torque_nm", "computed_over_limit_joint_samples") if k in window}
+    return metrics
+
+
 def render_report(manifest: dict, directory: Path) -> str:
     lines = [f"# 评估批次 {manifest['batch_id']}", "", f"任务：`{manifest['task']}`；训练：`{manifest['run_id']}`。", "",
              "本报告汇总已校验的用例；completed 表示证据发布完成，策略表现须结合指标和视频判断。", "",
@@ -138,6 +157,12 @@ def render_report(manifest: dict, directory: Path) -> str:
                 if video := result.get("video"):
                     outputs += f"（{video['frames']} 帧，{video['fps']:g} FPS，需抽查机器人是否在画面内）"
             metrics = {k: result.get("metrics", {}).get(k, "unavailable") for k in ("tracking_xy_rmse", "tracking_yaw_rmse", "termination_rate", "max_joint_velocity_utilization", "max_tilt")}
+            if result.get("motion_diagnostics", {}).get("native_format") == 1:
+                metrics = motion_metrics(result)
+                tracking = result["motion_diagnostics"]
+                details.append(f"- `{case['attempt_id']}` 在 {result['physics']} 上使用 {tracking['mode']}，"
+                               f"动作模式为 {tracking['action_sampling']['mode']}，"
+                               f"参考 NPZ 的 SHA-256 为 `{tracking['motion_file']['sha256']}`。")
             kind = result["inputs"]["artifact"]["kind"]
             if "export_receipt" in result["inputs"]:
                 provenance.add(("导出收据", result["inputs"]["export_receipt"]["path"]))

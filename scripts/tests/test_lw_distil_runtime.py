@@ -43,7 +43,11 @@ def material_reference(env, backend):
         else:
             view = asset.root_view
             model = manager.backend.model
-            shape, = view.body_shapes[asset.backend_body_names.index(name)]
+            from newton import ShapeFlags
+
+            flags = wp.to_torch(view.get_attribute("shape_flags", model))[0, 0]
+            body = asset.backend_body_names.index(name)
+            shape, = [i for i in view.body_shapes[body] if int(flags[i]) & int(ShapeFlags.COLLIDE_SHAPES)]
             mu = wp.to_torch(view.get_attribute("shape_material_mu", model))[:, 0, shape]
             bounce = wp.to_torch(view.get_attribute("shape_material_restitution", model))[:, 0, shape]
             columns.append(torch.stack((mu, mu, bounce), dim=-1))

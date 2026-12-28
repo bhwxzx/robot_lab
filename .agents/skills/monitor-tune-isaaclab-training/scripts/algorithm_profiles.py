@@ -307,11 +307,22 @@ def class_name(value):
     return name
 
 
+def lw_motion_task(task):
+    return bool(re.fullmatch(r"RobotLab-Isaac-BeyondMimic-Flat-LW-(?:leg|wheel)-v0", task))
+
+
 def lw_task(task):
+    """Velocity tasks only. Tracking tasks have separate observation and reference contracts."""
     return task.startswith("RobotLab-Isaac-Velocity-") and "-LW-" in task
 
 
+def native_lw_task(task):
+    return lw_task(task) or lw_motion_task(task)
+
+
 def lw_classes(task):
+    if lw_motion_task(task):
+        return "OnPolicyRunner", "PPO"
     match = re.fullmatch(r"RobotLab-Isaac-Velocity-(Flat|Rough)-LW-(leg|wheel)-(.+)-v0", task)
     if not match or match[3] not in LW_ALGORITHMS:
         raise ProfileError("expected the exact LW training task")
@@ -337,7 +348,8 @@ def check_lw_identity(identity):
 
 def check_deployment_controller(options):
     """Only controllers with an exported policy can take part in deployment comparisons."""
-    if (options.get("evaluation.roa_mode", "student") != "student"
+    if (options.get("evaluation.motion_action_mode", "mean") != "mean"
+            or options.get("evaluation.roa_mode", "student") != "student"
             or options.get("evaluation.dwaq_mode", "estimated_velocity") != "estimated_velocity"):
         raise ProfileError("intervention cases require Native and cannot authorize deployment")
 
@@ -358,7 +370,7 @@ def check_lw_comparison(results, *, one_policy=False):
         receipt = inputs.get("export_receipt", {})
         checkpoint = row.get("checkpoint_path")
         if (row.get("version") != 3 or kind not in ("jit", "onnx") or row.get("status") != "completed"
-                or not lw_task(row.get("evaluation", {}).get("task", ""))
+                or not native_lw_task(row.get("evaluation", {}).get("task", ""))
                 or row.get("telemetry_status") != "complete" or row.get("missing_required_signals") != []
                 or not row.get("metric_availability", {}).get("max_abs_action_error", {}).get("complete")
                 or not checkpoint or not receipt.get("path") or not re.fullmatch("[0-9a-f]{64}", receipt.get("sha256", ""))

@@ -1,0 +1,305 @@
+# SPDX-License-Identifier: Apache-2.0
+"""CPU checks for the LW shell launchers, native command line and optional dashboard."""
+
+import os
+import socket
+import subprocess
+import sys
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import gymnasium as gym
+from isaaclab_rl.entrypoints.backends import cli_args_rsl_rl, train_rsl_rl
+from isaaclab_rl.entrypoints.backends.runner_rsl_rl import configure_rsl_rl_env_cfg
+from isaaclab_rl.entrypoints.common import apply_env_overrides
+from isaaclab_tasks.utils import resolve_task_config
+
+import robot_lab.tasks  # noqa: F401
+from scripts.reinforcement_learning.rsl_rl import tensorboard_utils as tb
+from scripts.reinforcement_learning.rsl_rl import train
+
+ROOT = Path(__file__).resolve().parents[2]
+TRAIN = "scripts/reinforcement_learning/rsl_rl/train.py"
+PREFIX = "RobotLab-Isaac-Velocity-"
+MOTION = "RobotLab-Isaac-BeyondMimic-Flat-LW-"
+
+# Capture argument boundaries, including the three delegating AMP wrappers. Never execute a trainer.
+CAPTURE = r"""
+python() {
+    if [[ $1 == - ]]; then cat >/dev/null; echo "$2/model_42.pt"; return; fi
+    printf '%s\0' "$@"
+    printf '\n'
+}
+exec() {
+    case "$1" in
+        bash) shift; source "$@" ;;
+        python) "$@" ;;
+        *) return 99 ;;
+    esac
+}
+source "$0" "$@"
+"""
+
+
+def invoke(name, *flags):
+    script = ROOT / "scripts" / f"start_{name}.sh"
+    return subprocess.run(["bash", "-c", CAPTURE, str(script), *flags], cwd=ROOT.parent,
+                          text=True, capture_output=True, timeout=15)
+
+
+def commands(name, *flags):
+    result = invoke(name, *flags)
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return [line.split("\0")[1:-1] for line in result.stdout.splitlines() if line.startswith(TRAIN + "\0")]
+
+
+def launchers():
+    for terrain in ("Flat", "Rough"):
+        for mode in ("leg", "wheel"):
+            for alg in ("Dwaq", "Roa"):
+                yield alg.lower(), ["--type", mode, "--terrain", terrain], [f"{PREFIX}{terrain}-LW-{mode}-{alg}-v0"]
+        for alg, name in (("normal-ppo", "normal_ppo"), ("Amp", "amp"), ("Amp-Dwaq", "amp_dwaq"),
+                          ("Amp-Roa", "amp_roa")):
+            yield name, ["--terrain", terrain], [f"{PREFIX}{terrain}-LW-leg-{alg}-v0"]
+    yield "command_amp", [], [f"{PREFIX}Flat-LW-leg-CommandAmp-v0"]
+    for mode in ("leg", "wheel"):
+        yield "beyondmimic", ["--type=" + mode], [f"{MOTION}{mode}-v0"]
+        yield "distil", ["--type=" + mode], [f"{PREFIX}Rough-LW-{mode}-{role}-v0" for role in ("teacher", "student")]
+
+
+def native_args(flags):
+    with patch.object(train, "run_train_cli", return_value=0) as run:
+        if train.main(flags) != 0:
+            raise AssertionError(flags)
+    run.assert_called_once()
+    return run.call_args.args[0][2:]
+
+
+def resolve(flags):
+    with patch.object(sys, "argv", ["test"]):
+        argv = native_args(flags)
+        args = train_rsl_rl._parse_args(argv)
+        cfg, agent = resolve_task_config(args.task, args.agent)
+        if hasattr(agent, "resolve_amp_policy"):
+            agent.resolve_amp_policy()
+        cli_args_rsl_rl.update_rsl_rl_cfg(agent, args)
+        apply_env_overrides(args, cfg)
+        configure_rsl_rl_env_cfg(cfg, agent, inference=False)
+        cfg.validate()
+        agent.validate()
+        return dict(task=args.task, experiment=agent.experiment_name, logger=agent.logger,
+                    physics=type(cfg.sim.physics).__name__, envs=cfg.scene.num_envs, runner=str(agent.class_name),
+                    headless="visualizer=none" in sys.argv, argv=argv)
+
+
+def matrix():
+    for physics in (None, "ovphysx", "newton_mjwarp"):
+        extra = [] if not physics else ["--physics=" + physics, "--num_envs", "8"]
+        for name, flags, tasks in launchers():
+            for task, argv in zip(tasks, commands(name, *flags, *extra), strict=True):
+                yield dict(launcher=name, expected=task, setting=physics or "default", **resolve(argv))
+
+
+INVALID = (
+    ("roa", "--physics", "physx"), ("roa", "--type", "bogus"), ("dwaq", "--terrain=Other"),
+    ("normal_ppo", "--type", "wheel"), ("normal_ppo", "--num_envs", "0"), ("amp", "--num_envs=-1"),
+    ("amp", "--num_envs=1.5"), ("amp", "--physics"), ("amp", "--logger", "other"),
+    ("amp", "--physics=ovphysx", "physics=newton_mjwarp"), ("beyondmimic", "--type", "wheel-dynamic"),
+    ("command_amp", "--terrain", "Rough"), ("amp_dwaq", "--velocity=off"), ("amp_roa", "--rsi-path"),
+    ("amp", "--velocity", "invalid"), ("amp", "--rsi-other"), ("distil", "--stage=student"),
+    ("distil", "--resume"), ("distil", "--stage=bad"), ("distil", "--logger=wandb", "--logger=tensorboard"),
+    ("roa", "--tensorboard", "--tb-port=0"), ("amp", "--open-tensorboard", "--tb-port=65536"),
+    ("beyondmimic", "--tb-port", "6006"), ("amp", "--task=other"), ("dwaq", "--num_envs="),
+)
+
+
+class LauncherTests(unittest.TestCase):
+    def test_all_native_configs(self):
+        registered = {t for t in gym.registry if t.startswith("RobotLab-") and "-LW-" in t and "-Play-" not in t}
+        self.assertEqual(len(registered), 23)
+        seen = set()
+        experiments = {}
+        for row in matrix():
+            t, p = row["expected"], row["setting"]
+            with self.subTest(task=t, setting=p):
+                self.assertEqual(row["task"], t)
+                self.assertEqual(row["logger"], "tensorboard")
+                self.assertEqual(row["physics"], "NewtonCfg" if p == "newton_mjwarp" else "OvPhysxCfg")
+                self.assertTrue(row["headless"])
+                self.assertEqual(row["experiment"], experiments.setdefault(t, row["experiment"]))
+                if p != "default":
+                    self.assertEqual(row["envs"], 8)
+                elif row["launcher"] != "distil":
+                    self.assertEqual(row["envs"], 4096)
+                self.assertNotIn((t, p), seen)
+                seen.add((t, p))
+        self.assertEqual(seen, {(t, p) for t in registered for p in ("default", "ovphysx", "newton_mjwarp")})
+
+    def test_help_and_optional_wandb(self):
+        for name in {name for name, _, _ in launchers()}:
+            with self.subTest(name=name):
+                result = invoke(name, "--help")
+                self.assertEqual(result.returncode, 0)
+                self.assertIn("--open-tensorboard", result.stdout)
+                self.assertNotIn(TRAIN, result.stdout)
+                if name == "command_amp":
+                    self.assertNotIn("Rough", result.stdout)
+                if name == "amp_dwaq":
+                    self.assertNotIn("--velocity", result.stdout)
+                for argv in commands(name, "--logger=wandb", "--physics", "newton_mjwarp"):
+                    self.assertEqual(argv.count("--logger=wandb"), 1)
+                    self.assertIn("physics=newton_mjwarp", argv)
+                    self.assertTrue(any(arg.startswith("--log_project_name") for arg in argv))
+
+    def test_invalid_never_calls_python(self):
+        for args in INVALID:
+            with self.subTest(args=args):
+                result = invoke(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("\0", result.stdout)
+
+    def test_reject_bad_rsi_and_dashboard_options_before_native_training(self):
+        with patch.object(train, "run_train_cli") as run:
+            for probability in ("-0.1", "1.2"):
+                argv, = commands("amp", "--rsi-probability", probability)
+                with self.assertRaisesRegex(ValueError, "amp_rsi_probability"):
+                    train.main(argv)
+            for options in (["--tb-port", "6006"], ["--tensorboard", "--tb-port", "65536"]):
+                with patch("sys.stderr"), self.assertRaises(SystemExit):
+                    train.main(options)
+            run.assert_not_called()
+
+    def test_no_wandb_sdk_or_namespace_only(self):
+        from rsl_rl.utils import wandb_log_writer
+
+        for sdk in (None, SimpleNamespace()):
+            with patch.object(wandb_log_writer, "wandb", sdk), patch.object(train, "run_train_cli") as run:
+                with self.assertRaisesRegex(ModuleNotFoundError, "tensorboard"):
+                    train.main(["--logger", "wandb"])
+                run.assert_not_called()
+        with patch.object(wandb_log_writer, "wandb", SimpleNamespace(init=lambda: self.fail("unexpected login"))):
+            train.check_wandb()
+
+    def test_amp_passthrough_and_log_directory(self):
+        argv, = commands("amp_roa", "--velocity", "off", "--rsi-probability=0", "--seed=17",
+                         "--rsi-path", "data/a b", "--max_iterations", "30")
+        self.assertIn('agent.amp_rsi_path="data/a b"', argv)
+        self.assertIn("agent.use_velocity_estimation=false", argv)
+        self.assertIn("--seed=17", argv)
+        self.assertIn("30", argv)
+        for enabled in ("on", "off"):
+            argv, = commands("command_amp", "--velocity=" + enabled, "--rsi-probability", "0")
+            row = resolve(argv)
+            self.assertEqual(tb.experiment_dir(row["argv"]), ROOT / "logs/rsl_rl" / row["experiment"])
+            self.assertEqual(tb.experiment_dir([*row["argv"], "--experiment_name=other"]).name, "other")
+
+    def test_dashboard_flags_do_not_reach_native_parser(self):
+        with patch.object(tb, "subprocess") as processes:
+            argv, = commands("beyondmimic")
+            expected = native_args(argv)
+            processes.Popen.assert_not_called()
+            for flag in ("--tensorboard", "--open-tensorboard"):
+                argv, = commands("beyondmimic", flag, "--tb-port", "6030")
+                self.assertEqual(native_args(argv), expected)
+                cmd = processes.Popen.call_args.args[0]
+                self.assertIn("6030", cmd)
+                self.assertIn(flag, cmd)
+                self.assertEqual(Path(cmd[-1]), ROOT / "logs/rsl_rl/LW_leg_beyongdmimic")
+            self.assertEqual(processes.Popen.return_value.stdin.close.call_count, 2)
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind((tb.HOST, 0))
+        return sock.getsockname()[1]
+
+
+class DashboardTests(unittest.TestCase):
+    def test_complete_training_call_with_live_dashboard(self):
+        port = free_port()
+        directory = str(ROOT / "scripts/tests")
+
+        def fake_backend(argv):
+            self.assertIn("--logger=tensorboard", argv)
+            for _ in range(150):
+                if tb.existing_logdir(port) == directory:
+                    return 0
+                time.sleep(.05)
+            self.fail("Dashboard did not start")
+
+        flags, = commands("roa", "--tensorboard", "--tb-port", str(port))
+        with patch.object(tb, "experiment_dir", return_value=directory), patch.object(train, "run_train_cli", fake_backend):
+            self.assertEqual(train.main(flags), 0)
+        self.assertIsNone(tb.existing_logdir(port))
+
+    def test_browser_requires_desktop_and_opt_in(self):
+        with patch.object(tb.webbrowser, "open_new_tab") as browser, patch.object(tb, "warn"):
+            with patch.dict(os.environ, DISPLAY="", WAYLAND_DISPLAY=""):
+                tb.open_browser("http://127.0.0.1:6006/")
+                browser.assert_not_called()
+            with patch.dict(os.environ, DISPLAY=":1"):
+                tb.open_browser("http://127.0.0.1:6006/")
+                browser.assert_called_once_with("http://127.0.0.1:6006/")
+
+    def test_failure_is_nonfatal_and_no_secondary_rank_server(self):
+        with patch.object(tb, "experiment_dir", return_value=ROOT), patch.object(tb, "warn") as warning:
+            with patch.object(tb.subprocess, "Popen", side_effect=OSError("failed to spawn")) as spawn:
+                native_args(["--tensorboard"])
+                warning.assert_called_once()
+                with patch.dict(os.environ, RANK="1"):
+                    native_args(["--tensorboard"])
+                spawn.assert_called_once()
+
+    def test_reuse_conflict_and_cleanup_after_interrupt(self):
+        port = free_port()
+        opts = SimpleNamespace(tb_port=port, open_tensorboard=False)
+        directory = str(ROOT / "scripts/tests")
+        env = {**os.environ, "DISPLAY": "", "WAYLAND_DISPLAY": ""}
+        with patch.object(tb, "experiment_dir", return_value=directory), self.assertRaises(KeyboardInterrupt):
+            with tb.training_dashboard(True, opts, []):
+                for _ in range(150):
+                    if tb.existing_logdir(port) == directory:
+                        break
+                    time.sleep(.05)
+                self.assertEqual(tb.existing_logdir(port), directory)
+                for path, expected in ((directory, "Reusing"), (str(ROOT), "in use")):
+                    command = [sys.executable, "-B", tb.__file__, "--tensorboard", "--tb-port", str(port), path]
+                    result = subprocess.run(command, input="", capture_output=True, text=True, timeout=10, env=env)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(expected, result.stderr)
+                    self.assertEqual(tb.existing_logdir(port), directory)
+                raise KeyboardInterrupt
+        self.assertIsNone(tb.existing_logdir(port))
+
+    def test_distillation_owns_one_dashboard_for_both_stages(self):
+        # The shell runs its real CPU dashboard via exec, while the python function intercepts
+        # both trainer calls and the checkpoint validator. No training or checkpoint writes.
+        script = r"""
+python() {
+    if [[ $1 == - ]]; then cat >/dev/null; echo "$2/model_42.pt"; return; fi
+    printf 'STAGE %s\n' "$*"
+    if [[ $FAIL_STAGE == teacher ]]; then return 3; fi
+}
+source scripts/start_distil.sh "$@"
+"""
+        for failure in ("", "teacher"):
+            port = free_port()
+            env = {**os.environ, "DISPLAY": "", "WAYLAND_DISPLAY": "", "FAIL_STAGE": failure,
+                   "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]}
+            args = ["bash", "-c", script, "test", "--open-tensorboard", "--tb-port", str(port)]
+            result = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, env=env, timeout=15)
+            self.assertEqual(result.returncode, 3 if failure else 0, result.stderr)
+            self.assertEqual(result.stdout.count("STAGE "), 1 if failure else 2)
+            self.assertNotIn("--open-tensorboard", result.stdout)
+            self.assertEqual(result.stderr.count("[TensorBoard] Serving"), 1, result.stderr)
+            self.assertIn("LW_leg_rough_teacher,student:", result.stderr)
+            self.assertIn("LW_leg_rough_student", result.stderr)
+            self.assertIsNone(tb.existing_logdir(port))
+
+
+if __name__ == "__main__":
+    unittest.main()
