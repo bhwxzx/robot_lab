@@ -51,6 +51,8 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 if [[ $stage == all && ${#lw_dashboard[@]} -gt 0 ]]; then
+    # Each train.py process checks its backend. Only the shared dashboard starts before train.py.
+    python -B -m robot_lab.rl.rsl_rl_runtime
     # Keep one dashboard alive across both simulator processes. Closing the pipe
     # releases only our worker, including on interrupts and failed handoffs.
     exec {dashboard_fd}> >(export CUDA_VISIBLE_DEVICES=""; exec python -B scripts/reinforcement_learning/rsl_rl/tensorboard_utils.py \

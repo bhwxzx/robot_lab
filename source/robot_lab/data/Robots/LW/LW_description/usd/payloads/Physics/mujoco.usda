@@ -1,0 +1,172 @@
+#usda 1.0
+(
+    customLayerData = {
+        string creator = "URDF USD Converter v0.3.4"
+    }
+    defaultPrim = "LW"
+    endTimeCode = 1000000
+    kilogramsPerUnit = 1
+    metersPerUnit = 1
+    startTimeCode = 0
+    subLayers = [
+        @./physics.usda@
+    ]
+    upAxis = "Z"
+)
+
+over "LW"
+{
+    over "Physics"
+    {
+        over "right_hip_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "left_hip_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "right_thigh_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "left_thigh_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "right_shank_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "left_shank_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "right_wheel_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "left_wheel_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "right_foot_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        over "left_foot_joint" (
+            delete apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+            prepend apiSchemas = ["MjcJointAPI"]
+        )
+        {
+        }
+
+        def MjcActuator "right_hip_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 120
+            uniform double mjc:forceRange:min = -120
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/right_hip_joint>
+        }
+
+        def MjcActuator "left_hip_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 120
+            uniform double mjc:forceRange:min = -120
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/left_hip_joint>
+        }
+
+        def MjcActuator "right_thigh_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 120
+            uniform double mjc:forceRange:min = -120
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/right_thigh_joint>
+        }
+
+        def MjcActuator "left_thigh_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 120
+            uniform double mjc:forceRange:min = -120
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/left_thigh_joint>
+        }
+
+        def MjcActuator "right_shank_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 120
+            uniform double mjc:forceRange:min = -120
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/right_shank_joint>
+        }
+
+        def MjcActuator "left_shank_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 120
+            uniform double mjc:forceRange:min = -120
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/left_shank_joint>
+        }
+
+        def MjcActuator "right_wheel_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 40
+            uniform double mjc:forceRange:min = -40
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/right_wheel_joint>
+        }
+
+        def MjcActuator "left_wheel_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 40
+            uniform double mjc:forceRange:min = -40
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/left_wheel_joint>
+        }
+
+        def MjcActuator "right_foot_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 27
+            uniform double mjc:forceRange:min = -27
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/right_foot_joint>
+        }
+
+        def MjcActuator "left_foot_joint_actuator"
+        {
+            uniform double mjc:forceRange:max = 27
+            uniform double mjc:forceRange:min = -27
+            custom rel mjc:target
+            append rel mjc:target = </LW/Physics/left_foot_joint>
+        }
+    }
+}
+

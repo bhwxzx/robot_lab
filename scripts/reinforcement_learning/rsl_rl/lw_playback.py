@@ -6,8 +6,9 @@ from pathlib import Path
 
 import torch
 import yaml
-from rsl_rl.utils import resolve_callable
 from tensordict import TensorDict
+
+from robot_lab.rl.rsl_rl_runtime import check_rsl_rl_installation
 
 if __package__:
     from .evaluation.contracts import JOINTS, live_contract
@@ -69,6 +70,9 @@ def _check_metadata(directory: Path, task: str, entry: str, agent) -> None:
 
 def _policy_schema(task, cfg, agent, role):
     """Build the selected 6.x model on meta tensors without allocating or sampling weights."""
+    check_rsl_rl_installation()
+    from rsl_rl.utils import resolve_callable
+
     if hasattr(cfg.commands, "motion"):
         policy = cfg.observations.policy
         terms = [k for k, v in policy.to_dict().items() if isinstance(v, dict) and "func" in v]
@@ -101,6 +105,7 @@ def _policy_schema(task, cfg, agent, role):
 
 def read_checkpoint(path: Path, task: str, entry: str, cfg, agent, role: str) -> dict:
     """Keep the checked CPU tensors for strict inference-only loading, avoiding a second file read."""
+    check_rsl_rl_installation()
     _check_metadata(path.parent, task, entry, agent)
     data = torch.load(path, weights_only=True, map_location="cpu")
     if not isinstance(data, dict) or "model_state_dict" in data:
@@ -109,6 +114,8 @@ def read_checkpoint(path: Path, task: str, entry: str, cfg, agent, role: str) ->
     if not isinstance(weights, dict) or not weights or {"actor_state_dict", "student_state_dict"} <= data.keys():
         raise ValueError(f"Expected an unambiguous RSL-RL 6.x {role} checkpoint for {task}")
     if hasattr(agent, "amp_history_length"):
+        from rsl_rl.utils import resolve_callable
+
         algorithm = resolve_callable(agent.algorithm.class_name)
         amp = data.get("amp_contract")
         if (not isinstance(amp, dict) or amp.get("algorithm") != algorithm.__name__

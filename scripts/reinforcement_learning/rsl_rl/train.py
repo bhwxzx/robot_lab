@@ -6,7 +6,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Train an Isaac Lab 3.1 task through the native RSL-RL backend."""
+"""Train a registered LW task through the native Isaac Lab 3.1 RSL-RL backend."""
 
 import argparse
 import json
@@ -19,13 +19,13 @@ import warp as wp
 wp.config.enable_backward = False
 
 from isaaclab_rl.entrypoints import run_train_cli  # noqa: E402
+from robot_lab.rl.rsl_rl_runtime import check_rsl_rl_installation  # noqa: E402
 
 if __package__:
-    from . import tensorboard_utils
-    from .cli_args import amp_train_argv, native_argv
+    from . import cli_args, tensorboard_utils
 else:
+    import cli_args
     import tensorboard_utils
-    from cli_args import amp_train_argv, native_argv
 
 
 def _check_lw_models(task: str, data: dict, required: tuple[str, ...]) -> None:
@@ -61,6 +61,7 @@ def _check_lw_models(task: str, data: dict, required: tuple[str, ...]) -> None:
 
 def check_lw_checkpoint(path: Path, task: str, *, resume: bool, expected_iteration: int | None = None) -> int:
     """Check a local LW checkpoint before launching the next simulator process."""
+    check_rsl_rl_installation()
     import torch
 
     student = task.endswith("-student-v0")
@@ -92,6 +93,7 @@ def check_lw_checkpoint(path: Path, task: str, *, resume: bool, expected_iterati
 
 def completed_teacher_checkpoint(directory: Path, task: str, start_iteration: int) -> Path:
     """Use the exact run and effective iteration budget, even after a PPO resume."""
+    check_rsl_rl_installation()
     import yaml
 
     manifest = json.loads((directory / "run.json").read_text())
@@ -118,30 +120,46 @@ def check_wandb() -> None:
 
 def main(argv: list[str]) -> int:
     help_requested = "--help" in argv or "-h" in argv
-    if help_requested:
-        print("Project options: --headless, --resume, --load_run RUN, "
-              "--tensorboard, --open-tensorboard, --tb-port PORT")
-    dashboard_parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    tensorboard_utils.add_dashboard_args(dashboard_parser)
-    dashboard, argv = dashboard_parser.parse_known_args(argv)
-    enabled = not help_requested and tensorboard_utils.dashboard_enabled(dashboard_parser, dashboard)
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument("--task", default="")
-    parser.add_argument("--checkpoint", default="")
-    parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--logger")
-    options, remaining = parser.parse_known_args(argv)
-    logger = options.logger
+    cli_args.check_lw_selectors(parser, argv, "--rl_library")
+    parser.add_argument("--task", required=not help_requested)
+    parser.add_argument("--agent", default="rsl_rl_cfg_entry_point")
+    parser.add_argument("--rl_library", choices=("rsl_rl",), default="rsl_rl")
+    tensorboard_utils.add_dashboard_args(parser)
+    options, argv = parser.parse_known_args(argv)
+    enabled = not help_requested and tensorboard_utils.dashboard_enabled(parser, options)
+    try:
+        check_rsl_rl_installation()
+        if options.task is not None:
+            cli_args.validate_lw_task(options.task, options.agent)
+    except ValueError as error:
+        parser.error(str(error))
+
+    # Dispatch the same selectors used for preflight, AMP configuration and the dashboard.
+    backend = ["--rl_library", options.rl_library]
+    if help_requested:
+        print("LW training accepts --headless, --resume, --load_run RUN, "
+              "--tensorboard, --open-tensorboard and --tb-port PORT.")
+        task_args = [f"--task={options.task}"] if options.task else []
+        return run_train_cli([*backend, "--help", *task_args])
+    argv = [f"--task={options.task}", f"--agent={options.agent}", *argv]
+    # Inspect native flags without consuming them or reordering Hydra overrides.
+    probe = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    probe.add_argument("--checkpoint", default="")
+    probe.add_argument("--resume", action="store_true")
+    probe.add_argument("--logger")
+    native, remaining = probe.parse_known_args(argv)
+    logger = native.logger
     if logger is None:
         for arg in remaining:
             if arg.startswith("agent.logger="):
                 logger = arg.split("=", 1)[1].strip("\"'")
-    if logger == "wandb" and not help_requested:
+    if logger == "wandb":
         check_wandb()
     lw = options.task.startswith("RobotLab-Isaac-Velocity-Rough-LW-")
-    if lw and options.task.endswith("-student-v0") and not help_requested:
-        if options.checkpoint and Path(options.checkpoint).is_file():
-            check_lw_checkpoint(Path(options.checkpoint), options.task, resume=options.resume)
+    if lw and options.task.endswith("-student-v0"):
+        if native.checkpoint and Path(native.checkpoint).is_file():
+            check_lw_checkpoint(Path(native.checkpoint), options.task, resume=native.resume)
     # The native training backend suppresses KeyboardInterrupt inside learn(). Report interruption
     # even if the final model already exists, so a shell pipeline cannot start the next stage.
     interrupted = False
@@ -155,9 +173,9 @@ def main(argv: list[str]) -> int:
     if lw and options.task.endswith(("-teacher-v0", "-student-v0")):
         previous = signal.signal(signal.SIGINT, on_interrupt)
     try:
-        launch_args = amp_train_argv(options.task, native_argv(argv))
-        with tensorboard_utils.training_dashboard(enabled, dashboard, launch_args):
-            result = run_train_cli(["--rl_library", "rsl_rl", *launch_args])
+        launch_args = cli_args.amp_train_argv(options.task, cli_args.native_argv(argv))
+        with tensorboard_utils.training_dashboard(enabled, options, launch_args):
+            result = run_train_cli([*backend, *launch_args])
         return 130 if interrupted else result
     except KeyError as error:
         if error.args == ("actor_state_dict",):

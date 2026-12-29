@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""CPU checks for LW viewer defaults and stage-local visual material edits."""
+"""CPU checks for LW viewer defaults, ground physics and stage-local visual materials."""
 
 from collections import Counter
 from types import SimpleNamespace
@@ -11,13 +11,14 @@ from pxr import Gf, Sdf, Usd, UsdGeom, UsdPhysics, UsdShade
 
 import isaaclab.sim as sim_utils
 from isaaclab.visualizers.visualizer_cfg import VisualizerCfg
+from isaaclab_isaacsim.sim.spawners.materials import PhysxRigidBodyMaterialCfg
 from isaaclab_tasks.utils import load_cfg_from_registry, resolve_task_config
 import robot_lab.tasks  # noqa: F401
 from robot_lab.sim.lw_ground import BACKGROUND_COLOR, GROUND_COLOR, configure_lw_visuals, ground_material
 from robot_lab.tasks.manager_based.beyondmimic.tracking_env_cfg import TrackingEnvCfg
 from robot_lab.tasks.manager_based.locomotion.velocity.velocity_env_cfg import LocomotionVelocityRoughEnvCfg
 from scripts.reinforcement_learning.rsl_rl.evaluation.video import configure_viewer
-from scripts.tools.beyondmimic import lw_motion_native
+from scripts.tools.beyondmimic import replay_npz_LW
 
 
 class LWVisualConfigTests(unittest.TestCase):
@@ -33,6 +34,17 @@ class LWVisualConfigTests(unittest.TestCase):
                 self.assertEqual(cfg.scene.lw_ground_look.prim_path, f"{terrain.prim_path}/terrain")
                 self.assertEqual(cfg.sim.visualizer_cfgs.background_color, BACKGROUND_COLOR)
                 self.assertIsInstance(terrain.visual_material, sim_utils.MdlFileCfg)
+                expected = PhysxRigidBodyMaterialCfg(
+                    static_friction=1.0,
+                    dynamic_friction=1.0,
+                    restitution=0.0 if "-BeyondMimic-" in task else 1.0,
+                    friction_combine_mode="multiply",
+                    restitution_combine_mode="multiply",
+                )
+                for material in (terrain.physics_material, cfg.sim.physics_material):
+                    # The deprecated compatibility class is a subclass of the current type.
+                    self.assertIs(type(material), PhysxRigidBodyMaterialCfg)
+                    self.assertEqual(material.to_dict(), expected.to_dict())
         self.assertEqual(terrain_types, {"generator": 38, "plane": 6})
 
     def test_non_lw_defaults_and_explicit_background(self):
@@ -63,9 +75,9 @@ class LWVisualConfigTests(unittest.TestCase):
         self.assertEqual(len(set(BACKGROUND_COLOR)), 1)
         self.assertEqual(len(set(GROUND_COLOR)), 1)
         self.assertIsNot(ground_material(), ground_material())
-        with patch.object(lw_motion_native, "launch_simulation", side_effect=RuntimeError("stop before launch")) as start:
+        with patch("isaaclab.app.launch_simulation", side_effect=RuntimeError("stop before launch")) as start:
             with self.assertRaisesRegex(RuntimeError, "stop before launch"):
-                with lw_motion_native._scene("LW_Leg", "ovphysx", "cpu", "newton_gl", True):
+                with replay_npz_LW._scene("LW_Leg", "ovphysx", "cpu", "newton_gl", True):
                     self.fail("unexpected simulation launch")
         sim, scene = start.call_args.args[0]
         self.assertEqual(sim.visualizer_cfgs[0].background_color, BACKGROUND_COLOR)

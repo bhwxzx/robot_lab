@@ -20,8 +20,10 @@ from isaaclab.terrains import TerrainImporterCfg
 ##
 from isaaclab.utils import configclass
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+from isaaclab_isaacsim.sim.spawners.materials import PhysxRigidBodyMaterialCfg
 
 import robot_lab.tasks.manager_based.beyondmimic.mdp as mdp
+from robot_lab.assets.LW import lw_contact_partners
 from robot_lab.sim import RobotLabPhysicsCfg
 from robot_lab.sim.lw_ground import configure_lw_visuals
 from robot_lab.sim.lw_materials import RandomizeLWMaterial
@@ -49,11 +51,12 @@ class MySceneCfg(InteractiveSceneCfg):
         prim_path="/World/ground",
         terrain_type="plane",
         collision_group=-1,
-        physics_material=sim_utils.RigidBodyMaterialCfg(
+        physics_material=PhysxRigidBodyMaterialCfg(
             friction_combine_mode="multiply",
             restitution_combine_mode="multiply",
             static_friction=1.0,
             dynamic_friction=1.0,
+            restitution=0.0,
         ),
         visual_material=sim_utils.MdlFileCfg(
             mdl_path="{NVIDIA_NUCLEUS_DIR}/Materials/Base/Architecture/Shingles_01.mdl",
@@ -439,7 +442,7 @@ class TerminationsCfg:
 
 @configclass
 class LWTerminationsCfg(TerminationsCfg):
-    """Termination terms shared by LW Leg and LW Wheel using the LW USD collision filters."""
+    """LW Wheel checks external contact on the thighs and shanks. Leg disables that term."""
 
     thigh_shank_ground_contact = DoneTerm(
         func=mdp.thigh_shank_ground_contact,
@@ -495,7 +498,7 @@ class TrackingEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.physics_material = self.scene.terrain.physics_material
         self.scene.contact_forces.update_period = self.sim.dt
 
-    def configure_lw_motion(self):
+    def configure_lw_motion(self, *, track_ground_contact: bool = False):
         """Shared control and temporal layout for both LW transitions."""
         configure_lw_visuals(self.scene, self.sim)
         if self.events.physics_material is not None:
@@ -503,6 +506,8 @@ class TrackingEnvCfg(ManagerBasedRLEnvCfg):
         self.commands.motion.lw_motion = True
         self.commands.motion.initialize_reset_targets = True
         self.scene.contact_forces.history_length = self.decimation
+        if track_ground_contact:
+            self.scene.contact_forces.filter_prim_paths_expr = lw_contact_partners()
         self.observations.policy.history_length = 10
         self.observations.policy.flatten_history_dim = True
         self.observations.policy.history_order = "term"

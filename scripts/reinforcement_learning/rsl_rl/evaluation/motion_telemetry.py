@@ -11,7 +11,7 @@ from isaaclab.managers.recorder_manager import DatasetExportMode, RecorderManage
 from isaaclab.sensors import SensorBase, SensorBaseCfg
 from isaaclab.utils.math import quat_apply, quat_error_magnitude, quat_inv, quat_mul, yaw_quat
 
-from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES
+from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES, lw_body_path
 from robot_lab.tasks.manager_based.beyondmimic.mdp.symmetry import POLICY_TERMS
 from .telemetry import joint_limits, signals
 
@@ -61,7 +61,7 @@ def install(cfg, window):
     cfg.recorders.tracking = RecorderTermCfg(class_type=TrackingRecorder)
     if window is not None:
         cfg.scene.motion_substeps = SensorBaseCfg(
-            class_type=SubstepSensor, prim_path="{ENV_REGEX_NS}/Robot/base_link", update_period=cfg.sim.dt
+            class_type=SubstepSensor, prim_path=lw_body_path("base_link"), update_period=cfg.sim.dt
         )
 
 

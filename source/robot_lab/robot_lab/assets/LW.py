@@ -2,12 +2,12 @@
 
 """LW articulation presets for Isaac Lab 3.1."""
 
+import math
+from functools import cache
 from typing import TYPE_CHECKING, Literal
 
 from isaaclab_isaacsim.sim.schemas import PhysxArticulationCfg, PhysxRigidBodyCfg
-from isaaclab_newton.physics import NewtonCfg
 from isaaclab_newton.sim.schemas import NewtonArticulationCfg
-from isaaclab_ov.physics import OvPhysxCfg
 
 import isaaclab.sim as sim_utils
 from isaaclab.actuators import DelayedPDActuatorCfg
@@ -41,7 +41,10 @@ DAMPING_10010 = 2.0 * DAMPING_RATIO * ARMATURE_10010 * NATURAL_FREQ  # 13.75
 DAMPING_8009 = 2.0 * DAMPING_RATIO * ARMATURE_8009 * NATURAL_FREQ   # 3.863
 DAMPING_4310 = 2.0 * DAMPING_RATIO * ARMATURE_4310 * NATURAL_FREQ   # 6.977
 
-LW_USD_PATH = f"{ISAACLAB_ASSETS_DATA_DIR}/Robots/LW/LW_description/LW.usd"
+LW_DESCRIPTION_DIR = f"{ISAACLAB_ASSETS_DATA_DIR}/Robots/LW/LW_description"
+LW_URDF_PATH = f"{LW_DESCRIPTION_DIR}/LW.urdf"
+LW_USD_PATH = f"{LW_DESCRIPTION_DIR}/usd/LW.usda"
+LW_FILTERED_BODY_PAIRS = (("base_link", "right_thigh_link"), ("base_link", "left_thigh_link"))
 
 # Match the policy action channels. Raw solver and sensor indices are backend-specific.
 LW_LEG_JOINT_NAMES = tuple(f"{side}_{part}_joint" for part in ("hip", "thigh", "shank") for side in ("right", "left"))
@@ -59,63 +62,78 @@ LW_WHEEL_DEFAULT_JOINT_POS = dict(
 )
 
 
-def _prepare_lw_collisions(robot):
-    """Move the LW Xform collider schemas to their meshes in the spawned stage only."""
-    from pxr import Usd, UsdGeom, UsdPhysics
+def lw_body_prims(robot):
+    """Find the converted LW rigid bodies, ignoring visual prims with matching names."""
+    from pxr import Usd, UsdPhysics
 
-    # Newton skips CollisionAPI on Xforms. Keep references, materials, local transforms
-    # and the four body-level collision groups. Only open the collision instances.
-    for name in LW_BODY_NAMES:
-        branch = robot.GetChild(name).GetChild("collisions")
-        if branch.IsInstance():
-            branch.SetInstanceable(False)
-        (collider,) = [p for p in Usd.PrimRange(branch) if p.HasAPI(UsdPhysics.CollisionAPI)]
-        if collider.IsA(UsdGeom.Mesh):
-            continue
-        (mesh,) = [p for p in Usd.PrimRange(collider) if p.IsA(UsdGeom.Mesh)]
-        approximation = UsdPhysics.MeshCollisionAPI(collider).GetApproximationAttr().Get()
-        UsdPhysics.CollisionAPI.Apply(mesh)
-        UsdPhysics.MeshCollisionAPI.Apply(mesh).CreateApproximationAttr(approximation)
-        collider.RemoveAPI(UsdPhysics.MeshCollisionAPI)
-        collider.RemoveAPI(UsdPhysics.CollisionAPI)
+    bodies = {}
+    for prim in Usd.PrimRange(robot, Usd.TraverseInstanceProxies()):
+        if prim.IsA(UsdPhysics.CollisionGroup) or prim.GetRelationship("physics:filteredPairs").GetTargets():
+            raise ValueError(f"Expected an unfiltered LW source, found filters at {prim.GetPath()}")
+        if prim.HasAPI(UsdPhysics.RigidBodyAPI):
+            name = prim.GetName()
+            if name in bodies:
+                raise ValueError(f"Duplicate LW rigid body {name}")
+            bodies[name] = prim
+    if set(bodies) != set(LW_BODY_NAMES):
+        raise ValueError(f"Unexpected LW body set: {sorted(bodies)}")
+    return bodies
 
 
-def _expand_lw_collision_groups(robot):
-    """Keep the OvPhysX collision group slot available for environment isolation."""
+@cache
+def _lw_body_paths():
+    """Cache only relative path strings, independent of the lifetime of a simulation stage."""
+    from pxr import Usd
+
+    stage = Usd.Stage.Open(LW_USD_PATH)
+    root = stage.GetDefaultPrim()
+    if root.GetVariantSet("Physics").GetVariantSelection() != "physics":
+        raise ValueError("LW requires the portable physics variant")
+    return {name: str(prim.GetPath().MakeRelativePath(root.GetPath())) for name, prim in lw_body_prims(root).items()}
+
+
+def lw_body_path(name: str, robot_path: str = "{ENV_REGEX_NS}/Robot") -> str:
+    return f"{robot_path}/{_lw_body_paths()[name]}"
+
+
+def lw_contact_partners() -> list[str]:
+    """One column per body. Sensor filters select measured pairs without disabling collisions."""
+    return [lw_body_path(name) for name in LW_BODY_NAMES]
+
+
+def lw_ground_contact(sensor, body_ids, decimation: int, threshold: float) -> "torch.Tensor":
+    """Check the external normal force in an LW scene containing only robot and terrain."""
+    import torch
+
+    if not math.isfinite(threshold) or threshold <= 0.0:
+        raise ValueError("Ground contact termination requires a finite, positive force threshold.")
+    data = sensor.data
+    net = data.net_normal_forces_w_history.torch
+    if net.ndim != 4 or net.shape[1] < decimation or net.shape[-1] != 3:
+        raise RuntimeError("Ground contact termination requires a full control-step contact history.")
+    matrix = data.normal_force_matrix_w_history
+    if matrix is None or matrix.torch.shape != (*net.shape[:-1], len(LW_BODY_NAMES), 3):
+        raise RuntimeError("LW ground contact requires one partner column per robot body in every frame.")
+    # Both backends store the newest frame first. Sum vectors before taking norms.
+    external = net[:, :decimation, body_ids] - matrix.torch[:, :decimation, body_ids].sum(dim=-2)
+    torch._assert_async(torch.isfinite(external).all(), "Non-finite LW ground contact force")
+    return (external.norm(dim=-1) > threshold).flatten(1).any(dim=1)
+
+
+def apply_lw_collision_filters(robot, pairs=LW_FILTERED_BODY_PAIRS):
+    """Apply only to a spawned source prim, before scene replication."""
     from pxr import UsdPhysics
 
-    groups = {p.GetPath(): p for p in robot.GetChildren() if p.IsA(UsdPhysics.CollisionGroup)}
-    if not groups:
-        return
-    members = {
-        path: group.GetRelationship("collection:colliders:includes").GetTargets() for path, group in groups.items()
-    }
-    pairs = {
-        tuple(sorted((a, b)))
-        for path, group in groups.items()
-        for other in group.GetRelationship("physics:filteredGroups").GetTargets()
-        for a in members[path]
-        for b in members[other]
-        if a != b
-    }
-    if len(groups) != 4 or len(pairs) != 45:
-        raise ValueError("Unexpected LW collision groups. Review the new USD before expanding its filters.")
-    for a, b in sorted(pairs):
-        body = robot.GetStage().GetPrimAtPath(a)
-        UsdPhysics.FilteredPairsAPI.Apply(body).CreateFilteredPairsRel().AddTarget(b)
-    for group in groups.values():
-        group.SetActive(False)
+    bodies = lw_body_prims(robot)
+    for a, b in pairs:
+        UsdPhysics.FilteredPairsAPI.Apply(bodies[a]).CreateFilteredPairsRel().AddTarget(bodies[b].GetPath())
 
 
 @clone
 def _spawn_lw(prim_path, cfg, translation=None, orientation=None, **kwargs):
-    """Prepare the source prim before Isaac Lab replicates it across environments."""
     robot = spawn_from_usd_file(prim_path, cfg.usd_path, cfg, translation, orientation, **kwargs)
-    sim = sim_utils.SimulationContext.instance()
-    if sim is not None and isinstance(sim.cfg.physics, NewtonCfg):
-        _prepare_lw_collisions(robot)
-    elif sim is not None and isinstance(sim.cfg.physics, OvPhysxCfg):
-        _expand_lw_collision_groups(robot)
+    # At both nominal poses the single convex hulls overlap despite clearance between the original triangles.
+    apply_lw_collision_filters(robot)
     return robot
 
 

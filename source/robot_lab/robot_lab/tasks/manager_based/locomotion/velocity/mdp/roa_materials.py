@@ -7,6 +7,7 @@ import torch
 import warp as wp
 from isaaclab.managers import ManagerTermBase, SceneEntityCfg
 
+from robot_lab.assets.LW import lw_body_path
 from robot_lab.sim.lw_materials import collision_indices
 
 
@@ -31,7 +32,7 @@ def _ov_materials(asset, manager, names):
         match = re.match(asset.cfg.prim_path + r"(?=/|$)", root)
         if match is None:
             raise ValueError(f"Unexpected LW articulation root {root}")
-        paths.extend(f"{match.group()}/{name}" for name in names)
+        paths.extend(lw_body_path(name, match.group()) for name in names)
     view = OvPhysxView(manager.get_physx_instance(), prim_paths=paths, device=asset.device)
     attr = RIGID_BODY_SHAPE_FRICTION_AND_RESTITUTION
     rows = _ordered_rows(paths, view.binding_for(attr).prim_paths)

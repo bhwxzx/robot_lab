@@ -400,31 +400,6 @@ def randomized_link_masses(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = Sce
     return env.scene[asset_cfg.name].data.body_mass.torch[:, asset_cfg.body_ids].clone()
 
 
-def randomized_rigid_body_material_properties(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
-    """获取经过域随机化后，指定连杆（例如左右脚）的材质属性。
-    
-    返回静摩擦系数、动摩擦系数和恢复系数。
-    如果指定了多个连杆（通过 body_names），会将它们的材质属性展平（Flatten）后拼接在一起。
-    例如：指定了左右脚 (共2个连杆)，则返回形状为 (num_envs, 2 * 3 = 6) 的张量。
-    注意：此函数假设每个指定的连杆只有一个 Collision Shape。
-    """
-    asset: Articulation = env.scene[asset_cfg.name]
-    # 获取底层物理视图中，连杆材质的属性，形状通常为 (num_envs, max_shapes, 3)
-    materials = asset.root_physx_view.get_material_properties()
-    
-    # 根据配置提取指定连杆的材质属性
-    if asset_cfg.body_ids is slice(None):
-        # 如果未指定，则默认取第 0 个连杆的属性 (通常是 base)
-        material_props = materials[:, 0, :]
-    else:
-        # 取出指定连杆的材质属性，形状变为 (num_envs, num_selected_bodies, 3)
-        # 假设：选中的每个 body 对应一个主要的 shape
-        material_props = materials[:, asset_cfg.body_ids, :]
-        # 将多个连杆的属性展平，变成 (num_envs, num_selected_bodies * 3)
-        material_props = material_props.view(env.num_envs, -1)
-        
-    return material_props.clone().to(env.device)
-
 def randomized_actuator_gains(env: ManagerBasedEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
     """获取经过域随机化后的关节执行器（Actuators）强度。
     

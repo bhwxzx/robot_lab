@@ -5,12 +5,14 @@ import math
 import sys
 import types
 import unittest
+import warnings
 from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 import torch
 import warp as wp
+from isaaclab.utils.warp import ProxyArray
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "source/robot_lab/robot_lab/tasks/manager_based/locomotion/velocity/mdp/foot_rewards.py"
@@ -37,6 +39,21 @@ def load_tensor_math():
 
 
 MATH = load_tensor_math()
+
+
+def check_proxy_reward(reward, env, proxy_robot, *args):
+    """Compare both inputs on the same step, keeping a separate history on each robot."""
+    reference = reward(env, *args)
+    # Isaac Lab warns once per process, so a previous test could otherwise hide an implicit read.
+    with (
+        patch.dict(env.scene, robot=proxy_robot),
+        patch.object(ProxyArray, "_deprecation_warned", False),
+        warnings.catch_warnings(),
+    ):
+        warnings.filterwarnings("error", message="Implicit use of ProxyArray", category=DeprecationWarning)
+        actual = reward(env, *args)
+    torch.testing.assert_close(actual, reference, rtol=0, atol=0)
+    return actual
 
 
 class FootRewardTests(unittest.TestCase):
@@ -69,10 +86,14 @@ class FootRewardTests(unittest.TestCase):
         env = types.SimpleNamespace(scene={"robot": types.SimpleNamespace(data=data)},
                                     command_manager=types.SimpleNamespace(get_command=lambda name: commands))
         feet = types.SimpleNamespace(name="robot", body_ids=[2, 0])
+        proxy_robot = types.SimpleNamespace(data=types.SimpleNamespace(
+            body_link_pos_w=ProxyArray(wp.from_torch(positions, dtype=wp.vec3)),
+            heading_w=ProxyArray(wp.from_torch(heading)),
+        ))
 
-        penalty = MATH.feet_lateral_distance_penalty(env, .35, feet)
+        penalty = check_proxy_reward(MATH.feet_lateral_distance_penalty, env, proxy_robot, .35, feet)
         torch.testing.assert_close(penalty, torch.tensor([0., 0., .15**2, .15**2, .45**2]))
-        penalty = MATH.feet_lateral_distance_penalty(env, .20, feet)
+        penalty = check_proxy_reward(MATH.feet_lateral_distance_penalty, env, proxy_robot, .20, feet)
         torch.testing.assert_close(penalty, torch.tensor([0., 0., 0., 0., .30**2]))
 
     def test_legacy_checkpoint_link_target_is_converted_once(self):
@@ -178,18 +199,25 @@ class FootRewardTests(unittest.TestCase):
     def test_impact_uses_terminal_step_and_seeds_only_the_reset_environment(self):
         vel = torch.zeros(2, 2, 3)
         robot = types.SimpleNamespace(data=types.SimpleNamespace(body_lin_vel_w=vel))
+        proxy_robot = types.SimpleNamespace(data=types.SimpleNamespace(
+            body_lin_vel_w=ProxyArray(wp.from_torch(vel, dtype=wp.vec3)),
+        ))
         env = types.SimpleNamespace(scene={"robot": robot}, episode_length_buf=torch.tensor([15, 5]),
                                     reset_buf=torch.tensor([False, False]))
         feet = types.SimpleNamespace(name="robot", body_ids=slice(None))
-        torch.testing.assert_close(MATH.foot_impact_reduction(env, 2., feet), torch.zeros(2))
+
+        def impact():
+            return check_proxy_reward(MATH.foot_impact_reduction, env, proxy_robot, 2., feet)
+
+        torch.testing.assert_close(impact(), torch.zeros(2))
         vel[..., 2] = torch.tensor([[-1., -3.], [0., -.5]])
         env.episode_length_buf += 1
         env.reset_buf[0] = True
-        torch.testing.assert_close(MATH.foot_impact_reduction(env, 2., feet), torch.tensor([3., .25]))
+        torch.testing.assert_close(impact(), torch.tensor([3., .25]))
         vel[..., 2] = torch.tensor([[0., 0.], [-.5, -1.]])
         env.episode_length_buf[:] = torch.tensor([1, 7])
         env.reset_buf.zero_()
-        torch.testing.assert_close(MATH.foot_impact_reduction(env, 2., feet), torch.tensor([0., .5]))
+        torch.testing.assert_close(impact(), torch.tensor([0., .5]))
         vel[0, :, 2] = torch.tensor([1., .5])
         env.episode_length_buf += 1
-        torch.testing.assert_close(MATH.foot_impact_reduction(env, 2., feet), torch.tensor([1.25, 0.]))
+        torch.testing.assert_close(impact(), torch.tensor([1.25, 0.]))

@@ -2,7 +2,7 @@
 import copy
 import gzip
 import json
-import os
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -20,6 +20,7 @@ from test_policy_export_evidence import CONFIG, EXPORT, IDENTITY
 class EvaluationBatchTests(unittest.TestCase):
     def setUp(self):
         fixture.PolicyExportEvidenceTests.setUp(self)
+        self.transitions = None
         self.root = self.repo_root / "learnings/policy_tuning" / self.task / self.run_id
         self.context = copy.deepcopy(self.identity)
         self.context["version"] = 2
@@ -53,8 +54,9 @@ class EvaluationBatchTests(unittest.TestCase):
         return {"version": 1, "batch_id": batch, "run_identity": self.context_ref,
                 "effective_config": self.config_ref, "checkpoint": {"path": str(self.checkpoint), "sha256": self.checkpoint_sha256}, "cases": cases}
 
-    def publish(self, contract, case, paths):
-        scenario_ref = P.capture_scenario(self.context, case["scenario"], self.source)
+    def publish(self, contract, case, paths, scenario_ref=None):
+        if scenario_ref is None:
+            scenario_ref = P.capture_scenario(self.context, case["scenario"], self.source)
         plan = E.preflight_evaluation(repo_root=self.repo_root, task=self.task, run_id=self.run_id,
             batch_id=contract["batch_id"], evaluation_id=case["attempt_id"], result_path=Path(paths["play_result"]),
             telemetry_path=Path(paths["telemetry"]), video_path=None, checkpoint_path=self.checkpoint,
@@ -68,9 +70,20 @@ class EvaluationBatchTests(unittest.TestCase):
                   "run_identity": plan.run_identity, "effective_config": self.config_ref, "scenario_evidence": scenario_ref,
                   "scenario": {"contract": case["scenario"], "sha256": plan.scenario_sha256},
                   "resource_mode": {"training_overlap": False, "idle_gpu_required": True, "video_requested": False, "telemetry_requested": True}}
-        result = {"version": 3, "layout_version": 2, "status": "completed", "evaluation": binding,
-                  "inputs": inputs, "telemetry_status": "complete", "metrics": {"tracking_yaw_rmse": 0.5}}
-        telemetry = {"version": 4, "evaluation": binding, "inputs": inputs, "samples": [{"step": 0, "value": 1.2345678901234567}]}
+        if self.transitions is None:
+            result = {"telemetry_status": "complete", "metrics": {"tracking_yaw_rmse": 0.5}}
+            telemetry = {"samples": [{"step": 0, "value": 1.2345678901234567}]}
+        else:
+            result, telemetry = copy.deepcopy(self.transitions)
+            inputs["resource_mode"].update(device="cpu", num_envs=1, telemetry_env_index=0,
+                                           telemetry_stride=1, follow_robot_camera=False)
+            result.update(runner=self.context["runner"], algorithm=self.context["algorithm"], seed=self.context["seed"],
+                          duration_steps=case["scenario"]["duration_steps"], scenario_id=case["scenario"]["scenario_id"],
+                          artifact="native", scenario_sha256=plan.scenario_sha256,
+                          checkpoint_sha256=self.checkpoint_sha256, checkpoint_path=str(self.checkpoint),
+                          artifact_sha256=self.checkpoint_sha256, artifact_path=str(self.checkpoint))
+        result.update(version=3, layout_version=2, status="completed", evaluation=binding, inputs=inputs)
+        telemetry.update(version=4, evaluation=binding, inputs=inputs)
         with E.EvaluationPublisher(plan) as publisher:
             result = publisher.publish(result, telemetry=telemetry, video_source=None)
         return result, telemetry
@@ -83,30 +96,64 @@ class EvaluationBatchTests(unittest.TestCase):
         case = next(c for c in contract["cases"] if c["attempt_id"] == arg("--evaluation_id"))
         if case["attempt_id"] == "case-2-a01":
             return 1, "injected failure"
-        self.publish(contract, case, {"play_result": arg("--result_path"), "telemetry": arg("--telemetry_path")})
+        self.publish(contract, case, {"play_result": arg("--result_path"), "telemetry": arg("--telemetry_path")},
+                     json.loads(arg("--scenario_evidence_reference_json")))
         return 0, None
 
-    def native_case(self):
-        task = "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0"
+    def native_batch(self, batch="turning-001", count=6):
+        """Exercise real LW publication and validation with CPU transitions and no simulator."""
+        from scripts.tests.test_lw_evaluation_telemetry import synthetic_transitions
+
+        self.task = "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0"
+        self.context.update(task=self.task, runner="OnPolicyRunner", algorithm="PPO", backend="rsl_rl")
+        self.context["training"].update(command=["python", "train.py", "--task", self.task], hydra_overrides=[])
+        self.rehash(self.context)
+        self.root = P.run_root(self.context)
+        (self.log_dir / "params/env.yaml").write_text(fixture.ENV_YAML +
+            "sim:\n  physics:\n    class_type: isaaclab_ov.physics.ovphysx_manager:OvPhysxManager\n")
+        (self.log_dir / "params/agent.yaml").write_text(
+            "seed: 42\nexperiment_name: export-test\nclass_name: OnPolicyRunner\nalgorithm: {class_name: PPO}\n"
+            "actor: {}\ncritic: {}\nobs_groups: {actor: [policy], critic: [critic]}\n")
+        self.context_ref = P.store_object(self.root, "context", self.context)
+        self.config_ref = P.store_object(self.root, "config", CONFIG.capture_effective_config(self.context, self.log_dir))
+        for relative in P.evaluator_paths(native_lw=True):
+            path = self.repo_root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("fixture source\n")
+        result, telemetry, scenario = synthetic_transitions()
+        self.transitions = result, telemetry
+        contract = self.contract(batch, count)
+        for case in contract["cases"]:
+            case["scenario"] = dict(scenario, seed=42, scenario_id=case["scenario"]["scenario_id"])
+        return contract
+
+    def native_case(self, *, command_amp=False, agent_args=(), velocity=False):
+        if command_amp:
+            task = "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0"
+            runner, algorithm = "OnPolicyRunner", "robot_lab.rl.algorithms.command_amp_ppo:CommandAmpPPO"
+        else:
+            task = "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0"
+            runner, algorithm = "robot_lab.rl.runners.roa_runner:RoaRunner", "robot_lab.rl.algorithms.amp_roa_ppo:AmpRoaPPO"
         context = copy.deepcopy(self.context)
-        context.update(task=task, runner="RoaRunner", algorithm="AmpRoaPPO")
+        context.update(task=task, runner=runner.split(":")[-1], algorithm=algorithm.split(":")[-1])
         tokens = ["env.observations.policy.enable_corruption=false", "agent.num_steps_per_env=18"]
-        context["training"].update(command=["python", "train.py", "--task", task, *tokens],
+        context["training"].update(command=["python", "train.py", "--task", task, *agent_args, *tokens],
                                    hydra_overrides=tokens)
         self.rehash(context)
         root = P.run_root(context)
         (self.log_dir / "params/env.yaml").write_text(fixture.ENV_YAML +
             "sim:\n  physics:\n    class_type: isaaclab_newton.physics.newton_manager:NewtonManager\n"
             "    solver_cfg: {solver_type: mujoco_warp}\n")
+        flag = str(velocity).lower()
         (self.log_dir / "params/agent.yaml").write_text(
-            "seed: 42\nexperiment_name: export-test\nclass_name: robot_lab.rl.runners.roa_runner:RoaRunner\n"
-            "algorithm:\n  class_name: robot_lab.rl.algorithms.amp_roa_ppo:AmpRoaPPO\n"
-            "use_velocity_estimation: false\nactor: {use_velocity_estimation: false}\n")
+            f"seed: 42\nexperiment_name: export-test\nclass_name: {runner}\nalgorithm:\n  class_name: {algorithm}\n"
+            f"use_velocity_estimation: {flag}\nactor: {{use_velocity_estimation: {flag}}}\n")
         config = CONFIG.capture_effective_config(context, self.log_dir)
         contract = self.contract(count=1)
         contract.update(run_identity=P.store_object(root, "context", context),
                         effective_config=P.store_object(root, "config", config))
-        contract["cases"][0]["scenario"]["scenario_overrides"] = {"evaluation.roa_mode": "student"}
+        if not command_amp:
+            contract["cases"][0]["scenario"]["scenario_overrides"] = {"evaluation.roa_mode": "student"}
         return contract, context
 
     def test_motion_source_generations_and_dispatch(self):
@@ -447,8 +494,8 @@ class EvaluationBatchTests(unittest.TestCase):
         P.validate_provenance(context, contract["effective_config"], scenario, case)
 
     def test_six_cases_one_event_failure_and_retry_preserve_evidence(self):
-        self.active_contract = self.contract()
-        with patch.object(B, "REPO_ROOT", self.repo_root), patch.dict(os.environ, {"CONDA_DEFAULT_ENV": "isaacsim-5.1"}), patch.object(B, "capture_evaluator_source", return_value=self.source):
+        self.active_contract = self.native_batch()
+        with patch.object(B, "REPO_ROOT", self.repo_root), patch.object(P.subprocess, "check_output", return_value="1"*40):
             receipt = B.run_batch(self.active_contract, execute=self.execute_fake)
             self.assertFalse(receipt["all_completed"])
             batch = S.validate_batch(Path(receipt["batch"]["path"]))
@@ -458,8 +505,8 @@ class EvaluationBatchTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 B.run_batch(self.active_contract, execute=self.execute_fake)
             old_manifest = Path(receipt["batch"]["path"]).read_bytes()
-            self.active_contract = self.contract("turning-002", count=1)
-            B.run_batch(self.active_contract, execute=self.execute_fake)
+            self.active_contract = dict(self.active_contract, batch_id="turning-002", cases=self.active_contract["cases"][:1])
+            self.assertTrue(B.run_batch(self.active_contract, execute=self.execute_fake)["all_completed"])
             self.assertEqual(old_manifest, Path(receipt["batch"]["path"]).read_bytes())
         self.assertEqual(len(list((self.root / "provenance").glob("config-*.json"))), 1)
         self.assertIn("turning-001/report.md", (self.root / "index.md").read_text())
@@ -534,11 +581,11 @@ class EvaluationBatchTests(unittest.TestCase):
 
     def test_interruption_records_not_run_and_query_reads_v5(self):
         import query_tuning_experience as Q
-        contract = self.contract("interrupt-001", count=3)
+        contract = self.native_batch("interrupt-001", count=3)
         def interrupt(argv, console, timeout):
             console.write_text("interrupted fixture")
             return -15, "KeyboardInterrupt"
-        with patch.object(B, "REPO_ROOT", self.repo_root), patch.dict(os.environ, {"CONDA_DEFAULT_ENV": "isaacsim-5.1"}), patch.object(B, "capture_evaluator_source", return_value=self.source):
+        with patch.object(B, "REPO_ROOT", self.repo_root), patch.object(P.subprocess, "check_output", return_value="1"*40):
             receipt = B.run_batch(contract, execute=interrupt)
         batch = S.validate_batch(Path(receipt["batch"]["path"]))
         self.assertEqual([case["status"] for case in batch["cases"]], ["failed", "not_run", "not_run"])
@@ -561,54 +608,75 @@ class EvaluationBatchTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate"):
             B.validate_contract(contract)
 
-    def test_default_idle_and_explicit_overlap_argv(self):
+    def test_legacy_contract_is_read_only(self):
         contract = self.contract(count=1)
-        case = contract['cases'][0]
-        case['scenario']['num_envs'] = 1
-        paths = {'play_result': '/tmp/result.json', 'telemetry': '/tmp/telemetry.json.gz'}
+        self.assertEqual(B.validate_contract(contract), self.context)
+        with patch.object(B, "REPO_ROOT", self.repo_root), self.assertRaisesRegex(ValueError, "LW training task"):
+            B.run_batch(contract, execute=self.execute_fake)
+        self.assertFalse((self.root / "evaluations" / contract["batch_id"]).exists())
+
+    def test_default_idle_and_explicit_overlap_argv(self):
+        contract, context = self.native_case()
+        case = contract["cases"][0]
+        paths = {"play_result": "/tmp/result.json", "telemetry": "/tmp/telemetry.json.gz"}
         B.validate_contract(contract)
-        argv = B.evaluation_argv(contract, self.context, case, paths, self.source)
-        self.assertNotIn('--agent', argv)
-        self.assertIn('--require_idle_gpu', argv)
-        self.assertNotIn('--allow_training_overlap', argv)
-        contract['resource_mode'] = 'training_overlap'
+        argv = B.evaluation_argv(contract, context, case, paths, self.source)
+        self.assertEqual(argv[:2], [sys.executable, "-B"])
+        self.assertEqual(argv[argv.index("--agent") + 1], "rsl_rl_cfg_entry_point")
+        self.assertIn("--require_idle_gpu", argv)
+        self.assertNotIn("--allow_training_overlap", argv)
+        contract["resource_mode"] = "training_overlap"
         B.validate_contract(contract)
-        argv = B.evaluation_argv(contract, self.context, case, paths, self.source)
-        self.assertIn('--allow_training_overlap', argv)
-        self.assertNotIn('--require_idle_gpu', argv)
+        argv = B.evaluation_argv(contract, context, case, paths, self.source)
+        self.assertIn("--allow_training_overlap", argv)
+        self.assertNotIn("--require_idle_gpu", argv)
 
     def test_batch_uses_the_recorded_agent_entry_point(self):
-        contract = self.contract(count=1)
         entry = "rsl_rl_velocity_cfg_entry_point"
         paths = {"play_result": "/tmp/result.json", "telemetry": "/tmp/telemetry.json.gz"}
         for option in (["--agent", entry], [f"--agent={entry}"]):
-            with self.subTest(option=option):
-                identity = copy.deepcopy(self.context)
-                identity["training"]["command"] += option
+            with self.subTest(option=option), patch.object(B, "REPO_ROOT", self.repo_root):
+                contract, identity = self.native_case(command_amp=True, agent_args=option, velocity=True)
+                B.validate_contract(contract, for_execution=True)
                 argv = B.evaluation_argv(contract, identity, contract["cases"][0], paths, self.source)
                 self.assertEqual(argv[argv.index("--agent") + 1], entry)
 
+    def test_validate_only_and_execution_check_registry_before_reserving(self):
+        path = self.repo_root / "batch.json"
+        with (patch.object(B, "REPO_ROOT", self.repo_root),
+              patch.object(sys, "argv", [B.__file__, str(path), "--validate-only"]),
+              patch.object(sys, "stdout", io.StringIO()) as output, patch.object(sys, "stderr", io.StringIO()) as errors):
+            contract, context = self.native_case()
+            path.write_bytes(P.encode(contract))
+            self.assertEqual(B.main(), 0)
+            self.assertEqual(json.loads(output.getvalue()), {"status": "valid", "cases": 1})
+            destination = P.run_root(context) / "evaluations" / contract["batch_id"]
+            self.assertFalse(destination.exists())
+            bad, _ = self.native_case(agent_args=["--agent=env_cfg_entry_point"])
+            path.write_bytes(P.encode(bad))
+            with self.assertRaises(SystemExit) as error:
+                B.main()
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("Unregistered RSL-RL agent", errors.getvalue())
+            with self.assertRaisesRegex(ValueError, "Unregistered RSL-RL agent"):
+                B.run_batch(bad, execute=self.execute_fake)
+            self.assertFalse(destination.exists())
+
     def test_command_amp_replays_the_saved_velocity_setting(self):
-        contract = self.contract(count=1)
         paths = {"play_result": "/tmp/result.json", "telemetry": "/tmp/telemetry.json.gz"}
-        identity = copy.deepcopy(self.context)
-        identity["task"] = "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0"
-        identity["training"]["command"] += ["--agent=rsl_rl_velocity_cfg_entry_point"]
-        for setting, actor, expected in (
-            ("true", "ActorCritic", "true"), ("false", "CommandAmpVelocityActorCritic", "false"),
-            (None, "ActorCritic", "false"), (None, "CommandAmpVelocityActorCritic", "true"),
-        ):
-            with self.subTest(setting=setting, actor=actor):
-                saved_yaml = f"policy:\n  class_name: {actor}\n"
-                if setting is not None:
-                    saved_yaml += f"use_velocity_estimation: {setting}\n"
-                saved = {"source_files": {"agent": {"content_utf8": saved_yaml}}}
-                contract["effective_config"] = P.store_object(self.root, "config", saved)
+        for setting in (True, False):
+            with self.subTest(setting=setting):
+                contract, identity = self.native_case(command_amp=True, velocity=setting)
                 argv = B.evaluation_argv(contract, identity, contract["cases"][0], paths, self.source)
-                self.assertIn(f"agent.use_velocity_estimation={expected}", argv)
+                self.assertIn(f"agent.use_velocity_estimation={str(setting).lower()}", argv)
+        saved = P.read_reference(contract["effective_config"])
+        saved["source_files"]["agent"]["content_utf8"] = "policy: {class_name: CommandAmpVelocityActorCritic}"
+        contract["effective_config"] = P.store_object(P.run_root(identity), "config", saved)
+        with self.assertRaisesRegex(ValueError, "missing saved velocity"):
+            B.evaluation_argv(contract, identity, contract["cases"][0], paths, self.source)
 
     def test_overlap_limits_and_unknown_mode_rejected(self):
-        contract = self.contract(count=1)
+        contract, _ = self.native_case()
         contract['resource_mode'] = 'training_overlap'
         contract['cases'][0]['scenario']['num_envs'] = 1
         contract['cases'][0]['scenario']['command_schedule'] = []
@@ -619,7 +687,7 @@ class EvaluationBatchTests(unittest.TestCase):
                 B.validate_contract(changed)
         changed = copy.deepcopy(contract)
         changed['cases'][0]['video'] = True
-        with self.assertRaisesRegex(ValueError, 'training-overlap'):
+        with self.assertRaisesRegex(ValueError, 'idle GPU'):
             B.validate_contract(changed)
         for mode in ('unchecked', None, []):
             contract['resource_mode'] = mode
@@ -627,10 +695,9 @@ class EvaluationBatchTests(unittest.TestCase):
                 B.validate_contract(contract)
 
     def test_batch_rejects_result_with_wrong_resource_mode(self):
-        self.active_contract = self.contract('overlap-mismatch-001', count=1)
+        self.active_contract = self.native_batch('overlap-mismatch-001', count=1)
         self.active_contract['resource_mode'] = 'training_overlap'
-        self.active_contract['cases'][0]['scenario']['num_envs'] = 1
-        with patch.object(B, 'REPO_ROOT', self.repo_root), patch.dict(os.environ, {'CONDA_DEFAULT_ENV': 'isaacsim-5.1'}), patch.object(B, 'capture_evaluator_source', return_value=self.source):
+        with patch.object(B, "REPO_ROOT", self.repo_root), patch.object(P.subprocess, "check_output", return_value="1"*40):
             receipt = B.run_batch(self.active_contract, execute=self.execute_fake)
         batch = S.validate_batch(Path(receipt['batch']['path']))
         self.assertFalse(receipt['all_completed'])
@@ -638,11 +705,11 @@ class EvaluationBatchTests(unittest.TestCase):
         self.assertIn('resource mode', batch['cases'][0]['reason'])
 
     def test_supervisor_abort_preserves_unrun_cases(self):
-        contract = self.contract('supervisor-abort-001', count=2)
+        contract = self.native_batch('supervisor-abort-001', count=2)
         def abort(argv, console, timeout):
             console.write_text('owned evaluator stopped by resource supervisor\n')
             return -15, 'SupervisorAbort'
-        with patch.object(B, 'REPO_ROOT', self.repo_root), patch.dict(os.environ, {'CONDA_DEFAULT_ENV': 'isaacsim-5.1'}), patch.object(B, 'capture_evaluator_source', return_value=self.source):
+        with patch.object(B, "REPO_ROOT", self.repo_root), patch.object(P.subprocess, "check_output", return_value="1"*40):
             receipt = B.run_batch(contract, execute=abort)
         batch = S.validate_batch(Path(receipt['batch']['path']))
         self.assertEqual([case['status'] for case in batch['cases']], ['failed', 'not_run'])

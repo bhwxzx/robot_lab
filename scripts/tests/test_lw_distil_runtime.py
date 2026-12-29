@@ -35,7 +35,11 @@ def material_reference(env, backend):
             from isaaclab_ov.sim.views import OvPhysxView
             from isaaclab_ov.tensor_types import RIGID_BODY_SHAPE_FRICTION_AND_RESTITUTION as attr
 
-            paths = [f"{root}/Robot/{name}" for root in env.scene.env_prim_paths]
+            from robot_lab.tasks.manager_based.locomotion.velocity.mdp.foot_rewards import foot_link_paths
+
+            first = env.scene.env_prim_paths[0]
+            (link,) = foot_link_paths(env, asset, [asset.body_names.index(name)])
+            paths = [root + link.removeprefix(first) for root in env.scene.env_prim_paths]
             view = OvPhysxView(manager.get_physx_instance(), prim_paths=paths, device=asset.device)
             rows = view.binding_for(attr).prim_paths
             values = wp.to_torch(view.get_attribute(attr))

@@ -118,11 +118,16 @@ class ResetAudit:
         predicted = root[:, None, :3] + quat_apply(delta[:, None], feet)
         self._close("foot_fk", data.body_link_pos_w.torch[ids][:, bodies], predicted, atol=2e-4)
 
+    def counts(self):
+        """Snapshot reset rows. A requested row may reject several candidates before succeeding."""
+        total, requested, accepted = map(int, self.reset.stats.totals[:3].tolist())
+        assert 0 <= accepted <= requested <= total
+        return dict(resets=total, requests=requested, accepted=accepted, fallback=requested - accepted)
+
     def report(self):
-        totals = self.reset.stats.totals.tolist()
-        assert self.rows == totals[2] > 0 and self.partial > 0 and self.pending is None
-        assert 0 <= self.rows <= totals[1] <= totals[0]
+        counts = self.counts()
+        assert self.rows == counts["accepted"] > 0 and self.partial > 0 and self.pending is None
         assert min(self.lags) >= 0 and max(self.lags) <= 3
-        return dict(resets=int(totals[0]), requests=int(totals[1]), accepted=self.rows, first=self.first,
+        return dict(**counts, first=self.first,
                     partial_batches=self.partial, rejected_candidates=self.rejected, max_abs=self.errors,
                     delay_steps=sorted(self.lags), manifest=self.reset.data.identity["manifest"])

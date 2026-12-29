@@ -1,85 +1,57 @@
 #!/usr/bin/env python3
-"""Scan robot_lab sources for algorithms and runners lacking specific profiles."""
+"""Check LW training and evaluation profiles against registered RSL-RL configurations."""
 
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 from typing import Any
 
 from algorithm_profiles import (
     DEFAULT_REGISTRY_PATH,
     ProfileError,
+    check_lw_identity,
+    class_name,
     load_registry,
     match_profile,
+    require_lw_runtime,
 )
 
-
-def _string_assignments(tree: ast.AST, name: str) -> set[str]:
-    values: set[str] = set()
-    for node in ast.walk(tree):
-        target_name: str | None = None
-        value_node: ast.AST | None = None
-        if isinstance(node, ast.Assign) and len(node.targets) == 1:
-            target = node.targets[0]
-            target_name = target.id if isinstance(target, ast.Name) else None
-            value_node = node.value
-        elif isinstance(node, ast.AnnAssign):
-            target_name = node.target.id if isinstance(node.target, ast.Name) else None
-            value_node = node.value
-        if (
-            target_name == name
-            and isinstance(value_node, ast.Constant)
-            and isinstance(value_node.value, str)
-        ):
-            values.add(value_node.value)
-    return values
+ROOT = Path(__file__).resolve().parents[4]
+LAUNCHERS = ROOT / "scripts/reinforcement_learning/rsl_rl"
+sys.path.insert(0, str(LAUNCHERS))
+from cli_args import validate_lw_task  # noqa: E402
 
 
-def _runner_comparisons(tree: ast.AST) -> set[str]:
-    runners: set[str] = set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Compare) or len(node.ops) != 1:
-            continue
-        left = node.left
-        comparator = node.comparators[0]
-        if (
-            isinstance(node.ops[0], ast.Eq)
-            and isinstance(left, ast.Attribute)
-            and isinstance(left.value, ast.Name)
-            and left.value.id == "agent_cfg"
-            and left.attr == "class_name"
-            and isinstance(comparator, ast.Constant)
-            and isinstance(comparator.value, str)
-        ):
-            runners.add(comparator.value)
-    return runners
+def _registered_agents(config_root: Path, backend: str):
+    """Resolve each training ID and agent entry once, without creating an environment."""
+    require_lw_runtime()
+    import gymnasium as gym
+    import robot_lab.tasks
+    from isaaclab_tasks.utils import resolve_task_config
 
-
-def _string_dict_keys(tree: ast.AST, name: str) -> set[str]:
-    keys: set[str] = set()
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Assign)
-            and len(node.targets) == 1
-            and isinstance(node.targets[0], ast.Name)
-            and node.targets[0].id == name
-            and isinstance(node.value, ast.Dict)
-        ):
-            for key in node.value.keys:
-                if isinstance(key, ast.Constant) and isinstance(key.value, str):
-                    keys.add(key.value)
-    return keys
-
-
-def _parse(path: Path) -> ast.AST:
-    try:
-        return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    except (FileNotFoundError, SyntaxError, UnicodeDecodeError) as exc:
-        raise ProfileError(f"cannot parse {path}: {exc}") from exc
+    if config_root.resolve() != Path(robot_lab.__file__).resolve().parent:
+        raise ProfileError(f"robot_lab was not imported from {config_root}")
+    tasks = sorted(task for task in gym.registry if task.startswith("RobotLab-") and "-Play-" not in task)
+    for task in tasks:
+        entries = gym.registry[task].kwargs
+        if "rsl_rl_cfg_entry_point" not in entries:
+            raise ProfileError(f"missing default RSL-RL agent for {task}")
+        for entry in sorted(k for k in entries if k.startswith("rsl_rl_") and k.endswith("_cfg_entry_point")):
+            try:
+                _, agent = resolve_task_config(task, entry, play_mode=False, overrides=[])
+                if hasattr(agent, "resolve_amp_policy"):
+                    agent.resolve_amp_policy()
+                agent.validate()
+                runner = class_name(agent.class_name)
+                algorithm = class_name(agent.algorithm.class_name)
+            except (ValueError, TypeError, AttributeError, ImportError, KeyError, RuntimeError) as exc:
+                raise ProfileError(f"cannot resolve {task} / {entry}: {exc}") from exc
+            yield dict(task=task, agent=entry, source=entries[entry], backend=backend,
+                       runner=runner, algorithm=algorithm)
 
 
 def scan(
@@ -89,80 +61,51 @@ def scan(
     config_root: Path,
     backend: str,
 ) -> dict[str, Any]:
-    """Return runner and config identities without a specific profile."""
-    entrypoint_runners = sorted(_runner_comparisons(_parse(entrypoint)))
-    evaluation_runners = sorted(
-        _string_dict_keys(_parse(evaluation_entrypoint), "RUNNER_CLASSES")
-    )
-    configured_identities: list[dict[str, str]] = []
-    for path in sorted(config_root.rglob("*.py")):
-        try:
-            class_names = _string_assignments(_parse(path), "class_name")
-        except ProfileError:
-            continue
-        runners = sorted(name for name in class_names if "Runner" in name)
-        algorithms = sorted(
-            name
-            for name in class_names
-            if name not in runners
-            and (
-                name.endswith("PPO")
-                or name == "PPO"
-                or name == "Distillation"
-            )
-        )
-        for runner in runners:
-            for algorithm in algorithms:
-                configured_identities.append(
-                    {
-                        "backend": backend,
-                        "algorithm": algorithm,
-                        "runner": runner,
-                        "source": str(path),
-                    }
-                )
+    """Compare registered runner/algorithm pairs with the evaluator's identity and profile checks."""
+    if backend not in {"rsl_rl", "isaaclab"}:
+        raise ProfileError("expected the native RSL-RL backend")
+    for path, name in ((entrypoint, "train.py"), (evaluation_entrypoint, "evaluate_policy.py")):
+        if not path.is_file() or path.resolve() != LAUNCHERS / name:
+            raise ProfileError(f"expected this checkout's native launcher {LAUNCHERS / name}")
+    configured = list(_registered_agents(config_root, backend))
+    if not configured:
+        raise ProfileError("no registered RobotLab training configurations")
 
-    specific_runner_classes = {
-        runner
-        for profile in registry["profiles"]
-        if not profile["is_generic"]
-        for runner in profile["match"]["runner_classes"]
-        if runner != "*"
+    runners = {row["runner"] for row in configured}
+    specific = {
+        runner for profile in registry["profiles"] if not profile["is_generic"]
+        for runner in profile["match"]["runner_classes"] if runner != "*"
     }
-    uncovered_runners = sorted(set(entrypoint_runners) - specific_runner_classes)
-    uncovered_evaluation_runners = sorted(
-        set(entrypoint_runners) - set(evaluation_runners)
-    )
-    unmatched_identities: list[dict[str, str]] = []
-    for identity in configured_identities:
-        matched = match_profile(
-            registry,
-            identity["backend"],
-            identity["algorithm"],
-            identity["runner"],
-        )
-        if matched["is_generic"]:
-            unmatched_identities.append(
-                {**identity, "matched_profile": matched["id"]}
-            )
+    supported = set()
+    unmatched = []
+    rejected = []
+    for row in configured:
+        profile = match_profile(registry, backend, row["algorithm"], row["runner"])
+        if profile["is_generic"]:
+            unmatched.append({**row, "matched_profile": profile["id"]})
+        try:
+            validate_lw_task(row["task"], row["agent"])
+            check_lw_identity(row)
+        except ValueError as exc:
+            # A shared runner may still support other algorithms or tasks.
+            rejected.append({**row, "reason": str(exc)})
+        else:
+            supported.add(row["runner"])
 
     return {
         "schema_version": 1,
         "backend": backend,
         "entrypoint": str(entrypoint),
-        "entrypoint_runners": entrypoint_runners,
+        "entrypoint_runners": sorted(runners),
         "evaluation_entrypoint": str(evaluation_entrypoint),
-        "evaluation_entrypoint_runners": evaluation_runners,
-        "specific_profile_runners": sorted(specific_runner_classes),
-        "uncovered_entrypoint_runners": uncovered_runners,
-        "uncovered_evaluation_runners": uncovered_evaluation_runners,
-        "configured_identities": configured_identities,
-        "unmatched_configured_identities": unmatched_identities,
-        "upgrade_candidate_required": bool(
-            uncovered_runners
-            or uncovered_evaluation_runners
-            or unmatched_identities
-        ),
+        "evaluation_entrypoint_runners": sorted(supported),
+        "specific_profile_runners": sorted(specific),
+        "uncovered_entrypoint_runners": sorted(runners - specific),
+        "uncovered_evaluation_runners": sorted(runners - supported),
+        "configured_identities": configured,
+        "unmatched_configured_identities": unmatched,
+        "uncovered_evaluation_identities": rejected,
+        "upgrade_candidate_required": bool(runners - specific or rejected or unmatched),
     }
 
 
@@ -185,14 +128,16 @@ def main() -> int:
     parser.add_argument("--fail-on-uncovered", action="store_true")
     args = parser.parse_args()
     try:
-        result = scan(
-            load_registry(args.registry),
-            Path(args.entrypoint),
-            Path(args.evaluation_entrypoint),
-            Path(args.config_root),
-            args.backend,
-        )
-    except ProfileError as exc:
+        # Keep the CLI output machine-readable when Isaac Lab reports configuration paths.
+        with redirect_stdout(sys.stderr):
+            result = scan(
+                load_registry(args.registry),
+                Path(args.entrypoint),
+                Path(args.evaluation_entrypoint),
+                Path(args.config_root),
+                args.backend,
+            )
+    except (ValueError, ImportError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False))

@@ -31,8 +31,10 @@ The lifecycle directory names stay compatible with the existing selection/export
 receipt protocols; they accept both provenance schemas through one shared path
 validator. No historical migration, deletion, recompression or rewritten receipts.
 New batch layout is explicit (`layout_version: 2`); result/telemetry/context/config
-versions distinguish contracts. Version-2 results, v1 identities/configs, old events
-and export v3/v4 still require all their original hashes and scope checks.
+versions distinguish contracts. Historical result v2, v1 identities/configs,
+older events and complete export v4 bundles retain their original hash and
+scope checks. Export receipt v3 is retired. Evaluation result v3 with
+telemetry v4 remains supported.
 
 `index.md` is the only replaceable generated output. Never reference its hash from
 an immutable event. Rebuild it with `summarize_evaluation_batch.py --run-root
@@ -105,8 +107,8 @@ On the Isaac Lab 3.1 branch set
 `PYTHON=/home/young/miniconda3/envs/isaaclab-3.1/bin/python` on the workstation,
 or use the Python 3.12 executable from an isolated project environment. The
 legacy BeyondMimic checkpoints remain on their matching branch and interpreter.
-See [LW Native motion evaluation](#lw-native-motion-evaluation) for the three
-3.1 tracking tasks. Sim2Sim reports are independent.
+See [LW Native motion evaluation](#lw-native-motion-evaluation) for the leg
+and wheel tracking IDs. Sim2Sim reports are independent.
 
 Use the registered LW velocity training ID without `-Play-`. Declare the
 training library as `rsl_rl` and supply the actual class names. The identity
@@ -175,10 +177,11 @@ retains its original checkpoint. Both `jit` and `onnx` require a validated LW
 v5 receipt for that checkpoint, context and effective configuration. The
 batch derives the artifact path and digest from the receipt before reserving
 any attempt and passes `--export_receipt_reference_json` to the evaluator.
-A deployment batch without video captures source snapshot v3, adding the export,
-contract, parity, artifact loader and receipt validation code to the v2 set.
-Any LW batch containing video captures v4, which adds `evaluation/video.py` to
-that full set. Export receipts remain v5 and retain their own source snapshot.
+Velocity batches capture evaluator source v2 for Native without video, v3
+for deployment without video and v4 for any velocity batch with video.
+Version 3 adds export, contract, parity, artifact loading and receipt checks.
+Version 4 also includes `evaluation/video.py`. Velocity export receipts use v5
+with their own source snapshot. Motion batches and exports both use v6.
 
 The artifact runs on CPU and drives physics. The Native policy sees the
 same observation at each step. The selected environment records
@@ -232,7 +235,9 @@ requiring the current checkout to remain at the old revision.
 
 ## Execute a finite Native batch
 
-The input JSON contains exactly:
+The following example shows the required fields for a velocity case. Optional
+`resource_mode` belongs at the top level. Deployment cases also specify the
+artifact kind and export receipt as described above.
 
 ```json
 {
@@ -255,26 +260,45 @@ The input JSON contains exactly:
 }
 ```
 
-This example is a schema illustration, not an approved test budget. Command segments
-are inclusive and must cover the whole duration when supplied. Scenario seed must
-match the run. Maximum safeguards: 32 cases, 64 environments, 100,000 steps per case,
-3,600 seconds per process. Choose a much smaller task-appropriate budget normally.
-The runner accepts no arbitrary shell commands and never adapts cases after failures.
+Obtain approval for the actual budget. Command segments are inclusive and
+must cover the whole duration when supplied. Scenario seed must match the run.
+The upper bounds are 32 cases, 64 environments, 100,000 steps per case and
+3,600 seconds per process. Choose a smaller task-appropriate budget.
+The runner never adapts cases after failures.
+
+Run `--validate-only` to check the contract without reserving a directory or
+launching physics. It applies the same input checks as execution, including
+the current repository, Python 3.12, Isaac Lab 3.1, official RSL-RL 6.x, a
+registered LW training task and its recorded agent entry point. It also checks
+the saved physics, ordered overrides, checkpoint and artifact bindings.
+Use the existing manifest reader for historical batches. Offline validation
+preserves the original source and run evidence without requiring today's
+registry to accept an old task.
 
 ```bash
 "$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/run_evaluation_batch.py \
   "$BATCH_CONTRACT" --validate-only
+```
+
+Run the approved batch after validation succeeds.
+
+```bash
 "$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/run_evaluation_batch.py \
   "$BATCH_CONTRACT"
 ```
 
-The runner reserves a fresh batch directory, captures the input contract and source,
-then starts only its own evaluation subprocesses. It requires idle GPU and retains
-console logs. A timeout stops only that evaluation process group; an interruption
-marks remaining cases not-run. Hard process loss may leave an unsealed directory;
-inspect its console/contract and use a new batch ID. Never erase an attempt to retry.
+Execution reserves a fresh batch directory and captures the contract and
+source. The runner starts each evaluator with the same Python executable
+and `-B`, passing the recorded agent, physics and ordered replay options.
+The default `idle_gpu` mode requires an idle GPU. Only with explicit overlap
+approval, set `"resource_mode": "training_overlap"` for one environment,
+at most 2,000 steps per case and no video. Both modes keep full telemetry
+at stride 1 and retain console logs. A timeout stops only the evaluator's
+process group. An interruption marks remaining cases as not run. Hard
+process loss can leave an unsealed directory. Inspect its console and
+contract, then use a new batch ID. Never erase an attempt to retry.
 For manual new evaluations allocate with `prepare_evidence_layout.py --batch-id ...
 --evaluation-id ...`; pass the returned result/telemetry/video paths plus
 `--batch_id`, `--effective_config_reference_json`, and

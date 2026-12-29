@@ -6,161 +6,162 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""
-Utility to convert a URDF into USD format.
-
-Unified Robot Description Format (URDF) is an XML file format used in ROS to describe all elements of
-a robot. For more information, see: http://wiki.ros.org/urdf
-
-This script uses the URDF importer extension from Isaac Sim (``isaacsim.asset.importer.urdf``) to convert a
-URDF asset into USD format. It is designed as a convenience script for command-line use. For more
-information on the URDF importer, see the documentation for the extension:
-https://docs.isaacsim.omniverse.nvidia.com/latest/robot_setup/ext_isaacsim_asset_importer_urdf.html
-
-
-positional arguments:
-  input               The path to the input URDF file.
-  output              The path to store the USD file.
-
-optional arguments:
-  -h, --help                Show this help message and exit
-  --merge-joints            Consolidate links that are connected by fixed joints. (default: False)
-  --fix-base                Fix the base to where it is imported. (default: False)
-  --joint-stiffness         The stiffness of the joint drive. (default: 100.0)
-  --joint-damping           The damping of the joint drive. (default: 1.0)
-  --joint-target-type       The type of control to use for the joint drive. (default: "position")
-
-"""
-
-"""Launch Isaac Sim Simulator first."""
+"""Validate a URDF or convert it to USD with the standalone Isaac Lab importer."""
 
 import argparse
-
-from isaaclab.app import AppLauncher
-
-# add argparse arguments
-parser = argparse.ArgumentParser(description="Utility to convert a URDF into USD format.")
-parser.add_argument("input", type=str, help="The path to the input URDF file.")
-parser.add_argument("output", type=str, help="The path to store the USD file.")
-parser.add_argument(
-    "--merge-joints",
-    action="store_true",
-    default=False,
-    help="Consolidate links that are connected by fixed joints.",
-)
-parser.add_argument("--fix-base", action="store_true", default=False, help="Fix the base to where it is imported.")
-parser.add_argument(
-    "--joint-stiffness",
-    type=float,
-    default=100.0,
-    help="The stiffness of the joint drive.",
-)
-parser.add_argument(
-    "--joint-damping",
-    type=float,
-    default=1.0,
-    help="The damping of the joint drive.",
-)
-parser.add_argument(
-    "--joint-target-type",
-    type=str,
-    default="position",
-    choices=["position", "velocity", "none"],
-    help="The type of control to use for the joint drive.",
-)
-
-# append AppLauncher cli args
-AppLauncher.add_app_launcher_args(parser)
-# parse the arguments
-args_cli = parser.parse_args()
-
-# launch omniverse app
-app_launcher = AppLauncher(args_cli)
-simulation_app = app_launcher.app
-
-"""Rest everything follows."""
-
-import contextlib
+import math
 import os
+from pathlib import Path
+import xml.etree.ElementTree as ET
 
-import carb
-import isaacsim.core.utils.stage as stage_utils
-import omni.kit.app
-
-from isaaclab.sim.converters import UrdfConverter, UrdfConverterCfg
-from isaaclab.utils.assets import check_file_path
-from isaaclab.utils.dict import print_dict
+ROBOT_ASSETS = Path(__file__).resolve().parents[2] / "source/robot_lab/data/Robots"
 
 
-def main():
-    # check valid file path
-    urdf_path = args_cli.input
-    if not os.path.isabs(urdf_path):
-        urdf_path = os.path.abspath(urdf_path)
-    if not check_file_path(urdf_path):
-        raise ValueError(f"Invalid file path: {urdf_path}")
-    # create destination path
-    dest_path = args_cli.output
-    if not os.path.isabs(dest_path):
-        dest_path = os.path.abspath(dest_path)
+def conversion_parser(description):
+    """Common command-line options for the two standalone asset converters."""
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
+    parser.add_argument("input", type=Path, help="Local model file")
+    parser.add_argument("--output_dir", "--output-dir", type=Path, help="New directory for all generated USD layers")
+    parser.add_argument("--validate-only", action="store_true", help="Check the input and configuration without writing")
+    parser.add_argument("--fix-base", action="store_true", help="Attach the root to the world")
+    return parser
 
-    # Create Urdf converter config
-    urdf_converter_cfg = UrdfConverterCfg(
-        asset_path=urdf_path,
-        usd_dir=os.path.dirname(dest_path),
-        usd_file_name=os.path.basename(dest_path),
-        fix_base=args_cli.fix_base,
-        merge_fixed_joints=args_cli.merge_joints,
-        force_usd_conversion=True,
-        joint_drive=UrdfConverterCfg.JointDriveCfg(
-            gains=UrdfConverterCfg.JointDriveCfg.PDGainsCfg(
-                stiffness=args_cli.joint_stiffness,
-                damping=args_cli.joint_damping,
-            ),
-            target_type=args_cli.joint_target_type,
+
+def check_output(path):
+    """Each conversion owns its directory, including config.yaml and .asset_hash."""
+    path = path.expanduser().absolute()
+    if ".." in path.parts or path != path.resolve():
+        raise ValueError("--output_dir must not contain symlinks or parent traversal")
+    if path.is_relative_to(ROBOT_ASSETS):
+        raise ValueError("--output_dir must be outside the project's robot assets")
+    if path.exists() or path.suffix.lower() in {".usd", ".usda", ".usdc", ".usdz"}:
+        raise ValueError("--output_dir must be a new directory, not an existing path or USD filename")
+    return path
+
+
+def require_importer(kind):
+    """Check the standalone namespace and its dependencies before creating any output."""
+    from importlib import import_module
+
+    from isaaclab.utils.version import has_kit, standalone_importers_available
+
+    if has_kit():
+        raise RuntimeError("Run this converter in a standalone Python process outside Kit")
+    if not standalone_importers_available():
+        raise RuntimeError(
+            "The standalone Isaac Lab importers (isaacsim-asset-isolated) are unavailable. "
+            "Use an isolated environment with the importers extra or run --validate-only."
+        )
+    try:
+        import_module(f"isaacsim.asset.importer.{kind}")
+    except (ImportError, OSError) as exc:
+        raise RuntimeError(f"Cannot load the standalone {kind.upper()} importer: {exc}") from exc
+
+
+def run_conversion(parser, args, kind, configure):
+    """Validate before loading the importer and check the path returned by Isaac Lab."""
+    if not args.validate_only and args.output_dir is None:
+        parser.error("conversion requires --output_dir pointing to a new directory")
+    try:
+        output = check_output(args.output_dir) if args.output_dir is not None else None
+        source = args.input.expanduser().resolve(strict=True)
+        if not source.is_file():
+            raise ValueError(f"Expected a local model file: {source}")
+
+        cfg, converter = configure(source, args)
+        from isaaclab.utils import to_dict, validate
+        from isaaclab.utils.dict import print_dict
+
+        cfg.usd_dir = str(output) if output is not None else None
+        validate(cfg)
+        settings = to_dict(cfg)
+        if kind == "mjcf":
+            # The inherited setting is ignored by the native MJCF importer.
+            settings.pop("make_instanceable", None)
+        print_dict(settings, nesting=0)
+        if args.validate_only:
+            print(f"Validated input and converter configuration for {source}. No USD written.")
+            return
+
+        require_importer(kind)
+        output.mkdir(parents=True, exist_ok=False)
+        result = Path(converter(cfg).usd_path)
+        if result != result.resolve() or not result.is_relative_to(output):
+            raise ValueError(f"Unexpected USD output path: {result}")
+        if result.suffix.lower() not in {".usd", ".usda", ".usdc"} or not result.is_file() or not result.stat().st_size:
+            raise ValueError(f"Expected a nonempty USD file: {result}")
+        print(f"Generated USD file: {result}")
+        return result
+    except (ImportError, OSError, RuntimeError, ValueError, ET.ParseError) as exc:
+        parser.error(str(exc))
+
+
+def validate_urdf(source):
+    """Check link and joint identities, joint endpoints and local mesh references."""
+    root = ET.parse(source).getroot()
+    if root.tag != "robot":
+        raise ValueError("Expected a URDF <robot> root")
+    links = [link.get("name") for link in root.findall("link")]
+    link_names = set(links)
+    joints = root.findall("joint")
+    names = [joint.get("name") for joint in joints]
+    if not links or not all(links) or len(link_names) != len(links):
+        raise ValueError("Expected uniquely named URDF links")
+    if not all(names) or len(set(names)) != len(names):
+        raise ValueError("Expected uniquely named URDF joints")
+    children = {name: [] for name in links}
+    roots = link_names.copy()
+    for joint in joints:
+        parent, child = joint.find("parent"), joint.find("child")
+        if parent is None or parent.get("link") not in link_names:
+            raise ValueError(f"Invalid parent link for joint {joint.get('name')}")
+        if child is None or child.get("link") not in roots:
+            raise ValueError(f"Invalid or repeated child link for joint {joint.get('name')}")
+        roots.remove(child.get("link"))
+        children[parent.get("link")].append(child.get("link"))
+    if len(roots) != 1:
+        raise ValueError("Expected one URDF root link")
+    pending = list(roots)
+    while pending:
+        link = pending.pop()
+        pending.extend(children.pop(link))
+    if children:
+        raise ValueError("Disconnected URDF joint cycle")
+    meshes = {mesh.get("filename") for mesh in root.iter("mesh")}
+    for name in meshes:
+        if not name or not (source.parent / name).is_file():
+            raise ValueError(f"Missing local URDF mesh: {name}")
+    print(f"URDF links={len(links)}, joints={len(joints)}, meshes={len(meshes)}")
+
+
+def configure_urdf(source, args):
+    if not all(math.isfinite(x) and x >= 0 for x in (args.joint_stiffness, args.joint_damping)):
+        raise ValueError("Joint stiffness and damping must be finite and nonnegative")
+    validate_urdf(source)
+    from isaaclab.sim.converters import UrdfConverter, UrdfConverterCfg
+
+    drive = UrdfConverterCfg.JointDriveCfg
+    cfg = UrdfConverterCfg(
+        asset_path=str(source),
+        fix_base=args.fix_base,
+        merge_fixed_joints=args.merge_joints,
+        joint_drive=drive(
+            gains=drive.PDGainsCfg(stiffness=args.joint_stiffness, damping=args.joint_damping),
+            target_type=args.joint_target_type,
         ),
     )
+    return cfg, UrdfConverter
 
-    # Print info
-    print("-" * 80)
-    print("-" * 80)
-    print(f"Input URDF file: {urdf_path}")
-    print("URDF importer config:")
-    print_dict(urdf_converter_cfg.to_dict(), nesting=0)
-    print("-" * 80)
-    print("-" * 80)
 
-    # Create Urdf converter and import the file
-    urdf_converter = UrdfConverter(urdf_converter_cfg)
-    # print output
-    print("URDF importer output:")
-    print(f"Generated USD file: {urdf_converter.usd_path}")
-    print("-" * 80)
-    print("-" * 80)
-
-    # Determine if there is a GUI to update:
-    # acquire settings interface
-    carb_settings_iface = carb.settings.get_settings()
-    # read flag for whether a local GUI is enabled
-    local_gui = carb_settings_iface.get("/app/window/enabled")
-    # read flag for whether livestreaming GUI is enabled
-    livestream_gui = carb_settings_iface.get("/app/livestream/enabled")
-
-    # Simulate scene (if not headless)
-    if local_gui or livestream_gui:
-        # Open the stage with USD
-        stage_utils.open_stage(urdf_converter.usd_path)
-        # Reinitialize the simulation
-        app = omni.kit.app.get_app_interface()
-        # Run simulation
-        with contextlib.suppress(KeyboardInterrupt):
-            while app.is_running():
-                # perform step
-                app.update()
+def main(argv=None):
+    parser = conversion_parser(__doc__)
+    parser.add_argument("--merge-joints", action="store_true", help="Merge links connected by fixed joints")
+    parser.add_argument("--joint-stiffness", type=float, default=100.0, help="Joint drive stiffness (default 100)")
+    parser.add_argument("--joint-damping", type=float, default=1.0, help="Joint drive damping (default 1)")
+    parser.add_argument("--joint-target-type", choices=["position", "velocity", "none"], default="position")
+    return run_conversion(parser, parser.parse_args(argv), "urdf", configure_urdf)
 
 
 if __name__ == "__main__":
-    # run the main function
+    os.environ["CUDA_VISIBLE_DEVICES"] = ""
     main()
-    # close sim app
-    simulation_app.close()

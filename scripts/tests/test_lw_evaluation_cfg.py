@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: BSD-3-Clause
 import argparse
+import io
+import subprocess
+import sys
 import unittest
+from contextlib import redirect_stderr
+from unittest.mock import patch
 
 import gymnasium as gym
 import robot_lab.tasks  # noqa: F401
-from scripts.reinforcement_learning.rsl_rl.cli_args import lw_evaluation_args
+from scripts.reinforcement_learning.rsl_rl import evaluate_policy
+from scripts.reinforcement_learning.rsl_rl.cli_args import validate_lw_task
 from scripts.reinforcement_learning.rsl_rl.evaluation.native import PHYSICS, check_request, launch_options, resolve_config
 
 PREFIX = "RobotLab-Isaac-Velocity-Flat-LW-leg-"
@@ -12,6 +18,59 @@ SCENARIO = dict(num_envs=4, seed=42, command_schedule=[], scenario_overrides={"o
 
 
 class NativeConfigTests(unittest.TestCase):
+    def test_native_help_without_task(self):
+        result = subprocess.run([sys.executable, "-B", evaluate_policy.__file__, "--help"],
+                                capture_output=True, text=True, timeout=15, check=True)
+        for flag in ("--task", "--agent", "--headless", "--device", "--physics", "ovphysx", "newton_mjwarp"):
+            self.assertIn(flag, result.stdout)
+        for flag in ("--enable_cameras", "--resume", "--logger"):
+            self.assertNotIn(flag, result.stdout)
+
+    def test_cli_rejects_invalid_selectors_before_claiming_an_attempt(self):
+        flags = [
+            "--artifact_kind=native", "--checkpoint=model.pt", "--artifact_path=model.pt",
+            "--checkpoint_sha256=" + "a"*64, "--artifact_sha256=" + "a"*64, "--candidate_id=model",
+            "--run_id=run", "--run_identity_path=id.json", "--run_identity_file_sha256=" + "b"*64,
+            "--scenario_id=case", "--evaluation_id=test", "--result_path=result.json",
+            "--telemetry_path=data.json.gz", "--duration_steps=8", "--seed=42", "--require_idle_gpu", "--no_video",
+        ]
+        task = "--task=" + PREFIX + "Amp-v0"
+        # Ignore the suite's PYTHONPATH. Diagnostic validation imports telemetry lazily.
+        diagnostic = subprocess.run(
+            [sys.executable, "-E", "-B", "-m", evaluate_policy.__name__, *flags, task.replace("Amp", "Dwaq"),
+             '--scenario_overrides_json={"evaluation.dwaq_mode":"invalid"}'],
+            cwd=evaluate_policy.REPO_ROOT, capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(diagnostic.returncode, 2, diagnostic.stderr)
+        self.assertIn("invalid evaluation controller", diagnostic.stderr)
+        with (patch.object(evaluate_policy.evidence, "preflight_evaluation") as preflight,
+              patch.object(evaluate_policy, "_assert_gpu_idle") as idle,
+              patch.object(evaluate_policy.evidence, "EvaluationPublisher") as publisher,
+              patch.object(evaluate_policy.native, "evaluate_native") as evaluate,
+              redirect_stderr(io.StringIO())):
+            for args in (["--task=CartPole-v1"], [task.replace("Amp", "Removed")],
+                         [task.replace("-v0", "-Play-v0")], ["--task=RobotLab-Isaac-BeyondMimic-Flat-LW-wheel-dynamic-v0"],
+                         [task, "--resume"], [task, "--enable_cameras"], [task, "--executor_run_id=wrong"],
+                         [task, "--allow_training_overlap"]):
+                with self.subTest(args=args):
+                    self.assertEqual(evaluate_policy.main([*flags, *args]), 2)
+            for extra in ([task], ["--agent=x", "--agent", "rsl_rl_cfg_entry_point"]):
+                with self.subTest(extra=extra), self.assertRaises(SystemExit):
+                    evaluate_policy.main([*flags, task, *extra])
+            preflight.assert_not_called()
+            idle.assert_not_called()
+            for agent in ("env_cfg_entry_point", "rsl_rl_velocity_cfg_entry_point", "unknown"):
+                self.assertEqual(evaluate_policy.main([*flags, task, "--agent", agent]), 2)
+            publisher.assert_not_called()
+            evaluate.assert_not_called()
+
+            argv = [*flags, task.replace("Amp", "CommandAmp"), "--agent=rsl_rl_velocity_cfg_entry_point",
+                    "--physics=ovphysx", "env.scene.num_envs=8"]
+            self.assertEqual(evaluate_policy.main(argv), 0)
+            self.assertEqual(evaluate.call_args.args[-1], (sys.argv[0], *argv))
+            self.assertEqual(evaluate.call_args.args[1], ["env.scene.num_envs=8"])
+            publisher.return_value.__exit__.assert_called_once()
+
     def test_video_routes_without_kit(self):
         from isaaclab.app.sim_launcher import validate_launch
 
@@ -70,10 +129,11 @@ class NativeConfigTests(unittest.TestCase):
             check_request(argparse.Namespace(**valid), ["--enable_cameras"])
 
     def test_parser_routing(self):
-        parser = argparse.ArgumentParser()
-        self.assertFalse(lw_evaluation_args(parser, ["--task", "RobotLab-Isaac-BeyondMimic-Flat-LW-leg-v0"]))
-        self.assertTrue(lw_evaluation_args(parser, ["--task=" + PREFIX + "Amp-v0"]))
-        self.assertEqual(parser.parse_args(["--headless"]).device, "cuda:0")
+        entry = "rsl_rl_velocity_cfg_entry_point"
+        validate_lw_task(PREFIX + "CommandAmp-v0", entry)
+        for suffix in ("Amp-v0", "CommandAmp-Play-v0", "Removed-v0"):
+            with self.subTest(suffix=suffix), self.assertRaises(ValueError):
+                validate_lw_task(PREFIX + suffix, entry)
 
     def test_all_training_ids(self):
         ids = [t for t in gym.registry if t.startswith("RobotLab-Isaac-Velocity-") and "-LW-" in t and "-Play-" not in t]

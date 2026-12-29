@@ -9,6 +9,7 @@ import torch
 import warp as wp
 from newton import ShapeFlags
 
+from robot_lab.assets.LW import lw_body_path
 from robot_lab.sim.lw_materials import RandomizeLWMaterial, collision_indices
 from robot_lab.tasks.manager_based.locomotion.velocity.mdp import roa_materials as materials
 
@@ -98,7 +99,12 @@ class NewtonMaterialTests(unittest.TestCase):
 
 class RoaMaterialTests(unittest.TestCase):
     def test_reordered_instance_rows(self):
-        expected = [f"/World/envs/env_{env}/Robot/{side}_wheel_link" for env in (0, 1) for side in ("right", "left")]
+        expected = [
+            lw_body_path(f"{side}_wheel_link", f"/World/envs/env_{env}/Robot")
+            for env in (0, 1) for side in ("right", "left")
+        ]
+        self.assertEqual(expected[0], "/World/envs/env_0/Robot/Geometry/base_link/right_hip_link/"
+                                      "right_thigh_link/right_shank_link/right_wheel_link")
         actual = [expected[i] for i in (1, 3, 2, 0)]
         order = materials._ordered_rows(expected, actual)
         self.assertEqual([actual[i] for i in order], expected)

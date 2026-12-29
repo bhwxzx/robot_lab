@@ -143,6 +143,18 @@ class DistillationCheckpointTests(unittest.TestCase):
             result, = ReferenceEvaluator(proto).run(None, {entry.name: x[:1].numpy()})
             torch.testing.assert_close(torch.from_numpy(result), ref[:1], atol=1e-6, rtol=1e-5)
 
+    def test_wrong_runtime_blocks_checkpoint_and_teacher_handoff(self):
+        directory = Path("synthetic-only")
+        task = PREFIX + "leg-teacher-v0"
+        with (patch("importlib.util.find_spec", return_value=None),
+              patch.object(torch, "load") as load, patch.object(train, "_check_lw_models") as models):
+            with self.assertRaisesRegex(ValueError, "PYTHONPATH"):
+                train.check_lw_checkpoint(directory / "model_2.pt", task, resume=True)
+            with self.assertRaisesRegex(ValueError, "PYTHONPATH"):
+                train.completed_teacher_checkpoint(directory, task, 0)
+            load.assert_not_called()
+            models.assert_not_called()
+
     def test_handoff_checks_manifest_iteration_and_weights(self):
         runner, _ = build("wheel", "teacher")
         data = torch.load(save(runner, 16), weights_only=True)
@@ -150,7 +162,11 @@ class DistillationCheckpointTests(unittest.TestCase):
         directory = Path("synthetic-only")
         manifest = {"task": task, "library": "rsl_rl"}
 
-        def read(path):
+        read_text = Path.read_text
+
+        def read(path, *args, **kwargs):
+            if not path.is_relative_to(directory):
+                return read_text(path, *args, **kwargs)
             if path.name == "run.json":
                 return json.dumps(manifest)
             self.assertEqual(path, directory / "params/agent.yaml")

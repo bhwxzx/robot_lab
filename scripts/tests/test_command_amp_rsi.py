@@ -239,13 +239,13 @@ class PairedDatasetTests(unittest.TestCase):
     def test_real_swing_over_step_edge(self):
         from pxr import Usd, UsdGeom
 
-        from robot_lab.assets.LW import LW_USD_PATH
+        from robot_lab.assets.LW import LW_USD_PATH, lw_body_prims
         from robot_lab.tasks.manager_based.locomotion.velocity.mdp.foot_rewards import _Sole
 
         stage = Usd.Stage.Open(str(LW_USD_PATH))
-        root = stage.GetDefaultPrim()
+        links = lw_body_prims(stage.GetDefaultPrim())
         cache = UsdGeom.XformCache()
-        soles = [_Sole(root.GetChild(name), cache, "cpu") for name in self.data.foot_names]
+        soles = [_Sole(links[name], cache, "cpu") for name in self.data.foot_names]
         # Frame 125 is five frames into cruise. On the narrow platform the right toe crosses
         # the 8 cm riser at y=-0.75 while the left foot remains on the lower tread.
         start = int(self.data.starts[self.amp.commands.index((.4, 0.))]) + 5

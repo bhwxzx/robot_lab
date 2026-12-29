@@ -83,10 +83,64 @@ INVALID = (
     ["--headless", "--viz=newton"], ["--motion-mode=nominal_start"], ["--show-reference"], ["--resume"],
     ["--export_dir="], ["--export_dir", "--export_dir=x"], ["--video", "--max_steps=3", "--video_length=4"],
     ["--viz=kit"], ["--physics=physx"], ["--logger=tensorboard"], ["--task=" + TASK],
+    ["--agent=env_cfg_entry_point"], ["--agent=rsl_rl_velocity_cfg_entry_point"],
+    ["--agent=rsl_rl_cfg_entry_point", "--agent", "rsl_rl_cfg_entry_point"],
+    ["--tas=" + TASK], ["--agent=unknown", "--agen=rsl_rl_cfg_entry_point"],
 )
 
 
 class PlaybackLauncherTests(unittest.TestCase):
+    def test_shadowed_package_rejected_before_playback_imports(self):
+        # Suite discovery has already imported RSL-RL. Intercept its first import in a fresh process.
+        probe = r"""
+import runpy
+import sys
+from importlib.machinery import ModuleSpec
+from pathlib import Path
+
+class Shadow:
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "rsl_rl":
+            return ModuleSpec(fullname, self, origin="shadow/rsl_rl/__init__.py", is_package=True)
+
+    def create_module(self, spec):
+        raise AssertionError("attempted to import the shadow package")
+
+sys.meta_path.insert(0, Shadow())
+script = Path(sys.argv[1])
+sys.path.insert(0, str(script.parent))
+sys.argv = [str(script), "--help"]
+runpy.run_path(str(script), run_name="__main__")
+"""
+        for entry in ("play.py", "play_beyondmimic.py", "lw_playback.py"):
+            with self.subTest(entry=entry):
+                script = (ROOT / PLAY).with_name(entry)
+                result = subprocess.run([sys.executable, "-B", "-c", probe, str(script)], cwd=ROOT,
+                                        capture_output=True, text=True, timeout=30)
+                if entry == "lw_playback.py":
+                    # Importing the standalone helpers should leave RSL-RL unloaded.
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                else:
+                    self.assertEqual(result.returncode, 2, result.stderr)
+                    self.assertIn("PYTHONPATH", result.stderr)
+
+    def test_wrong_runtime_blocks_playback_and_standalone_checks(self):
+        with (patch("importlib.util.find_spec", return_value=None),
+              patch.object(play.play_rsl_rl, "_resolve_checkpoint") as lookup,
+              patch.object(play, "launch_simulation") as launch,
+              patch.object(torch, "load") as load, patch.object(lw_playback, "_check_metadata") as metadata):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as rejected:
+                play.main(["--task", TASK])
+            self.assertEqual(rejected.exception.code, 2)
+            with self.assertRaisesRegex(ValueError, "PYTHONPATH"):
+                lw_playback.read_checkpoint(Path("model.pt"), TASK, "rsl_rl_cfg_entry_point", None, None, "actor")
+            with self.assertRaisesRegex(ValueError, "PYTHONPATH"):
+                lw_playback._policy_schema(TASK, None, None, "actor")
+            lookup.assert_not_called()
+            launch.assert_not_called()
+            metadata.assert_not_called()
+            load.assert_not_called()
+
     def test_all_velocity_registrations(self):
         rows = list(velocity_matrix())
         self.assertEqual(len(rows), 63)
@@ -128,10 +182,28 @@ class PlaybackLauncherTests(unittest.TestCase):
             for flags in INVALID:
                 with self.subTest(flags=flags), self.assertRaises(SystemExit):
                     play.main(["--task", TASK, *flags])
-            with self.assertRaises(SystemExit):
-                play.main(["--task", TASK.replace("leg", "wheel-dynamic")])
+            for task in ("CartPole-v1", "RobotLab-Isaac-Velocity-Flat-Anymal-D-v0",
+                         TASK.replace("leg", "wheel-dynamic"), TASK.replace("Dwaq", "Removed")):
+                with self.subTest(task=task), self.assertRaises(SystemExit):
+                    play.main(["--task", task])
+            with patch.dict(gym.registry), self.assertRaises(SystemExit):
+                gym.registry.pop(TASK.replace("-v0", "-Play-v0"))
+                play.main(["--task", TASK])
             lookup.assert_not_called()
             launch.assert_not_called()
+
+    def test_command_amp_play_uses_selected_training_checkpoint_contract(self):
+        task = TASK.replace("Dwaq", "CommandAmp")
+        entry = "rsl_rl_velocity_cfg_entry_point"
+        with (patch.object(sys, "argv", ["play.py"]),
+              patch.object(play.play_rsl_rl, "_resolve_checkpoint", return_value="model_1.pt") as select,
+              patch.object(lw_playback, "read_checkpoint", side_effect=ValueError("bad weights")) as read,
+              patch.object(play, "launch_simulation") as launch, self.assertRaisesRegex(ValueError, "bad weights")):
+            play.main(["--task", task.replace("-v0", "-Play-v0"), "--agent", entry, "--headless"])
+        self.assertEqual(select.call_args.args[0].task, task)
+        self.assertEqual(read.call_args.args[1:3], (task, entry))
+        self.assertEqual(read.call_args.args[-1], "actor")
+        launch.assert_not_called()
 
     def test_real_synthetic_runner_checkpoints(self):
         for method, build in (("Dwaq", lambda: build_runner("leg-Dwaq")), ("Roa", build_roa),

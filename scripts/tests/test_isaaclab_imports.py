@@ -27,11 +27,14 @@ class ImportTests(unittest.TestCase):
     def test_editable_checkout_and_assets(self):
         import robot_lab
         from robot_lab.assets import ISAACLAB_ASSETS_DATA_DIR
+        from robot_lab.assets.LW import LW_URDF_PATH, LW_USD_PATH
 
         source = ROOT / "source/robot_lab"
         self.assertEqual(Path(robot_lab.__file__).resolve().parent, source / "robot_lab")
         self.assertEqual(Path(ISAACLAB_ASSETS_DATA_DIR), source / "data")
-        self.assertTrue((source / "data/Robots/LW/LW_description/LW.usd").is_file())
+        description = source / "data/Robots/LW/LW_description"
+        self.assertEqual(Path(LW_USD_PATH), description / "usd/LW.usda")
+        self.assertTrue(Path(LW_USD_PATH).is_file() and Path(LW_URDF_PATH).is_file())
 
     def test_runtime_matches_lock(self):
         import numba

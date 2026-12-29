@@ -63,9 +63,8 @@ the teacher requires privileged observations. Preserve normalization
 buffers and the velocity estimation switch. No actor-only replay needs
 expert data, training updates, Kit or video.
 
-Use the [export transaction](#export-transaction) arguments below with
-`/home/young/miniconda3/envs/isaaclab-3.1/bin/python -B` instead of the
-legacy interpreter. For the bounded 7.2 check select
+Use the [export transaction](#export-transaction) below. For the bounded
+7.2 velocity check select
 `--onnx_export_profile static_batch_1_opset18 --num_envs 4 --parity_steps 32
 --reset_step 16 --minimum_parity_samples 128 --max_abs_action_error 1e-5
 --require_idle_gpu` and use the recorded seed, task, agent and physics.
@@ -84,7 +83,7 @@ a user selection or authorize an archive or hardware deployment.
 
 ## LW motion on Isaac Lab 3.1
 
-Use the three [registered LW tracking tasks](evidence-layout.md#lw-native-motion-evaluation).
+Use the [registered LW leg or wheel tracking task](evidence-layout.md#lw-native-motion-evaluation).
 Require an explicit user selection with a stable checkpoint, v2 context and
 effective configuration, and complete Native mean evaluation for the same
 reference, physics, run and checkpoint. Keep deployment results out of the
@@ -152,7 +151,8 @@ The selection receipt embeds the complete run identity and binds the effective
 config, report, checkpoint, evaluation results, and tensor contract by hash.
 
 ```bash
-python3 .agents/skills/monitor-tune-isaaclab-training/scripts/policy_export_evidence.py \
+PYTHON=/home/young/miniconda3/envs/isaaclab-3.1/bin/python
+"$PYTHON" -B .agents/skills/monitor-tune-isaaclab-training/scripts/policy_export_evidence.py \
   record-selection --selection-id "$SELECTION_ID" --approved-at "$APPROVED_AT" \
   --checkpoint-id "$CHECKPOINT_ID" --checkpoint "$CHECKPOINT" \
   --checkpoint-sha256 "$CHECKPOINT_SHA256" \
@@ -244,9 +244,8 @@ these validated artifacts requires no export or simulation rerun.
 An authorized ROA/AMP-ROA or BeyondMimic export may run while training occupies
 the selected GPU. Complete GPU idleness is not an export/archive prerequisite.
 The JIT/ONNX conversion and artifact parity use CPU. Native parity and reset
-coverage require a simulation, using the recorded physics backend for LW
-velocity or Isaac Sim for the legacy entrypoint. Include simulation memory
-in the resource check.
+coverage use the recorded `ovphysx` or `newton_mjwarp` backend for both
+LW velocity and motion. Include simulation memory in the resource check.
 Archiving an already validated pair launches no simulator and needs no GPU wait.
 This allowance is for bounded export parity; full evaluation batches and video
 work keep their existing resource and authorization rules.
@@ -306,9 +305,17 @@ because the GPU has an active training PID.
 Pass the new selection receipt and whole-file SHA-256 to
 `rsl_rl_export_policy.py`. Also pass the same task, run, checkpoint ID/path/hash,
 tensor-contract strings, a fresh export ID, canonical output paths, and the
-bounded parity contract. For ROA/AMP-ROA or BeyondMimic, the example below uses the
-GPU headroom route above. Add `--require_idle_gpu` when idle-only execution is
-required; other profiles retain their existing resource policy.
+bounded parity contract. Use Python 3.12 from the workstation environment
+below or from an isolated project environment with official RSL-RL 6.x.
+New exports require a registered LW training ID, a matching v2 context and
+effective configuration in this checkout. The exporter reads the recorded
+agent entry point, physics backend and ordered overrides before claiming any
+paths. Omit `--agent` and `--physics` to replay the selection, including the
+alternate CommandAMP entry. Explicit values and any supplied override list
+must match the recorded replay settings exactly.
+
+The example requests an idle GPU. Omit `--require_idle_gpu` for an overlapping
+GPU export only with separate authorization and the headroom checks above.
 
 Before simulation starts, the exporter validates the input evidence and takes
 an exclusive `.publish-claim`. JIT, ONNX, and receipt work files are generated
@@ -319,7 +326,8 @@ marker. Normal failure removes only owned attempt objects and final links whose
 inode still belongs to that publisher.
 
 ```bash
-conda run -n isaacsim-5.1 python \
+PYTHON=/home/young/miniconda3/envs/isaaclab-3.1/bin/python
+"$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/rsl_rl_export_policy.py \
   --task "$TASK" --run_id "$RUN_ID" --export_run_id "$EXPORT_ID" \
   --checkpoint_id "$CHECKPOINT_ID" --checkpoint "$CHECKPOINT" \
@@ -331,16 +339,17 @@ conda run -n isaacsim-5.1 python \
   --history_contract "$HISTORY_CONTRACT" \
   --normalization_contract "$NORMALIZATION_CONTRACT" \
   --reset_contract "$RESET_CONTRACT" \
-  --onnx_export_profile static_batch_1_simplified \
-  --parity_steps 8 --reset_step 4 \
-  --minimum_parity_samples 8 --max_abs_action_error 1e-5 \
-  --num_envs 1 --seed "$SEED" --device "$EXPORT_DEVICE" --headless
+  --onnx_export_profile static_batch_1_opset18 \
+  --parity_steps 32 --reset_step 16 \
+  --minimum_parity_samples 32 --max_abs_action_error 1e-5 \
+  --num_envs 1 --seed "$SEED" --device "$EXPORT_DEVICE" --headless --require_idle_gpu
 ```
 
 ## ONNX export contract
 
-Select a profile explicitly. LW velocity uses `static_batch_1_opset18` for
-7.2 acceptance. The legacy `static_batch_1_simplified` profile fixes input and
+Select a profile explicitly. LW motion requires `static_batch_1_opset18`.
+LW velocity uses the same profile for 7.2 acceptance and supports two more
+profiles. The legacy `static_batch_1_simplified` profile fixes input and
 output batch dimensions at 1, uses stable `obs` and `actions` names, exports
 with opset 17, requires `onnxsim` to pass its model check, then reloads and
 validates the final ONNX graph. Use `dynamic_batch` only when a consumer truly
@@ -354,8 +363,9 @@ design.
 
 ## Parity contract
 
-Use 2 through 64 temporal steps and 1 through 64 environments. Choose an
-explicit reset step strictly inside the window. The exporter captures every
+Use 2 through 64 temporal steps, one environment for motion and 1 through 64
+for velocity. Keep the maximum absolute error limit at or below `1e-5` and
+choose a reset step strictly inside the window. The exporter captures every
 environment at every step and records at least these labeled boundaries:
 `initial`, `pre_reset`, `post_reset`, and `final`.
 

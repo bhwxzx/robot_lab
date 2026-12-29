@@ -7,6 +7,7 @@ import json
 import os
 import time
 from contextlib import closing, contextmanager
+from itertools import combinations
 from pathlib import Path
 
 import warp as wp
@@ -22,11 +23,58 @@ from isaaclab.scene import InteractiveScene, InteractiveSceneCfg
 from isaaclab.sensors import ContactSensorCfg
 from isaaclab.utils import configclass
 
-from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES, make_lw_cfg, reset_lw_actuator_delays
+from robot_lab.assets.LW import (
+    LW_BODY_NAMES,
+    LW_FILTERED_BODY_PAIRS,
+    LW_JOINT_NAMES,
+    apply_lw_collision_filters,
+    lw_body_prims,
+    make_lw_cfg,
+    reset_lw_actuator_delays,
+)
 from robot_lab.sim import RobotLabPhysicsCfg
 
 DT = 0.005
 DECIMATION = 4
+FILTERS = ("none", "thighs", "reference")
+
+
+def diagnostic_pairs(policy):
+    """Additional exclusions only. Both solvers already exclude adjacent joint links."""
+    if policy == "none":
+        return set()
+    if policy == "thighs":
+        return set(LW_FILTERED_BODY_PAIRS)
+    if policy == "reference":
+        return {p for p in combinations(LW_BODY_NAMES, 2) if set(p).intersection(LW_BODY_NAMES[1:7])}
+    raise ValueError(f"Unknown collision filter {policy}")
+
+
+def configure_candidate(scene_cfg, usd_path, policy):
+    """Only the diagnostic scene receives this reference and these in-memory relationships."""
+    from pxr import Usd
+
+    from isaaclab.sim.spawners.from_files.from_files import spawn_from_usd_file
+    from isaaclab.sim.utils import clone
+
+    pairs = diagnostic_pairs(policy)
+    path = str(Path(usd_path).resolve(strict=True))
+    stage = Usd.Stage.Open(path)
+    root = stage.GetDefaultPrim()
+    bodies = lw_body_prims(root)
+    scene_cfg.contacts.filter_prim_paths_expr = [
+        f"{{ENV_REGEX_NS}}/Robot/{bodies[name].GetPath().MakeRelativePath(root.GetPath())}"
+        for name in LW_BODY_NAMES
+    ]
+
+    @clone
+    def spawn(prim_path, cfg, translation=None, orientation=None, **kwargs):
+        robot = spawn_from_usd_file(prim_path, cfg.usd_path, cfg, translation, orientation, **kwargs)
+        apply_lw_collision_filters(robot, sorted(pairs))
+        return robot
+
+    scene_cfg.robot.spawn.usd_path = path
+    scene_cfg.robot.spawn.func = spawn
 
 
 @configclass
@@ -93,25 +141,45 @@ class LWFixture:
         assert tuple(self.robot.body_names) == LW_BODY_NAMES
         self.reset()
 
-    def reset(self, ids=None):
+    def reset(self, ids=None, *, initial=None):
         selection = slice(None) if ids is None else ids
-        pose = self.data.default_root_pose.torch[selection].clone()
+        if initial is None:
+            pose = self.data.default_root_pose.torch[selection].clone()
+            root_velocity = self.data.default_root_vel.torch[selection]
+            position = self.data.default_joint_pos.torch[selection]
+            velocity = self.data.default_joint_vel.torch[selection]
+        else:
+            state = initial.to(self.sim.device).split((7, 6, 10, 10), dim=1)
+            pose, root_velocity, position, velocity = (part.contiguous().clone() for part in state)
         pose[:, :3] += self.scene.env_origins[selection]
-        position = self.data.default_joint_pos.torch[selection]
-        velocity = self.data.default_joint_vel.torch[selection]
         self.scene.reset(env_ids=ids)
-        reset_lw_actuator_delays(self.robot, ids)
+        reset_lw_actuator_delays(self.robot, ids, strategy="off" if initial is not None else "random")
         if not self.robot.is_fixed_base:
             self.robot.write_root_pose_to_sim_index(root_pose=pose, env_ids=ids)
-            self.robot.write_root_velocity_to_sim_index(
-                root_velocity=self.data.default_root_vel.torch[selection], env_ids=ids
-            )
+            self.robot.write_root_velocity_to_sim_index(root_velocity=root_velocity, env_ids=ids)
         self.robot.write_joint_position_to_sim_index(position=position, env_ids=ids)
         self.robot.write_joint_velocity_to_sim_index(velocity=velocity, env_ids=ids)
         self.commands.set_position_index(value=position, env_ids=ids)
-        self.commands.set_velocity_index(value=velocity, env_ids=ids)
+        self.commands.set_velocity_index(value=velocity if initial is None else torch.zeros_like(velocity), env_ids=ids)
         self.commands.set_effort_index(value=torch.zeros_like(position), env_ids=ids)
         self.sim.forward()
+
+    def initial_state(self):
+        """Environment-relative root pose, world COM twist, joint positions and velocities."""
+        pose = self.data.root_link_pose_w.torch.clone()
+        pose[:, :3] -= self.scene.env_origins
+        return torch.cat((pose, self.data.root_com_vel_w.torch, self.data.joint_pos.torch,
+                          self.data.joint_vel.torch), dim=1)
+
+    def normal_forces(self):
+        """Return copies with both axes in policy order, independent of backend ordering."""
+        data = self.sensor.data
+        rows = [self.sensor_names.index(name) for name in LW_BODY_NAMES]
+        # OvPhysX preserves explicit filter expression order. Newton publishes its own order.
+        partners = getattr(self.sensor, "filter_object_names", LW_BODY_NAMES)
+        assert sorted(partners) == sorted(LW_BODY_NAMES), partners
+        cols = [partners.index(name) for name in LW_BODY_NAMES]
+        return data.net_normal_forces_w.torch[:, rows], data.normal_force_matrix_w.torch[:, rows][:, :, cols]
 
     def step(self):
         self.scene.write_data_to_sim()
@@ -136,7 +204,7 @@ class LWFixture:
 
 
 @contextmanager
-def lw_scene(physics, mode, num_envs, *, viz="none", fixed=False):
+def lw_scene(physics, mode, num_envs, *, viz="none", fixed=False, usd_path=None, policy="none"):
     """Run one backend per process. Fixed-base checks are suspended in zero gravity."""
     torch.manual_seed(42)
     cfg = sim_utils.SimulationCfg(
@@ -144,6 +212,10 @@ def lw_scene(physics, mode, num_envs, *, viz="none", fixed=False):
     )
     scene_cfg = LWSceneCfg(num_envs=num_envs, env_spacing=4.0)
     scene_cfg.robot = make_lw_cfg(mode).replace(prim_path="{ENV_REGEX_NS}/Robot")
+    if usd_path is not None:
+        configure_candidate(scene_cfg, usd_path, policy)
+    elif policy != "none":
+        raise ValueError("Diagnostic filters require an explicit USD")
     if fixed:
         scene_cfg.robot.spawn.fix_root_link = True
         scene_cfg.robot.init_state.pos = (0.0, 0.0, 2.0)

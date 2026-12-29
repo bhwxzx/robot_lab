@@ -25,9 +25,12 @@ IDs. Discovery defers configuration loading. The CPU checks below exercise the
 registered configurations before simulation.
 
 The migration through phase 9.3B covered LW control and resets, native evaluation,
-JIT and ONNX export, playback, materials and viewer appearance. The training launcher
-checks stopped before learning. Synthetic policy checks do not establish convergence
-or the performance of a trained checkpoint.
+JIT and ONNX export, playback, materials and viewer appearance. Phase 10.5 added
+task and agent checks for training. Phase 10.6 migrated LW ground materials to
+the current PhysX configuration. In phase 10.7, training, playback and distillation
+share the same RSL-RL installation check. The CPU checks stop before simulation and learning.
+Synthetic policy checks do not establish convergence or the performance of a
+trained checkpoint.
 
 The previous training workflow and its documentation are available on `main`
 (baseline `814b563`, Conda `isaacsim-5.1`). Both environments use editable source.
@@ -168,6 +171,114 @@ Launch from a writable log directory using the absolute script path as in the vi
 example above. The optional `--capture_dir` takes an existing directory and refuses
 to overwrite a frame. Use a fresh capture directory for each repeat.
 
+### Validate and convert URDF and MJCF models
+
+The [URDF](scripts/tools/convert_urdf.py) and [MJCF](scripts/tools/convert_mjcf.py)
+tools run without a simulator or viewer. Use `--validate-only` in the regular
+Isaac Lab 3.1 environment to check inputs and converter settings without writing
+files. The URDF check inspects the link tree, joint names and local mesh paths.
+The MJCF check compiles the model with MuJoCo on the CPU, including referenced
+files. These checks do not verify a generated USD.
+
+```bash
+bash scripts/urdf_to_usd.sh --validate-only
+python -B scripts/tools/convert_mjcf.py path/to/model.xml --validate-only
+```
+
+The [LW shortcut](scripts/urdf_to_usd.sh) selects the checked-in `LW.urdf` and
+sets position control with zero drive stiffness and damping. It leaves the base
+free and fixed joints unmerged by default. The generic URDF command defaults to
+stiffness 100 and damping 1. Use `--joint-stiffness`, `--joint-damping`,
+`--joint-target-type` and `--merge-joints` to override those settings.
+Both converters accept `--fix-base`. MJCF supports `--merge-mesh`,
+`--collision-from-visuals`, `--self-collision` and `--import-physics-scene`.
+It rejects the obsolete `--import-sites` and `--make-instanceable` options.
+
+**Converting models on the existing workstation.** The `isaaclab-3.1` Conda
+environment can run both standalone importers. The tools never install packages
+or start Kit. With the optional packages installed, run these checks from the
+repository root. They convert the LW URDF and Newton's `nv_ant.xml` in temporary
+directories and reopen the USD layers on the CPU.
+
+```bash
+conda activate isaaclab-3.1
+unset PYTHONPATH UV_PROJECT_ENVIRONMENT
+CUDA_VISIBLE_DEVICES="" ROBOT_LAB_TEST_IMPORTERS=1 python -B -m unittest -v \
+  scripts.tests.test_lw_asset_cfg.AssetConversionTests.test_real_lw_urdf \
+  scripts.tests.test_lw_asset_cfg.AssetConversionTests.test_real_ant_mjcf
+```
+
+**Adding the optional wheels to a base installation.** The project lock omits
+the standalone importers. For the Python 3.12 Linux x86-64 environment above,
+the `isaaclab-dev[importers]` dependencies in the sibling v3.1.0 checkout's
+`uv.lock` add the following packages. Keep the project's NumPy 2.4.6 for Numba
+and reuse its MuJoCo Core 4.1.0, USD Exchange 3.0.1 and PhysX USD schemas.
+
+| Packages | Versions used with this checkout |
+|---|---|
+| NVIDIA importers and schemas | `isaacsim-asset-isolated==6.2.0.1`, `isaacsim-robot-schema==6.2.0.0` |
+| Conversion and validation | `urdf-usd-converter==0.3.4`, `mujoco-usd-converter==0.11.0`, `usd-optimize==1.3.1`, `usd-validation-nvidia==1.22.0` |
+| Geometry | `tinyobjloader==2.0.0rc13`, `numpy-stl==4.1.4`, `python-utils==5.0.0` |
+| MuJoCo | `mujoco==4.1.0`, `mujoco-studio==4.1.0`, `mujoco-studio-wasm==4.1.0` |
+| Windowing and transport | `glfw==2.11.1`, `pyopengl==4.0.0a1`, `websockets==17.4` |
+
+Use the [v3.1.0 overrides](https://github.com/isaac-sim/IsaacLab/blob/ea68a5be7af4e4bc6d8f9d8d24f51c2a189af278/pyproject.toml#L441-L457)
+when reviewing dependency checks. The NVIDIA wheels declare older versions of
+USD Exchange, MuJoCo, Newton USD schemas, the MuJoCo USD converter and USD
+Optimize. With these exact versions, `uv pip check` reports six pin mismatches
+in addition to the OvPhysX packaging constraint above. Check any further
+differences before proceeding. An unconstrained install can downgrade these
+packages. Keep both lock files and the editable Isaac Lab checkout intact.
+
+1. Stop jobs using the environment. Record its installed versions and check
+   the base installation with `python -B -m unittest scripts.tests.test_isaaclab_imports`.
+2. For each missing package above, obtain a compatible wheel using its URL and
+   SHA256 in the upstream lock. Set `WHEELS` to a directory containing only those
+   verified wheels and `STAGE` to a fresh, empty temporary directory. Preview the
+   additions with the active interpreter.
+
+   ```bash
+   uv pip install --python "$CONDA_PREFIX/bin/python" --prefix "$STAGE" \
+     --no-config --offline --no-index --no-deps --only-binary :all: --link-mode copy \
+     --dry-run "$WHEELS"/*.whl
+   ```
+
+3. If the preview contains only the expected additions, repeat without
+   `--dry-run` to unpack into `STAGE`. Check the wheel records and compare
+   `bin/`, `lib/` and `share/` against the corresponding paths in `CONDA_PREFIX`.
+   Stop on any differing file at an existing path. The two NVIDIA wheels share
+   an identical `isaacsim` entry point. MuJoCo and MuJoCo Core share an identical
+   `mujoco/__init__.py`. Preserve that file during installation and removal.
+4. Copy only missing files from the three staged directories into the matching
+   Conda directories, preserving permissions. Recheck all previous versions,
+   the package imports and both conversion tests before resuming work.
+
+**Keeping the output.** Use a fresh directory for each model.
+
+```bash
+bash scripts/urdf_to_usd.sh --output_dir logs/asset_conversion/lw_001
+python -B scripts/tools/convert_urdf.py path/to/robot.urdf --output_dir logs/asset_conversion/urdf_001
+python -B scripts/tools/convert_mjcf.py path/to/model.xml --output_dir logs/asset_conversion/mjcf_001
+```
+
+Replace the old positional USD filename with `--output_dir` and a **new directory**
+outside `source/robot_lab/data/Robots`. Relative paths use the caller's working
+directory. Symlinks, parent traversal and existing destinations are rejected.
+Keep the whole directory together, including `.asset_hash`, `config.yaml` and
+the nested USD layers. Use the printed USD path, which can differ from the input
+stem. After a failed conversion, inspect the partial output and choose a fresh
+directory for a retry.
+
+The active LW asset is `LW_description/usd/LW.usda`. It uses the portable
+`physics` variant with nested rigid bodies under `Geometry/base_link`. To
+update it, validate a fresh conversion first. Copy the generated root file and
+its complete relative `payloads/` tree together, preserving all eight layers
+and checking their hashes. Keep the converter metadata with the original
+conversion for provenance. The training task reads only the deployed USD tree.
+The source URDF remains at `LW_description/LW.urdf`.
+For the Ant example, the importer preserves motor targets in the `mujoco` variant
+and reports unsupported built-in textures and lights.
+
 ### Integrating LW in a 3.1 scene
 
 Use [make_lw_cfg](source/robot_lab/robot_lab/assets/LW.py) or copy `LW_LEG_CFG` /
@@ -196,10 +307,23 @@ the USD. OvPhysX enforces the wheel speed limit and
 [MJWarp ignores that constraint](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/how-to/prepare_asset_for_newton.html).
 Inspect the separate driven and external-torque tests before comparing policies.
 
-All collision edits apply only to the spawned scene. Newton requires collision schemas
-on the eleven convex meshes. OvPhysX needs its group slot for environment isolation,
-so the spawner expands the four authored groups into 45 equivalent body-pair exclusions.
-The source USD layers and geometry stay unchanged. Keep environment collision filtering enabled.
+The asset has a convex mesh per body. Self-collisions remain enabled. During
+spawn, [LW.py](source/robot_lab/robot_lab/assets/LW.py) excludes only the two
+base-to-thigh pairs because the single convex hulls overlap at both nominal
+poses. The spawner leaves the source layers unchanged. Keep environment
+collision filtering enabled.
+
+In robot-and-terrain scenes the velocity base sensor and BeyondMimic Wheel
+thigh/shank termination subtract all internal normal-force vectors from net
+force before testing the 1 N threshold. Both sample all four physics steps.
+The general velocity contact sensor still uses three samples for observations
+and rewards. BeyondMimic Leg has no thigh/shank ground termination.
+
+To check an independent conversion, set `ROBOT_LAB_TEST_LW_USD` to the
+absolute path of its root layer and run `python -B -m unittest scripts.tests.test_lw_collision`.
+The optional `--usd PATH --filter none|thighs|reference` mode of
+`python -B -m scripts.tests.test_lw_dynamics` compares open-loop resets.
+The 45-pair reference is diagnostic only.
 
 ## Adding an LW task
 
@@ -221,15 +345,44 @@ tasks configured with RTX sensors. See [Backends and presets](https://isaac-sim.
 
 ## LW launchers
 
-The [training entry point](scripts/reinforcement_learning/rsl_rl/train.py) uses
-TensorBoard logging by default in the LW shell launchers. Add `--tensorboard` to
-start the local dashboard. These commands print options without starting a run.
+The LW shell launchers select the training task and use TensorBoard logging by
+default. Add `--tensorboard` to start the local dashboard. For direct use of
+[train.py](scripts/reinforcement_learning/rsl_rl/train.py), pass the exact
+registered training ID to `--task`. Velocity IDs ending in `-Play-v0` are for
+playback only. Each BeyondMimic ID supports both training and playback.
+
+The default agent is `rsl_rl_cfg_entry_point`. Only the flat leg CommandAMP
+task also accepts `--agent rsl_rl_velocity_cfg_entry_point`. The launcher
+selects `rsl_rl` automatically and checks that Python resolves the module
+from the installed `rsl-rl-lib-extras` 6.x distribution. An explicit
+`--rl_library rsl_rl` is optional. Spell out each of `--task`, `--agent` and
+`--rl_library` and pass each at most once.
+
+To verify the active interpreter before training or playing a policy, run
+`python -B -m robot_lab.rl.rsl_rl_runtime`. It exits silently on success.
+The check compares the module Python would import with the file provided by
+`rsl-rl-lib-extras` 6.x. A mismatch stops playback before checkpoint lookup and
+stops the distillation launcher before it starts its shared TensorBoard dashboard.
+If the paths differ, check `python -c "import sys; print(sys.executable)"` and
+remove the legacy `rsl_rl/` directory from `PYTHONPATH`. For a missing package
+or an incompatible version, activate the matching [project environment](#install-from-source).
+
+These commands print options without starting a run.
 
 ```bash
+python -B scripts/reinforcement_learning/rsl_rl/train.py --help
 bash scripts/start_normal_ppo.sh --help
 bash scripts/start_beyondmimic.sh --help
 bash scripts/start_play.sh --help
 bash scripts/start_play_beyondmimic.sh --help
+```
+
+The following CPU test intercepts the training call and resolves 24 task and
+agent combinations across 23 training IDs. It checks the default settings,
+explicit OvPhysX and Newton MJWarp for a total of 72 configurations.
+
+```bash
+CUDA_VISIBLE_DEVICES="" python -B -m unittest scripts.tests.test_lw_train_launchers.LauncherTests
 ```
 
 For [playback](scripts/reinforcement_learning/rsl_rl/play.py), select a matching
@@ -242,7 +395,61 @@ bash scripts/start_play.sh --type leg --terrain Flat --method normal-ppo --check
 bash scripts/start_play_beyondmimic.sh --type wheel --checkpoint latest --max_steps 500
 ```
 
-For reference motion without a policy, see [LW motion conversion and replay](scripts/tools/beyondmimic/README.md).
+For BeyondMimic reference motion, see [LW motion conversion and replay](scripts/tools/beyondmimic/README.md).
+
+### Export LW rough terrain for MuJoCo
+
+Run the [terrain exporter](scripts/tools/terrain/export_terrain.py) with the active
+Isaac Lab 3.1 Python environment. It uses the CPU and starts no simulator or viewer.
+The exporter copies the LW rough terrain and stairs preset, samples a 4×4 layout
+at maximum difficulty and disables curriculum, caching and the outer border.
+
+```bash
+bash scripts/export_terrain.sh --output_dir logs/terrain/lw_rough_001 --resolution 0.02 --seed 42
+```
+
+Choose a **new** output directory for each run. Relative paths use the caller's
+working directory. Existing directories, symlinks and `..` components are rejected.
+The default seed is 42. Reuse it with the same environment and grid spacing to
+reproduce the layout and heights. The default spacing of 0.02 m gives 1601×1601
+samples over 32×32 m, including both edges. If the spacing does not divide the
+extent evenly, the exporter rounds up the interval count.
+
+Keep the two output files together.
+
+- `blind_rough_and_stairs_terrain.png` stores 16-bit heights with positive Y at the top.
+- `blind_rough_and_stairs_terrain_info.txt` contains a complete MJCF model. Load it
+  with `mujoco.MjModel.from_xml_path` or copy its `hfield` and `geom` into your model.
+  Keep the geometry's Z offset at the sampled minimum. The vertical scale covers
+  the full height range and the base thickness is 0.1 m. A flat map uses zero
+  pixels and a 1 m scale. MuJoCo 4.1 decodes PNG heights at 8-bit precision.
+
+### Replay an LW Leg AMP recording
+
+Use [replay_amp_data.py](scripts/tools/amp/replay_amp_data.py) with a released AMP
+text file or its paired RSI NPZ. Keep both release directories together, including
+their checksum lists and the RSI manifest. The CPU loader checks the complete
+pairing and validates the selected clip before importing the simulator.
+
+```bash
+release=source/robot_lab/robot_lab/datasets/LW/lw_grid153_125hz_tracking_002_heading_velocity
+clip=motion_vx0.4_wz0_episode
+python -B scripts/tools/amp/replay_amp_data.py --motion_file "$release/motion_amp_expert/$clip.txt" --validate-only
+python -B scripts/tools/amp/replay_amp_data.py --motion_file "${release}_rsi/motion_rsi/$clip.npz" \
+  --physics ovphysx --viz newton_gl --frames 300 --loops 1
+```
+
+The 28 AMP features include heading-frame velocities and joint offsets. RSI supplies
+the full world pose, root-link velocity and absolute joint states. Playback starts
+at frame zero and includes acceleration and braking when you omit `--frames`.
+Each pass refreshes forward kinematics without stepping physics or running a policy.
+The viewer follows the robot. Use `--fps` to change display speed only.
+
+Choose `--physics ovphysx` (default) or `--physics newton_mjwarp` independently
+of `--viz none` (default) or `--viz newton_gl`. Only `--validate-only` skips
+simulation setup. Legacy visualization clips and standalone 22-column files
+are unsupported. The training loader still selects 22 features for standard AMP
+and all 28 for CommandAMP.
 
 > [!NOTE]
 > If you want to run policy in gazebo or real robot, please use [rl_sar](https://github.com/fan-ziqi/rl_sar) project.

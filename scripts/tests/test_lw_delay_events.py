@@ -1,6 +1,8 @@
 """CPU contracts for LW reset randomization and velocity limits."""
 
+import sys
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -8,6 +10,10 @@ import torch
 
 from robot_lab.assets.LW import lw_rated_joint_speeds, make_lw_cfg, reset_lw_actuator_delays
 from robot_lab.tasks.manager_based.locomotion.velocity import mdp
+
+
+if not __package__:
+    sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 
 def wrapped(tensor):
@@ -132,16 +138,23 @@ class SpeedTests(unittest.TestCase):
 
 class ContactHistoryTests(unittest.TestCase):
     def test_self_contact_is_subtracted_before_termination(self):
-        net = torch.zeros(3, 3, 1, 3)
-        net[:, 1, 0, 2] = 5
-        filters = torch.zeros(3, 3, 1, 2, 3)
-        filters[:, 1, 0, :, 2] = torch.tensor([[2., 3.], [1., 3.], [1., 1.]])
+        net = torch.zeros(3, 4, 1, 3)
+        net[:, 3, 0, 2] = 5
+        filters = torch.zeros(3, 4, 1, 11, 3)
+        filters[:, 3, 0, [3, 10], 2] = torch.tensor([[2., 3.], [1., 3.], [1., 1.]])
         data = SimpleNamespace(net_normal_forces_w_history=wrapped(net),
                                normal_force_matrix_w_history=wrapped(filters))
         scene = SimpleNamespace(sensors={"base": SimpleNamespace(data=data)})
         cfg = SimpleNamespace(name="base", body_ids=slice(None))
-        result = mdp.base_illegal_contact(SimpleNamespace(scene=scene), 1., cfg)
+        env = SimpleNamespace(scene=scene, cfg=SimpleNamespace(decimation=4))
+        result = mdp.base_illegal_contact(env, 1., cfg)
         torch.testing.assert_close(result, torch.tensor([False, False, True]))
+        data.normal_force_matrix_w_history = wrapped(filters[..., :2, :])
+        with self.assertRaisesRegex(RuntimeError, "partner column"):
+            mdp.base_illegal_contact(env, 1., cfg)
+        data.net_normal_forces_w_history = wrapped(net[:, :3])
+        with self.assertRaisesRegex(RuntimeError, "full control-step"):
+            mdp.base_illegal_contact(env, 1., cfg)
 
     def test_ankle_sensor_order_and_newest_two_frames(self):
         force = torch.zeros(3, 3, 2, 3)
@@ -159,6 +172,88 @@ class ContactHistoryTests(unittest.TestCase):
         cfg = SimpleNamespace(name="feet", body_ids=[1, 0])
         result = mdp.keep_ankle_pitch_zero_in_air(SimpleNamespace(scene=scene), sensor_cfg=cfg)
         torch.testing.assert_close(result, torch.exp(torch.tensor([-1., -2., -3.])))
+
+
+class ResetReportTests(unittest.TestCase):
+    def test_first_episode_ignores_later_resets_and_keeps_simultaneous_causes(self):
+        from scripts.tests.test_lw_dynamics import first_episode_report
+
+        external = torch.zeros(10, 4)
+        external[0, 0] = 1.0
+        external[4, 1] = 1.01
+        external[5, 0] = 50.0  # Second episode in row 0.
+        other = torch.zeros_like(external, dtype=torch.bool)
+        other[0, 0] = other[4, 1] = other[9, 2] = True
+        internal = torch.zeros_like(external)
+        internal[0, 3] = 100
+        internal[6, 1] = 500
+        terms = {"illegal_contact": external > 1.0, "other": other}
+        report = first_episode_report(terms, internal, external, torch.tensor([False, True, False, True]))
+        self.assertEqual(report["running"], {1: 3, 5: 2, 10: 1})
+        self.assertEqual(report["first_causes"], {"illegal_contact": 1, "other": 3})
+        self.assertEqual((report["rsi_first_ends"], report["default_first_ends"]), (1, 2))
+        self.assertEqual(report["self_over_1N_rows"], 1)
+        self.assertEqual(report["peak_self_pair_N"], 100)
+        self.assertAlmostEqual(report["peak_external_N"], 1.01)
+
+    def test_contact_report_rejects_unexplained_flags(self):
+        from scripts.tests.test_lw_dynamics import first_episode_report
+
+        force = torch.zeros(10, 2)
+        flags = torch.zeros_like(force, dtype=torch.bool)
+        flags[0, 1] = True
+        with self.assertRaises(AssertionError):
+            first_episode_report({"illegal_contact": flags}, force, force, torch.tensor([True, False]))
+
+    def test_partial_reset_checks_selected_and_untouched_histories(self):
+        from scripts.tests.test_lw_dynamics import check_partial_reset
+
+        before = [torch.ones(4, 4, 1, 3), torch.ones(4, 4, 1, 11, 3)]
+        after = [x.clone() for x in before]
+        ids = torch.tensor([1, 3], dtype=torch.int32)
+        for x in after:
+            x[ids] = 0
+        check_partial_reset(before, after, ids)
+        for x in after:
+            for row in (0, 3):
+                original = x[row].clone()
+                x[row] = 9
+                with self.assertRaises(AssertionError):
+                    check_partial_reset(before, after, ids)
+                x[row] = original
+
+    def test_rsi_fallback_counts_rows_not_rejected_candidates(self):
+        from scripts.tests.test_lw_amp_rsi_runtime import ResetAudit
+
+        stats = SimpleNamespace(totals=torch.tensor([12., 7., 5.]))
+        audit = ResetAudit(SimpleNamespace(amp_rsi=SimpleNamespace(stats=stats, apply=Mock())))
+        audit.rejected = 8
+        self.assertEqual(audit.counts(), dict(resets=12, requests=7, accepted=5, fallback=2))
+        stats.totals[1] = 4
+        with self.assertRaises(AssertionError):
+            audit.counts()
+
+    def test_regular_offsets_exclude_reference_rows_and_respect_soft_limits(self):
+        from scripts.tests.test_lw_dynamics import check_initial_offsets
+
+        data = SimpleNamespace(
+            default_joint_pos=wrapped(torch.tensor([[0.9], [0.0]])),
+            default_joint_vel=wrapped(torch.zeros(2, 1)),
+            soft_joint_pos_limits=wrapped(torch.tensor([[[-1., 1.]], [[-1., 1.]]])),
+            joint_pos=wrapped(torch.tensor([[1.0], [-0.7]])),
+            joint_vel=wrapped(torch.tensor([[0.3], [-2.0]])),
+        )
+        robot = SimpleNamespace(data=data)
+        accepted = torch.tensor([False, True])
+        self.assertAlmostEqual(check_initial_offsets(robot, accepted)["velocity_max_rad_s"], 0.3)
+        self.assertIsNone(check_initial_offsets(robot, torch.ones_like(accepted)))
+        data.joint_pos.torch[0] = 1.01
+        with self.assertRaises(AssertionError):
+            check_initial_offsets(robot, accepted)
+        data.joint_pos.torch[0] = 0.9
+        data.joint_vel.torch[0] = -0.31
+        with self.assertRaises(AssertionError):
+            check_initial_offsets(robot, accepted)
 
 
 if __name__ == "__main__":

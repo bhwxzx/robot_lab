@@ -16,6 +16,7 @@ from isaaclab_rl.entrypoints.backends import train_rsl_rl
 from isaaclab_tasks.utils import resolve_task_config
 
 import robot_lab.tasks  # noqa: F401
+from robot_lab.assets.LW import lw_contact_partners
 from scripts.reinforcement_learning.rsl_rl import cli_args
 
 PREFIX = "RobotLab-Isaac-Velocity-Rough-LW-"
@@ -67,11 +68,9 @@ class DistillationConfigTests(unittest.TestCase):
                     expected = "OvPhysxCfg" if backend == "ovphysx" else "NewtonCfg"
                     self.assertEqual(type(cfg.sim.physics).__name__, expected)
                     contact = cfg.scene.base_contact_forces
-                    self.assertTrue(contact.prim_path.endswith("/base_link"))
-                    part = "wheel" if mode == "leg" else "foot"
-                    self.assertEqual(contact.filter_prim_paths_expr, [
-                        f"{{ENV_REGEX_NS}}/Robot/{side}_{part}_link" for side in ("right", "left")
-                    ])
+                    self.assertEqual(contact.prim_path, "{ENV_REGEX_NS}/Robot/Geometry/base_link")
+                    self.assertEqual(contact.history_length, cfg.decimation)
+                    self.assertEqual(contact.filter_prim_paths_expr, lw_contact_partners())
                     delay = cfg.events.randomize_actuator_delays.params["strategy"]
                     self.assertEqual(delay, "off" if play else "random")
 

@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """CPU-only dispatch, scenario and RSL-RL 6 motion contracts."""
 
-import argparse
-import contextlib
 import hashlib
 import io
 from pathlib import Path
@@ -36,7 +34,7 @@ class NativeMotionTests(unittest.TestCase):
     def test_registered_ids_and_scenarios(self):
         for kind in TASKS:
             task = f"RobotLab-Isaac-BeyondMimic-Flat-LW-{kind}-v0"
-            self.assertTrue(cli_args.lw_evaluation_args(argparse.ArgumentParser(), ["--task", task], include_motion=True))
+            cli_args.validate_lw_task(task, "rsl_rl_cfg_entry_point")
             self.assertTrue(lw_motion_task(task))
             self.assertFalse(lw_task(task))
             self.assertEqual(check_lw_identity(dict(task=task, backend="rsl_rl", runner="OnPolicyRunner",
@@ -47,6 +45,7 @@ class NativeMotionTests(unittest.TestCase):
                         case = scenario(kind, mode)
                         cfg, _ = resolve_config(task, case, physics=backend, device="cpu")
                         prepare(cfg, case)
+                        self.assertEqual(cfg.scene.motion_substeps.prim_path, "{ENV_REGEX_NS}/Robot/Geometry/base_link")
                         self.assertEqual(type(cfg.sim.physics).__name__, BACKENDS[backend])
                         self.assertEqual(cfg.commands.motion.fixed_start, mode != "randomized_phase")
                         self.assertEqual(cfg.observations.policy.enable_corruption, mode != "nominal_start")
@@ -59,9 +58,11 @@ class NativeMotionTests(unittest.TestCase):
 
     def test_reject_unregistered_motion_and_deployment(self):
         task = "RobotLab-Isaac-BeyondMimic-Flat-LW-leg-v0"
-        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
-            cli_args.lw_evaluation_args(argparse.ArgumentParser(), ["--task", task.replace("-v0", "-Play-v0")],
-                                        include_motion=True)
+        for invalid in (task.replace("-v0", "-Play-v0"), task.replace("leg", "wheel-dynamic")):
+            with self.subTest(task=invalid), self.assertRaises(ValueError):
+                cli_args.validate_lw_task(invalid, "rsl_rl_cfg_entry_point")
+        with self.assertRaises(ValueError):
+            cli_args.validate_lw_task(task, "rsl_rl_velocity_cfg_entry_point")
         self.assertFalse(cli_args.is_lw_motion(task.replace("LW-leg", "G1")))
         valid = dict(task=task, device="cuda:0", no_video=True, video_path=None, follow_robot_camera=False,
                      artifact_kind="native", require_idle_gpu=True, allow_training_overlap=False,

@@ -10,12 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import sys
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from isaaclab_rl.rsl_rl import RslRlBaseRunnerCfg
 
 
 def is_lw_velocity(task: str) -> bool:
@@ -29,26 +24,35 @@ def is_lw_motion(task: str) -> bool:
     }
 
 
-def lw_evaluation_args(parser, argv, *, include_motion=False):
-    """Register native options for velocity clients and opt-in motion evaluation."""
-    probe = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    probe.add_argument("--task", default="")
-    task = probe.parse_known_args(argv)[0].task
-    if include_motion and task.startswith("RobotLab-Isaac-BeyondMimic-Flat-LW-") and not is_lw_motion(task):
-        parser.error("expected an exact registered LW BeyondMimic training ID")
-    if not (is_lw_velocity(task) or (include_motion and is_lw_motion(task))):
-        return False
+def check_lw_selectors(parser: argparse.ArgumentParser, argv: list[str], *extra_keys: str) -> None:
+    """Reject ambiguous selectors before upstream parsers expand prefixes or keep the last value."""
+    options = [arg.partition("=")[0] for arg in argv if arg.startswith("--") and arg != "--"]
+    for key in ("--task", "--agent", *extra_keys):
+        if any(key.startswith(option) and option != key for option in options):
+            parser.error(f"Use the full option name {key}")
+        if options.count(key) > 1:
+            parser.error(f"Specify {key} only once")
+
+
+def validate_lw_task(task: str, agent: str, *, allow_play: bool = False) -> None:
+    """Check the exact Gym ID and its RSL-RL entry without constructing a configuration."""
+    import gymnasium as gym
+    import robot_lab.tasks  # noqa: F401
+
+    spec = gym.registry.get(task)
+    if (spec is None or not (is_lw_velocity(task) or is_lw_motion(task))
+            or (not allow_play and "-Play-" in task)
+            or not str(spec.kwargs.get("env_cfg_entry_point", "")).startswith("robot_lab.tasks.")):
+        raise ValueError(f"Expected a registered LW {'playback' if allow_play else 'training'} task, got {task}")
+    if agent not in ("rsl_rl_cfg_entry_point", "rsl_rl_velocity_cfg_entry_point") or agent not in spec.kwargs:
+        raise ValueError(f"Unregistered RSL-RL agent {agent} for {task}")
+
+
+def add_lw_native_args(parser: argparse.ArgumentParser) -> None:
+    """Expose native options even when --help is used without a task."""
     parser.add_argument("--headless", action="store_true")
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--physics", choices=("ovphysx", "newton_mjwarp"))
-    return True
-
-
-def check_lw_replay_args(args):
-    """Disallow training options consumed by the shared legacy parser."""
-    if any(getattr(args, key, None) for key in ("resume", "load_run", "logger", "log_project_name",
-                                               "experiment_name", "run_name")):
-        raise ValueError("LW inference requires the selected checkpoint and saved run configuration")
 
 
 def native_argv(argv: list[str]) -> list[str]:
@@ -128,84 +132,3 @@ def amp_train_argv(task: str, argv: list[str]) -> list[str]:
     if args.experiment_name is None and agent.experiment_name != previous:
         return [*argv, f"--experiment_name={agent.experiment_name}"]
     return argv
-
-
-def add_rsl_rl_args(parser: argparse.ArgumentParser):
-    """Add RSL-RL arguments to the parser.
-
-    Args:
-        parser: The parser to add the arguments to.
-    """
-    # create a new argument group
-    arg_group = parser.add_argument_group("rsl_rl", description="Arguments for RSL-RL agent.")
-    # -- experiment arguments
-    arg_group.add_argument(
-        "--experiment_name", type=str, default=None, help="Name of the experiment folder where logs will be stored."
-    )
-    arg_group.add_argument("--run_name", type=str, default=None, help="Run name suffix to the log directory.")
-    # -- load arguments
-    arg_group.add_argument("--resume", action="store_true", default=False, help="Whether to resume from a checkpoint.")
-    arg_group.add_argument("--load_run", type=str, default=None, help="Name of the run folder to resume from.")
-    arg_group.add_argument("--checkpoint", type=str, default=None, help="Checkpoint file to resume from.")
-    # -- logger arguments
-    arg_group.add_argument(
-        "--logger", type=str, default=None, choices={"wandb", "tensorboard", "neptune"}, help="Logger module to use."
-    )
-    arg_group.add_argument(
-        "--log_project_name", type=str, default=None, help="Name of the logging project when using wandb or neptune."
-    )
-
-
-def parse_rsl_rl_cfg(task_name: str, args_cli: argparse.Namespace) -> RslRlBaseRunnerCfg:
-    """Parse configuration for RSL-RL agent based on inputs.
-
-    Args:
-        task_name: The name of the environment.
-        args_cli: The command line arguments.
-
-    Returns:
-        The parsed configuration for RSL-RL agent based on inputs.
-    """
-    from isaaclab_tasks.utils.parse_cfg import load_cfg_from_registry
-
-    # load the default configuration
-    rslrl_cfg: RslRlBaseRunnerCfg = load_cfg_from_registry(task_name, "rsl_rl_cfg_entry_point")
-    rslrl_cfg = update_rsl_rl_cfg(rslrl_cfg, args_cli)
-    return rslrl_cfg
-
-
-def update_rsl_rl_cfg(agent_cfg: RslRlBaseRunnerCfg, args_cli: argparse.Namespace):
-    """Update configuration for RSL-RL agent based on inputs.
-
-    Args:
-        agent_cfg: The configuration for RSL-RL agent.
-        args_cli: The command line arguments.
-
-    Returns:
-        The updated configuration for RSL-RL agent based on inputs.
-    """
-    # Hydra writes overrides after the config object's __post_init__ has run.
-    if hasattr(agent_cfg, "resolve_amp_policy"):
-        agent_cfg.resolve_amp_policy()
-    # override the default configuration with CLI arguments
-    if hasattr(args_cli, "seed") and args_cli.seed is not None:
-        # randomly sample a seed if seed = -1
-        if args_cli.seed == -1:
-            args_cli.seed = random.randint(0, 10000)
-        agent_cfg.seed = args_cli.seed
-    if args_cli.resume is not None:
-        agent_cfg.resume = args_cli.resume
-    if args_cli.load_run is not None:
-        agent_cfg.load_run = args_cli.load_run
-    if args_cli.checkpoint is not None:
-        agent_cfg.load_checkpoint = args_cli.checkpoint
-    if args_cli.run_name is not None:
-        agent_cfg.run_name = args_cli.run_name
-    if args_cli.logger is not None:
-        agent_cfg.logger = args_cli.logger
-    # set the project name for wandb and neptune
-    if agent_cfg.logger in {"wandb", "neptune"} and args_cli.log_project_name:
-        agent_cfg.wandb_project = args_cli.log_project_name
-        agent_cfg.neptune_project = args_cli.log_project_name
-
-    return agent_cfg

@@ -87,10 +87,10 @@ class LWWheelBeyondMimicFlatEnvCfg(TrackingEnvCfg):
         self.scene.robot = LW_WHEEL_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.scene.robot.actuators["legs"].min_delay = 0
         self.scene.robot.actuators["legs"].max_delay = 3
-        # The USD groups exclude thigh/shank self-contact; the only other collider is the plane.
+        # Subtract robot contacts only when the plane is the sole external collider.
         if self.scene.terrain.terrain_type != "plane":
             raise ValueError("LW wheel ground-contact termination requires the robot-and-ground flat scene.")
-        self.configure_lw_motion()
+        self.configure_lw_motion(track_ground_contact=True)
         # observations
         self.observations.policy.motion_anchor_pos_b = None
         self.observations.policy.base_lin_vel = None

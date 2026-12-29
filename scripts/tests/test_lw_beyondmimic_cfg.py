@@ -13,7 +13,7 @@ from tensordict import TensorDict
 from isaaclab_rl.entrypoints.backends.runner_rsl_rl import configure_rsl_rl_env_cfg
 from isaaclab_tasks.utils import resolve_task_config
 import robot_lab.tasks  # noqa: F401
-from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES
+from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES, LW_USD_PATH, lw_contact_partners
 from robot_lab.tasks.manager_based.beyondmimic.mdp.commands import MotionCommand
 from robot_lab.tasks.manager_based.beyondmimic.mdp.observations import joint_pos_rel_without_wheel
 from robot_lab.tasks.manager_based.beyondmimic.mdp.terminations import bad_anchor_ori
@@ -48,6 +48,9 @@ class TrackingConfigTests(unittest.TestCase):
                     self.assertEqual((cfg.sim.dt, cfg.decimation, cfg.episode_length_s), (0.005, 4, 10.0))
                     self.assertEqual(cfg.scene.contact_forces.history_length, 4)
                     self.assertEqual(cfg.scene.contact_forces.update_period, cfg.sim.dt)
+                    self.assertEqual(cfg.scene.robot.spawn.usd_path, LW_USD_PATH)
+                    self.assertEqual(cfg.scene.contact_forces.filter_prim_paths_expr,
+                                     lw_contact_partners() if kind == "wheel" else [])
                     self.assertTrue(cfg.terminations.motion_finished.time_out)
                     contact = cfg.terminations.thigh_shank_ground_contact
                     self.assertEqual(contact is None, kind == "leg")
@@ -158,9 +161,11 @@ class TrackingConfigTests(unittest.TestCase):
         forces[4, :, 8, 2] = 300.0
         forces[5, :, 2, 2] = 1.0
         proxy = SimpleNamespace(torch=forces)
-        env = SimpleNamespace(cfg=SimpleNamespace(decimation=4), scene={
-            sensor.name: SimpleNamespace(data=SimpleNamespace(net_normal_forces_w_history=proxy))
-        })
+        data = SimpleNamespace(
+            net_normal_forces_w_history=proxy,
+            normal_force_matrix_w_history=SimpleNamespace(torch=torch.zeros(6, 4, 11, 11, 3)),
+        )
+        env = SimpleNamespace(cfg=SimpleNamespace(decimation=4), scene={sensor.name: SimpleNamespace(data=data)})
         self.assertEqual(thigh_shank_ground_contact(env, sensor).tolist(), [True] * 4 + [False, False])
         proxy.torch = forces[:, :3]
         with self.assertRaises(RuntimeError):

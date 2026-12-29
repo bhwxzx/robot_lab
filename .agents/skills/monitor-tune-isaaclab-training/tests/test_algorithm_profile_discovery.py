@@ -25,6 +25,7 @@ sys.modules[SPEC.name] = MODULE
 SPEC.loader.exec_module(MODULE)
 
 import capture_run_identity as IDENTITY  # noqa: E402
+import scan_algorithm_coverage as coverage  # noqa: E402
 
 
 def run_identity(
@@ -113,6 +114,41 @@ class AlgorithmProfileDiscoveryTests(unittest.TestCase):
         self.addCleanup(self.temporary_directory.cleanup)
         self.directory = Path(self.temporary_directory.name).resolve()
         self.registry = MODULE.load_registry()
+
+    def scan_lw(self):
+        return coverage.scan(
+            self.registry, coverage.LAUNCHERS / "train.py", coverage.LAUNCHERS / "evaluate_policy.py",
+            coverage.ROOT / "source/robot_lab/robot_lab", "rsl_rl",
+        )
+
+    def test_registered_lw_coverage(self):
+        report = self.scan_lw()
+        rows = report["configured_identities"]
+        self.assertEqual(len(rows), 24)
+        self.assertEqual(len({row["task"] for row in rows}), 23)
+        self.assertFalse(any("-Play-" in row["task"] for row in rows))
+        self.assertEqual({r["agent"] for r in rows if "CommandAmp" in r["task"]},
+                         {"rsl_rl_cfg_entry_point", "rsl_rl_velocity_cfg_entry_point"})
+        self.assertEqual(len({(row["runner"], row["algorithm"]) for row in rows}), 8)
+        runners = ["DistillationRunner", "OnPolicyRunner", "RoaRunner"]
+        self.assertEqual(report["entrypoint_runners"], runners)
+        self.assertEqual(report["evaluation_entrypoint_runners"], runners)
+        self.assertFalse(report["upgrade_candidate_required"])
+        self.assertNotIn("omni.kit.app", sys.modules)
+
+    def test_empty_registry_and_shared_runner_mismatch_are_not_covered(self):
+        with (patch.object(coverage, "_registered_agents", return_value=[]),
+              self.assertRaisesRegex(ValueError, "no registered")):
+            self.scan_lw()
+        valid = dict(task="RobotLab-Isaac-Velocity-Flat-LW-leg-Dwaq-v0", agent="rsl_rl_cfg_entry_point",
+                     backend="rsl_rl", runner="OnPolicyRunner", algorithm="DwaqPPO")
+        wrong = dict(valid, task=valid["task"].replace("Dwaq", "Amp"))
+        with patch.object(coverage, "_registered_agents", return_value=[valid, wrong]):
+            report = self.scan_lw()
+        self.assertTrue(report["upgrade_candidate_required"])
+        self.assertEqual(report["uncovered_evaluation_runners"], [])
+        rejected, = report["uncovered_evaluation_identities"]
+        self.assertEqual(rejected["task"], wrong["task"])
 
     def test_native_shared_runners_and_qualified_names(self):
         from algorithm_profiles import LW_MODULES, check_lw_identity, match_profile

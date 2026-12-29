@@ -11,7 +11,7 @@ from tensordict import TensorDict
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from omni.isaac.lab.envs import ManagerBasedRLEnv
+    from isaaclab.envs import ManagerBasedRLEnv
 
 __all__ = [
     "compute_symmetric_states", "compute_roa_symmetric_states",

@@ -12,7 +12,7 @@ from isaaclab.actuators.newton import read_group_parameter
 from isaaclab.app import launch_simulation
 from isaaclab_rl.entrypoints.common import close_env
 from isaaclab_tasks.utils import resolve_task_config
-from robot_lab.assets.LW import LW_JOINT_NAMES
+from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES, LW_USD_PATH, lw_body_path
 
 DELAY = "randomize_actuator_delays"
 DT = 0.005
@@ -139,13 +139,19 @@ def check_env(wrapped, args):
     report = dict(observations=shapes, backend=type(manager).__name__, reset_speed_max=vel.abs().max().item(),
                   soft_speed_limits=robot.data.soft_joint_vel_limits.torch[0].tolist(), delays=initial.tolist())
 
+    assert robot.cfg.spawn.usd_path == LW_USD_PATH
+    base = env.scene["base_contact_forces"]
+    assert base.cfg.prim_path.endswith("/Robot/Geometry/base_link")
+    assert base.cfg.history_length == env.cfg.decimation and base.cfg.update_period == env.physics_dt
+    assert base.data.normal_force_matrix_w_history.torch.shape == (4, 4, 1, len(LW_BODY_NAMES), 3)
     sensor = env.scene["contact_forces"]
+    assert sensor.cfg.history_length == 3
     part = "foot" if leg else "wheel"
     names = [f"{side}_{part}_link" for side in ("right", "left")]
     select = [sensor.body_names.index(name) for name in names]
     if leg:
         feet = env.reward_manager.get_term_cfg("feet_slide").func.contacts
-        assert [path.rsplit("/", 1)[1] for path in feet.link_paths] == names
+        assert feet.link_paths == [lw_body_path(name, env.scene.env_prim_paths[0] + "/Robot") for name in names]
         for term in ("feet_landing_vel", "bipedal_gait_reward"):
             if term in env.reward_manager.active_terms:
                 params = env.reward_manager.get_term_cfg(term).params
@@ -196,6 +202,8 @@ def check_env(wrapped, args):
             assert calls[count:] == [[0, 2]]
             assert torch.equal(env.action_manager.action[1::2], before[1::2])
             assert not env.action_manager.action[::2].any()
+            assert not base.data.normal_force_matrix_w_history.torch[::2].any()
+            assert not base.data.net_normal_forces_w_history.torch[::2].any()
             current = read_delays(robot, **event.params)
             assert torch.equal(current[1::2], previous[1::2])
             previous = current

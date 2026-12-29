@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """CPU checks for the LW shell launchers, native command line and optional dashboard."""
 
+import io
 import os
 import socket
 import subprocess
@@ -18,6 +19,7 @@ from isaaclab_rl.entrypoints.common import apply_env_overrides
 from isaaclab_tasks.utils import resolve_task_config
 
 import robot_lab.tasks  # noqa: F401
+from robot_lab.rl import rsl_rl_runtime
 from scripts.reinforcement_learning.rsl_rl import tensorboard_utils as tb
 from scripts.reinforcement_learning.rsl_rl import train
 
@@ -25,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 TRAIN = "scripts/reinforcement_learning/rsl_rl/train.py"
 PREFIX = "RobotLab-Isaac-Velocity-"
 MOTION = "RobotLab-Isaac-BeyondMimic-Flat-LW-"
+DEFAULT_AGENT = "rsl_rl_cfg_entry_point"
+VELOCITY_AGENT = "rsl_rl_velocity_cfg_entry_point"
 
 # Capture argument boundaries, including the three delegating AMP wrappers. Never execute a trainer.
 CAPTURE = r"""
@@ -76,7 +80,10 @@ def native_args(flags):
         if train.main(flags) != 0:
             raise AssertionError(flags)
     run.assert_called_once()
-    return run.call_args.args[0][2:]
+    argv = run.call_args.args[0]
+    if argv[:2] != ["--rl_library", "rsl_rl"] or any(arg.startswith("--rl_library") for arg in argv[2:]):
+        raise AssertionError(argv)
+    return argv[2:]
 
 
 def resolve(flags):
@@ -91,7 +98,7 @@ def resolve(flags):
         configure_rsl_rl_env_cfg(cfg, agent, inference=False)
         cfg.validate()
         agent.validate()
-        return dict(task=args.task, experiment=agent.experiment_name, logger=agent.logger,
+        return dict(task=args.task, agent=args.agent, experiment=agent.experiment_name, logger=agent.logger,
                     physics=type(cfg.sim.physics).__name__, envs=cfg.scene.num_envs, runner=str(agent.class_name),
                     headless="visualizer=none" in sys.argv, argv=argv)
 
@@ -100,8 +107,11 @@ def matrix():
     for physics in (None, "ovphysx", "newton_mjwarp"):
         extra = [] if not physics else ["--physics=" + physics, "--num_envs", "8"]
         for name, flags, tasks in launchers():
-            for task, argv in zip(tasks, commands(name, *flags, *extra), strict=True):
-                yield dict(launcher=name, expected=task, setting=physics or "default", **resolve(argv))
+            agents = (DEFAULT_AGENT, VELOCITY_AGENT) if name == "command_amp" else (DEFAULT_AGENT,)
+            for entry in agents:
+                selection = [] if entry == DEFAULT_AGENT else ["--agent", entry]
+                for task, argv in zip(tasks, commands(name, *flags, *extra, *selection), strict=True):
+                    yield dict(launcher=name, expected=(task, entry), setting=physics or "default", **resolve(argv))
 
 
 INVALID = (
@@ -121,25 +131,114 @@ class LauncherTests(unittest.TestCase):
     def test_all_native_configs(self):
         registered = {t for t in gym.registry if t.startswith("RobotLab-") and "-LW-" in t and "-Play-" not in t}
         self.assertEqual(len(registered), 23)
+        pairs = {(t, key) for t in registered for key in gym.spec(t).kwargs if key.startswith("rsl_rl_")}
+        self.assertEqual(len(pairs), 24)
         seen = set()
         experiments = {}
         for row in matrix():
-            t, p = row["expected"], row["setting"]
-            with self.subTest(task=t, setting=p):
-                self.assertEqual(row["task"], t)
+            pair, p = row["expected"], row["setting"]
+            with self.subTest(pair=pair, setting=p):
+                self.assertEqual((row["task"], row["agent"]), pair)
                 self.assertEqual(row["logger"], "tensorboard")
                 self.assertEqual(row["physics"], "NewtonCfg" if p == "newton_mjwarp" else "OvPhysxCfg")
                 self.assertTrue(row["headless"])
-                self.assertEqual(row["experiment"], experiments.setdefault(t, row["experiment"]))
+                self.assertEqual(row["experiment"], experiments.setdefault(pair, row["experiment"]))
                 if p != "default":
                     self.assertEqual(row["envs"], 8)
                 elif row["launcher"] != "distil":
                     self.assertEqual(row["envs"], 4096)
-                self.assertNotIn((t, p), seen)
-                seen.add((t, p))
-        self.assertEqual(seen, {(t, p) for t in registered for p in ("default", "ovphysx", "newton_mjwarp")})
+                self.assertNotIn((pair, p), seen)
+                seen.add((pair, p))
+        self.assertEqual(seen, {(pair, p) for pair in pairs for p in ("default", "ovphysx", "newton_mjwarp")})
+
+    def test_explicit_backend_and_command_amp_entry(self):
+        task = PREFIX + "Flat-LW-leg-CommandAmp-v0"
+        overrides = ["agent.amp_rsi_probability=0", "agent.num_steps_per_env=18"]
+        for option in (["--rl_library", "rsl_rl"], ["--rl_library=rsl_rl"]):
+            with self.subTest(option=option):
+                flags = [*option, "--task", task, "--agent=" + VELOCITY_AGENT, *overrides]
+                row = resolve(flags)
+                self.assertEqual((row["task"], row["agent"]), (task, VELOCITY_AGENT))
+                self.assertTrue(row["experiment"].endswith("_velocity"))
+                self.assertEqual([v for v in row["argv"] if v in overrides], overrides)
+
+    def test_invalid_selectors_stop_before_training_setup(self):
+        task = PREFIX + "Flat-LW-leg-normal-ppo-v0"
+        play = task.replace("-v0", "-Play-v0")
+        valid = ["--task", task]
+        invalid = [
+            [], ["--task", play], ["--task=CartPole-v1"], ["--task=" + MOTION + "wheel-dynamic-v0"],
+            [*valid, "--task=" + play], [*valid, "--tas", play], ["--tas=" + task],
+            [*valid, "--agent=env_cfg_entry_point"], [*valid, "--agent", VELOCITY_AGENT],
+            [*valid, "--agent", DEFAULT_AGENT, "--agent=" + DEFAULT_AGENT], [*valid, "--agen=" + DEFAULT_AGENT],
+            [*valid, "--rl_library=sb3"], [*valid, "--rl_lib", "skrl"],
+            [*valid, "--rl_library", "rsl_rl", "--rl_library=rsl_rl"],
+            *commands("amp", "--tas=" + play), *commands("amp", "--rl_library=sb3"),
+        ]
+        with (patch.object(train, "run_train_cli") as run, patch.object(tb, "training_dashboard") as dashboard,
+              patch.object(train.cli_args, "amp_train_argv") as amp, patch.object(train, "check_wandb") as wandb):
+            for flags in invalid:
+                with self.subTest(flags=flags), patch("sys.stderr", io.StringIO()):
+                    with self.assertRaises(SystemExit) as rejected:
+                        train.main([*flags, "--tensorboard", "--logger=wandb"])
+                    self.assertEqual(rejected.exception.code, 2)
+            for call in (wandb, amp, dashboard, run):
+                call.assert_not_called()
+
+    def test_wrong_rsl_rl_installation_stops_before_dispatch(self):
+        flags = ["--task", MOTION + "wheel-v0", "--tensorboard"]
+        shadow = SimpleNamespace(origin=str(ROOT / "rsl_rl/rsl_rl/__init__.py"))
+        missing = rsl_rl_runtime.metadata.PackageNotFoundError("rsl-rl-lib-extras")
+        wrong = SimpleNamespace(version="5.0")
+        with (patch.object(train, "run_train_cli") as run, patch.object(tb, "training_dashboard") as dashboard):
+            for mismatch, message in (
+                (patch.object(rsl_rl_runtime.metadata, "distribution", side_effect=missing), "6.x"),
+                (patch.object(rsl_rl_runtime.metadata, "distribution", return_value=wrong), "6.x"),
+                (patch.object(rsl_rl_runtime.util, "find_spec", return_value=shadow), "PYTHONPATH"),
+                (patch.object(rsl_rl_runtime.util, "find_spec", return_value=None), "PYTHONPATH"),
+                (patch.object(rsl_rl_runtime.util, "find_spec", side_effect=ValueError("missing spec")), "PYTHONPATH"),
+            ):
+                with self.subTest(message=message), mismatch, patch("sys.stderr", io.StringIO()) as error:
+                    with self.assertRaises(SystemExit) as rejected:
+                        train.main(flags)
+                    self.assertEqual(rejected.exception.code, 2)
+                    self.assertIn(message, error.getvalue())
+            run.assert_not_called()
+            dashboard.assert_not_called()
+
+    def test_distillation_checks_runtime_before_dashboard_or_training(self):
+        script = r"""
+python() { printf 'python %s\n' "$*"; return 73; }
+exec() { printf 'unexpected exec %s\n' "$*" >&2; return 91; }
+source scripts/start_distil.sh "$@"
+"""
+        result = subprocess.run(["bash", "-c", script, "test", "--stage", "all", "--tensorboard"], cwd=ROOT,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 73, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ["python -B -m robot_lab.rl.rsl_rl_runtime"])
+        self.assertNotIn("unexpected exec", result.stderr)
+
+        # Individual stages own their dashboards and run the same check inside train.py.
+        with (patch.object(train, "run_train_cli") as run, patch.object(tb, "training_dashboard") as dashboard,
+              patch.object(train, "check_lw_checkpoint") as read,
+              patch.object(rsl_rl_runtime.util, "find_spec", return_value=None)):
+            for stage, extra in (("teacher", []), ("student", ["--checkpoint", __file__])):
+                flags, = commands("distil", "--stage", stage, "--tensorboard", *extra)
+                with self.subTest(stage=stage), patch("sys.stderr", io.StringIO()) as error:
+                    with self.assertRaises(SystemExit) as rejected:
+                        train.main(flags)
+                    self.assertEqual(rejected.exception.code, 2)
+                    self.assertIn("PYTHONPATH", error.getvalue())
+            read.assert_not_called()
+            dashboard.assert_not_called()
+            run.assert_not_called()
 
     def test_help_and_optional_wandb(self):
+        with (patch.object(train, "run_train_cli", return_value=0) as run,
+              patch.object(tb, "training_dashboard") as dashboard, patch("sys.stdout", io.StringIO())):
+            self.assertEqual(train.main(["--help", "--tensorboard"]), 0)
+            run.assert_called_once_with(["--rl_library", "rsl_rl", "--help"])
+            dashboard.assert_not_called()
         for name in {name for name, _, _ in launchers()}:
             with self.subTest(name=name):
                 result = invoke(name, "--help")
@@ -179,7 +278,7 @@ class LauncherTests(unittest.TestCase):
         for sdk in (None, SimpleNamespace()):
             with patch.object(wandb_log_writer, "wandb", sdk), patch.object(train, "run_train_cli") as run:
                 with self.assertRaisesRegex(ModuleNotFoundError, "tensorboard"):
-                    train.main(["--logger", "wandb"])
+                    train.main(["--task", MOTION + "leg-v0", "--logger", "wandb"])
                 run.assert_not_called()
         with patch.object(wandb_log_writer, "wandb", SimpleNamespace(init=lambda: self.fail("unexpected login"))):
             train.check_wandb()
@@ -246,12 +345,13 @@ class DashboardTests(unittest.TestCase):
                 browser.assert_called_once_with("http://127.0.0.1:6006/")
 
     def test_failure_is_nonfatal_and_no_secondary_rank_server(self):
+        flags, = commands("roa", "--tensorboard")
         with patch.object(tb, "experiment_dir", return_value=ROOT), patch.object(tb, "warn") as warning:
             with patch.object(tb.subprocess, "Popen", side_effect=OSError("failed to spawn")) as spawn:
-                native_args(["--tensorboard"])
+                native_args(flags)
                 warning.assert_called_once()
                 with patch.dict(os.environ, RANK="1"):
-                    native_args(["--tensorboard"])
+                    native_args(flags)
                 spawn.assert_called_once()
 
     def test_reuse_conflict_and_cleanup_after_interrupt(self):
@@ -280,6 +380,7 @@ class DashboardTests(unittest.TestCase):
         # both trainer calls and the checkpoint validator. No training or checkpoint writes.
         script = r"""
 python() {
+    if [[ $* == "-B -m robot_lab.rl.rsl_rl_runtime" ]]; then command python "$@"; return; fi
     if [[ $1 == - ]]; then cat >/dev/null; echo "$2/model_42.pt"; return; fi
     printf 'STAGE %s\n' "$*"
     if [[ $FAIL_STAGE == teacher ]]; then return 3; fi

@@ -125,50 +125,41 @@ a process.
 
 ## Training-overlap Play budget
 
-When the user allows a short Play check during training:
+For an explicitly authorized short LW check during training, use a
+[finite Native batch](evidence-layout.md#execute-a-finite-native-batch)
+with a v2 context, effective configuration and a stable checkpoint. Set
+`"resource_mode": "training_overlap"` at the top level. Use one environment,
+at most 2,000 steps per case and no video. Keep the artifact kind `native`.
+The batch runner uses the checkpoint as the artifact and captures env 0 at
+stride 1. Match the original training ID, agent, physics, seed and ordered
+overrides. Check GPU memory, throughput and training progress before and
+after the check. If memory runs out, throughput drops materially or training
+stalls, stop only the evaluator.
 
-- use one environment by default and never more than four;
-- use at most 2,000 steps;
-- evaluate Native only;
-- disable video unless motion evidence is needed;
-- record env-0 telemetry only and use a configurable stride;
-- check GPU memory and training step before and after;
-- stop the evaluator if it causes OOM, a material throughput drop, or training
-  progress interruption; do not signal training.
-
-The exact Native command uses the checkpoint for both artifact paths and hashes:
+Use Python 3.12 from the workstation environment or an isolated project
+environment with Isaac Lab 3.1 and official RSL-RL 6.x. Validate the proposed
+contract before launching an approved batch.
 
 ```bash
-conda run -n isaacsim-5.1 python \
-  scripts/reinforcement_learning/rsl_rl/evaluate_policy.py \
-  --task EXACT_TASK --headless --device cuda:0 \
-  --artifact_kind native \
-  --checkpoint /absolute/model_N.pt \
-  --checkpoint_sha256 SHA256 \
-  --artifact_path /absolute/model_N.pt \
-  --artifact_sha256 SHA256 \
-  --candidate_id model-N --scenario_id quick-native \
-  --duration_steps 500 --num_envs 1 --seed 42 \
-  --allow_training_overlap --no_video \
-  --run_id "$RUN_ID" --evaluation_id "$EVALUATION_ID" \
-  --run_identity_path "$SOURCE_IDENTITY_PATH" \
-  --run_identity_file_sha256 "$SOURCE_IDENTITY_FILE_SHA256" \
-  --result_path "$PLAY_RESULT_PATH" \
-  --telemetry_path "$TELEMETRY_PATH"
+PYTHON=/home/young/miniconda3/envs/isaaclab-3.1/bin/python
+"$PYTHON" -B \
+  .agents/skills/monitor-tune-isaaclab-training/scripts/run_evaluation_batch.py \
+  "$BATCH_CONTRACT" --validate-only
 ```
 
-Telemetry contains the selected environment's command, reward, done/timeout,
-base linear and angular velocity, projected gravity, root position, joint
-position and velocity, applied torque, and action. Version 2 records, for every
-signal, `required`, `available`, `complete`, `sample_count`,
-`expected_sample_count`, `error_count`, and the first bounded `error`.
-The published telemetry document is version 3 because it also repeats the
-immutable evaluation/input binding; the individual signal-status contract is
-unchanged.
-Unavailable sample fields are `null`; no missing metric or signal may be
-substituted with zero, reward, or another signal.
+Validation leaves the batch directory unclaimed. For an approved batch,
+use the execution command in [evidence layout](evidence-layout.md#execute-a-finite-native-batch).
+Use the default idle GPU mode for video.
 
-Overall `telemetry_status` is:
+A new result v3 binds the complete scenario and inputs to gzip telemetry v4.
+Velocity telemetry records commands, rewards, termination and timeout flags,
+body and joint states, actions, torques and contact measurements. The signal
+ledger records availability, completeness, actual and expected sample counts
+and errors. Follow the [motion contract](evidence-layout.md#lw-native-motion-evaluation)
+for BeyondMimic. Keep missing signals explicit. Never substitute zero or
+reward for an unavailable measurement.
+
+The following telemetry statuses apply when reviewing new and historical evidence.
 
 - `complete`: every runner-required signal has every expected sample;
 - `partial`: at least one required signal has data but the required set is
@@ -183,13 +174,12 @@ only signals with zero samples. Optional failures remain visible in
 tilt, joint-velocity, and torque metrics. A derived metric is omitted from
 `metrics` unless every source was complete.
 
-All runners require command, reward, done, timeout, and action for a complete
-telemetry sample. `OnPolicyRunnerAmpROA` additionally requires joint names,
-root linear and angular velocity, projected gravity, joint position and
-velocity, and applied torque. If any AMP-ROA required signal is incomplete,
-passing Play gates cannot produce `converged`; report `indeterminate` and the
+Use the runner and algorithm in the validated context to determine required
+signals. LW AMP-ROA uses `RoaRunner` with `AmpRoaPPO`. Keep the original
+signal requirements when reviewing historical `OnPolicyRunnerAmpROA` results.
+For incomplete required AMP-ROA telemetry, report `indeterminate` and list the
 missing signals. The checkpoint comparator must return `evaluation_required`
-instead of a unique Pareto recommendation for such evidence.
+when this leaves no eligible candidate.
 
 These statuses describe simulation evidence only. Even complete Sim2Sim
 telemetry cannot establish hardware readiness; only supervised physical tests
@@ -213,16 +203,14 @@ make a checkpoint ineligible. Results marked as requiring complete telemetry
 are also ineligible while `telemetry_status` is not `complete`; the comparison
 reports their status and missing signals under `incomplete_telemetry`.
 
-For each matrix cell, allocate a fresh evaluation ID with the standard evidence
-layout and invoke `evaluate_policy.py` with the exact `PLAY_RESULT_PATH`, optional
-`TELEMETRY_PATH`/`VIDEO_PATH`, `SOURCE_IDENTITY_PATH`, and the source identity's
-full-file SHA-256. Keep `--scenario_id`, `--scenario_overrides_json`,
-`--command_schedule_json`, `--duration_steps`, `--num_envs`, and `--seed`
-identical to the identity's canonical scenario contract. The evaluator publishes
-the output bundle once and writes `result.json` last; an existing or partial
-evaluation directory is not permission to retry with the same ID.
+Give each matrix cell its own attempt ID within a fresh batch. Keep the
+scenario, seed, command schedule, overrides, duration and environment count
+fixed across checkpoints. Use a separate batch per checkpoint. The evaluator
+publishes the output bundle once and writes `result.json` last. Preserve
+partial directories and use fresh IDs for retries.
 
-Before using a result for Pareto comparison, revalidate its version-2 binding:
+Before a Pareto comparison, revalidate each result with its original schema
+(v3 for new batches or v2 for historical evidence). Check the
 checkpoint and artifact path/SHA-256, source-identity file and internal hashes,
 scenario contract/fingerprint, resource mode, and telemetry/video output hashes.
 Telemetry is acceptable only when its repeated `evaluation` and `inputs`
@@ -241,10 +229,11 @@ recommendation.
 Run `rsl_rl_export_policy.py` only under a separate export authorization. Pass
 the approved selection receipt and hash, matching source/checkpoint/tensor
 fields, canonical export paths, and a bounded temporal parity contract with an
-explicit reset step and ONNX export profile. Treat only a new version-4 receipt
-that passes `policy_export_evidence.py validate-export` as complete. Validated
-legacy version-3 receipts remain eligible; JIT/ONNX files without a validated
-receipt are partial attempt artifacts and are ineligible for use or archive.
+explicit reset step and ONNX export profile. Use a v5 export receipt for LW
+velocity or v6 for LW motion and verify it with
+`policy_export_evidence.py validate-export`. Keep complete historical v4
+exports read-only. The validator rejects export receipt v3. JIT/ONNX files
+without a validated receipt are ineligible for use or archive.
 See [`policy-export.md`](policy-export.md) for the exact protocol.
 
 ## Archive manifest
@@ -266,9 +255,9 @@ user archive authorization:
   "archive_authorized": true,
   "storage_root": "/absolute/policy_storage",
   "collection": "LW/leg_loco",
-  "task": "exact task",
-  "algorithm": "AMP-ROA",
-  "runner": "OnPolicyRunnerAmpROA",
+  "task": "RobotLab-Isaac-Velocity-Flat-LW-leg-Amp-Roa-v0",
+  "algorithm": "AmpRoaPPO",
+  "runner": "RoaRunner",
   "selected_checkpoint": {
     "path": "/absolute/model_N.pt",
     "sha256": "64 hex characters",
@@ -331,7 +320,7 @@ Before using an earlier lesson, run the read-only history query with the exact
 current context:
 
 ```bash
-conda run -n isaacsim-5.1 python \
+"$PYTHON" -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/query_tuning_experience.py \
   --root "$ABSOLUTE_POLICY_TUNING_ROOT" \
   --run-identity "$SOURCE_IDENTITY_PATH" \
@@ -351,8 +340,10 @@ and leave the parameter decision to the user.
 See [experience-query.md](experience-query.md) for the complete query and
 classification contract.
 
-Every new experience event uses version 4, embeds the complete identity, and
-references the revalidated effective configuration:
+Each executed batch records one v5 event. For an individual v4 event, embed
+the complete identity and reference the revalidated effective configuration.
+The historical example below shows the v1 identity layout and original
+runner name. Use the actual v2 context for current LW batches.
 
 ```json
 {

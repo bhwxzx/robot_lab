@@ -17,8 +17,7 @@ import sys
 from pathlib import Path
 
 from algorithm_profiles import check_lw_identity, lw_motion_task, native_lw_task, require_lw_runtime
-from capture_effective_training_config import (_parse_yaml, _required_scalar, load_and_validate_effective_config,
-                                               lw_replay_options)
+from capture_effective_training_config import load_and_validate_effective_config, lw_replay_options
 from capture_run_identity import validate_run_identity
 from evidence_provenance import (evaluator_paths, capture_evaluator_source, capture_scenario, encode, identifier,
                                  read_reference, require_source_path, run_root, safe_path, validate_provenance, write_bytes)
@@ -46,7 +45,8 @@ def case_artifact(contract, case):
     return artifact
 
 
-def validate_contract(contract: dict) -> dict:
+def validate_contract(contract: dict, *, for_execution: bool = False) -> dict:
+    """Validate stored evidence. Only new batches require this checkout and the live LW registry."""
     expected = {"version", "batch_id", "run_identity", "effective_config", "checkpoint", "cases"}
     if (not isinstance(contract, dict) or set(contract) not in (expected, expected | {"resource_mode"})
             or contract["version"] != 1):
@@ -59,18 +59,32 @@ def validate_contract(contract: dict) -> dict:
     validate_run_identity(identity)
     if identity["version"] != 2:
         raise ValueError("new batch requires reusable training context v2")
+    native = native_lw_task(identity["task"])
+    if for_execution:
+        if not native:
+            raise ValueError("new batches require a registered LW training task")
+        if Path(identity["source"]["repository_root"]) != REPO_ROOT:
+            raise ValueError("batch runner must execute in the context repository")
+        require_lw_runtime()
     require_source_path(Path(contract["run_identity"]["path"]), run_root(identity), "context")
     require_source_path(Path(contract["effective_config"]["path"]), run_root(identity), "config")
-    load_and_validate_effective_config(Path(contract["effective_config"]["path"]), expected_sha256=contract["effective_config"]["sha256"], run_identity=identity)
+    config, _ = load_and_validate_effective_config(
+        Path(contract["effective_config"]["path"]),
+        expected_sha256=contract["effective_config"]["sha256"], run_identity=identity,
+    )
     checkpoint = contract["checkpoint"]
-    native = native_lw_task(identity["task"])
     motion = lw_motion_task(identity["task"])
     if native:
+        if set(contract["effective_config"]) != {"path", "sha256"}:
+            raise ValueError("effective config reference must contain only path and sha256")
         _, algorithm = check_lw_identity(identity)
         if ":" in identity["algorithm"]:
             raise ValueError("capture a context with the short algorithm identifier for batch events")
-        config = read_reference(contract["effective_config"])
-        lw_replay_options(identity, config)
+        entry, _, _ = lw_replay_options(identity, config)
+        if for_execution:
+            from cli_args import validate_lw_task
+
+            validate_lw_task(identity["task"], entry)
         path = Path(checkpoint["path"])
         if path.parent != Path(config["log_directory"]) or not re.fullmatch(r"model_[0-9]+\.pt", path.name):
             raise ValueError("LW checkpoint must belong to the effective training run")
@@ -108,10 +122,12 @@ def validate_contract(contract: dict) -> dict:
                 raise ValueError("ROA diagnostic algorithm mismatch")
             if "evaluation.dwaq_mode" in options and algorithm not in {"DwaqPPO", "AmpDwaqPPO"}:
                 raise ValueError("DWAQ diagnostic algorithm mismatch")
-        elif "evaluation.roa_mode" in options and identity["runner"] != "OnPolicyRunnerROA":
-            raise ValueError("ROA diagnostic mode requires OnPolicyRunnerROA")
-        if not native and "evaluation.dwaq_mode" in options and identity["runner"] != "OnPolicyRunnerDwaq":
-            raise ValueError("DWAQ diagnostic mode requires OnPolicyRunnerDwaq")
+        else:
+            # Historical manifests bind diagnostics to the former runner names.
+            if "evaluation.roa_mode" in options and identity["runner"] != "OnPolicyRunnerROA":
+                raise ValueError("ROA diagnostic mode requires OnPolicyRunnerROA")
+            if "evaluation.dwaq_mode" in options and identity["runner"] != "OnPolicyRunnerDwaq":
+                raise ValueError("DWAQ diagnostic mode requires OnPolicyRunnerDwaq")
         if case["scenario"]["seed"] != identity["seed"]:
             raise ValueError("scenario seed mismatch")
         if case["scenario"]["num_envs"] > 64 or case["scenario"]["duration_steps"] > 100000:
@@ -129,8 +145,10 @@ def evaluation_argv(contract: dict, identity: dict, case: dict, paths: dict, sce
     checkpoint = contract["checkpoint"]
     kind = case.get("artifact_kind", "native")
     artifact = case_artifact(contract, case)
-    command = [sys.executable, str(REPO_ROOT / "scripts/reinforcement_learning/rsl_rl/evaluate_policy.py"),
-               "--task", identity["task"], "--run_id", identity["run_id"], "--batch_id", contract["batch_id"],
+    entry, physics, overrides = lw_replay_options(identity, read_reference(contract["effective_config"]))
+    command = [sys.executable, "-B", str(REPO_ROOT / "scripts/reinforcement_learning/rsl_rl/evaluate_policy.py"),
+               "--task", identity["task"], "--agent", entry, "--physics", physics,
+               "--run_id", identity["run_id"], "--batch_id", contract["batch_id"],
                "--evaluation_id", case["attempt_id"], "--candidate_id", Path(checkpoint["path"]).stem,
                "--checkpoint", checkpoint["path"], "--checkpoint_sha256", checkpoint["sha256"],
                "--artifact_kind", kind, "--artifact_path", artifact["path"], "--artifact_sha256", artifact["sha256"],
@@ -144,29 +162,7 @@ def evaluation_argv(contract: dict, identity: dict, case: dict, paths: dict, sce
                "--telemetry_path", paths["telemetry"], "--telemetry_stride", "1", "--headless", "--device", "cuda:0"]
     if kind != "native":
         command.extend(["--export_receipt_reference_json", json.dumps(case["export_receipt"])])
-    # The same task can register multiple policy architectures.
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    parser.add_argument("--agent")
-    training_args, _ = parser.parse_known_args(identity["training"]["command"])
-    if training_args.agent is not None:
-        command.extend(["--agent", training_args.agent])
-    if native_lw_task(identity["task"]) and identity["runner"] not in {"OnPolicyRunnerAmp", "OnPolicyRunnerAmpROA"}:
-        _, physics, overrides = lw_replay_options(identity, read_reference(contract["effective_config"]))
-        command.extend(["--physics", physics, *overrides])
-        command.insert(1, "-B")
-    elif identity["task"] in ("RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-v0",
-                            "RobotLab-Isaac-Velocity-Flat-LW-leg-CommandAmp-Play-v0"):
-        saved = read_reference(contract["effective_config"])
-        agent, canonical = _parse_yaml(saved["source_files"]["agent"]["content_utf8"], label="CommandAMP agent")
-        if "use_velocity_estimation" in canonical["items"]:
-            enabled = _required_scalar(agent, ("use_velocity_estimation",), label="CommandAMP agent")
-            if type(enabled) is not bool:
-                raise ValueError("Saved CommandAMP use_velocity_estimation must be a boolean.")
-        else:
-            # Older checkpoints recorded their architecture in policy.class_name alone.
-            actor_name = _required_scalar(agent, ("policy", "class_name"), label="CommandAMP agent")
-            enabled = actor_name == "CommandAmpVelocityActorCritic"
-        command.append(f"agent.use_velocity_estimation={str(enabled).lower()}")
+    command.extend(overrides)
     command.append("--allow_training_overlap" if contract.get("resource_mode", "idle_gpu") == "training_overlap"
                    else "--require_idle_gpu")
     command += ["--video_path", paths["video"], "--follow_robot_camera"] if case["video"] else ["--no_video"]
@@ -212,13 +208,7 @@ def record_batch_event(identity: dict, config_ref: dict, batch_ref: dict, batch_
 
 
 def run_batch(contract: dict, *, execute=run_process) -> dict:
-    identity = validate_contract(contract)
-    if Path(identity["source"]["repository_root"]) != REPO_ROOT:
-        raise ValueError("batch runner must execute in the context repository")
-    if native_lw_task(identity["task"]):
-        require_lw_runtime()
-    elif os.environ.get("CONDA_DEFAULT_ENV") != "isaacsim-5.1":
-        raise ValueError("run with conda run -n isaacsim-5.1")
+    identity = validate_contract(contract, for_execution=True)
     root = run_root(identity)
     directory = root / "evaluations" / contract["batch_id"]
     safe_path(directory)
@@ -226,7 +216,7 @@ def run_batch(contract: dict, *, execute=run_process) -> dict:
     deploy = any(case.get("artifact_kind", "native") != "native" for case in contract["cases"])
     video = any(case["video"] for case in contract["cases"])
     source_files = [REPO_ROOT / name for name in evaluator_paths(
-        native_lw=native_lw_task(identity["task"]), deployment=deploy, video=video,
+        native_lw=True, deployment=deploy, video=video,
         motion=lw_motion_task(identity["task"]))]
     source = capture_evaluator_source(root, REPO_ROOT, source_files)
     # Persist exact finite inputs before starting any process.
@@ -279,8 +269,11 @@ def main() -> int:
     args = parser.parse_args()
     try:
         contract = json.loads(args.contract.read_bytes())
-        validate_contract(contract)
-        receipt = {"status": "valid", "cases": len(contract["cases"])} if args.validate_only else run_batch(contract)
+        if args.validate_only:
+            validate_contract(contract, for_execution=True)
+            receipt = {"status": "valid", "cases": len(contract["cases"])}
+        else:
+            receipt = run_batch(contract)
         print(json.dumps(receipt, ensure_ascii=False))
         return 0 if receipt.get("all_completed", True) else 1
     except (ValueError, OSError, KeyError) as exc:

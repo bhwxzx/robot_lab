@@ -71,15 +71,15 @@ def main():
         raise RuntimeError("GPU is busy")
 
     from robot_lab.assets.LW import LW_BODY_NAMES, LW_JOINT_NAMES
-    from scripts.tools.beyondmimic import csv_to_npz_LW, lw_motion_io as io, replay_npz_LW
+    from scripts.tools.beyondmimic import csv_to_npz_LW as convert, replay_npz_LW as replay
 
     def load(path):
-        motion = io.read_motion(path, args.robot)
+        motion = replay.read_motion(path, args.robot)
         assert motion.time_step_total == 170 and motion.fps == 50
-        return {k: getattr(motion, k).numpy() for k in io.SHAPES}
+        return {k: getattr(motion, k).numpy() for k in replay.SHAPES}
 
     def identity(path):
-        return dict(path=str(path.resolve()), sha256=io.digest(path))
+        return dict(path=str(path.resolve()), sha256=convert.digest(path))
 
     root = Path("source/robot_lab/robot_lab/datasets/LW/motion_beyondmimic/se3_trajopt")
     reference = root / REFERENCES[args.robot]
@@ -91,19 +91,19 @@ def main():
     elif args.generated:
         manifest = json.loads(path.with_name("conversion_manifest.json").read_bytes())
         assert path.resolve().is_relative_to(out.parent) and manifest["robot"] == args.robot
-        assert manifest["physics"] in io.BACKENDS and (manifest["physics"] == args.physics) == (args.case == "same")
-        assert manifest["input"]["sha256"] == io.digest(csv) and manifest["input"]["frame_range"] == [1, 204]
-        assert manifest["robot_usd_files_sha256"] == io.asset_hashes()
+        assert manifest["physics"] in replay.BACKENDS and (manifest["physics"] == args.physics) == (args.case == "same")
+        assert manifest["input"]["sha256"] == convert.digest(csv) and manifest["input"]["frame_range"] == [1, 204]
+        assert manifest["robot_usd_files_sha256"] == convert.asset_hashes()
     out.mkdir()
     cli = ["--robot", args.robot, "--physics", args.physics, "--device", "cuda:0", "--headless"]
     if args.case == "convert":
         cli += ["--input_file", str(csv), "--output_name", str(path)]
-        states = csv_to_npz_LW.main(cli)
+        states = convert.main(cli)
     else:
         cli += ["--motion_file", str(path)]
         if args.capture:
             cli += ["--viz", "newton_gl", "--capture_dir", str(out / "images")]
-        states = replay_npz_LW.main(cli)
+        states = replay.main(cli)
     with (out / "states.npz").open("xb") as stream:
         np.savez(stream, **states)
     actual = load(path)
@@ -120,7 +120,7 @@ def main():
     report = dict(case=args.case, robot=args.robot, physics=args.physics, cli=cli, frames=170, physics_steps=0,
                   joint_names=list(LW_JOINT_NAMES), body_names=list(LW_BODY_NAMES), csv=identity(csv),
                   reference=identity(reference), motion=identity(path), manifest=identity(path.with_name("conversion_manifest.json")),
-                  assets=io.asset_hashes(), states=identity(out / "states.npz"), images=images,
+                  assets=convert.asset_hashes(), states=identity(out / "states.npz"), images=images,
                   comparisons=comparisons, target=target, passed=passed,
                   historical_match=all(v["passed"] for v in comparisons["original"].values()))
     with (out / "result.json").open("x") as stream:

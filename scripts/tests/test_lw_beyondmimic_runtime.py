@@ -14,6 +14,7 @@ wp.config.enable_backward = False
 import torch
 
 from isaaclab.actuators.newton import read_group_parameter
+from robot_lab.assets.LW import LW_BODY_NAMES, LW_USD_PATH
 from robot_lab.tasks.manager_based.beyondmimic.mdp.symmetry import POLICY_TERMS, mirror_actions
 from scripts.reinforcement_learning.rsl_rl.evaluation.native import open_environment
 from scripts.tests.test_lw_beyondmimic_cfg import BACKENDS, TASKS, resolve
@@ -104,6 +105,19 @@ def check_symmetry(alg, obs):
     return loss.item()
 
 
+def check_contact_sensor(raw):
+    assert raw.scene["robot"].cfg.spawn.usd_path == LW_USD_PATH
+    sensor = raw.scene["contact_forces"]
+    n = raw.num_envs
+    assert sensor.data.net_normal_forces_w_history.torch.shape == (n, 4, 11, 3)
+    matrix = sensor.data.normal_force_matrix_w_history
+    if "thigh_shank_ground_contact" in raw.termination_manager.active_terms:
+        assert matrix.torch.shape == (n, 4, 11, len(LW_BODY_NAMES), 3)
+        assert {p.rsplit("/", 1)[1] for p in sensor.cfg.filter_prim_paths_expr} == set(LW_BODY_NAMES)
+    else:
+        assert matrix is None
+
+
 @torch.inference_mode()
 def rollout(env, runner, fixed):
     raw = env.unwrapped
@@ -111,7 +125,7 @@ def rollout(env, runner, fixed):
     motion = raw.command_manager.get_term("motion")
     robot = motion.robot
     assert motion.motion.time_step_total == 170 and raw.step_dt == 0.02
-    assert raw.scene["contact_forces"].data.net_normal_forces_w_history.torch.shape == (COUNT, 4, 11, 3)
+    check_contact_sensor(raw)
     assert "omni.kit.app" not in sys.modules and not wp.config.enable_backward
     policy = runner.get_inference_policy(device=env.device)
     params = [*runner.alg.actor.parameters(), *runner.alg.critic.parameters()]

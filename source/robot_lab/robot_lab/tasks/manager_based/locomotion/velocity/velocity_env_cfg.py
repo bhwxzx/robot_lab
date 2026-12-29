@@ -25,8 +25,10 @@ from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import ISAAC_NUCLEUS_DIR, ISAACLAB_NUCLEUS_DIR
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+from isaaclab_isaacsim.sim.spawners.materials import PhysxRigidBodyMaterialCfg
 
 import robot_lab.tasks.manager_based.locomotion.velocity.mdp as mdp
+from robot_lab.assets.LW import lw_body_path, lw_contact_partners
 from robot_lab.sim import RobotLabPhysicsCfg
 from robot_lab.sim.lw_ground import configure_lw_visuals
 from robot_lab.sim.lw_materials import RandomizeLWMaterial
@@ -53,7 +55,7 @@ class MySceneCfg(InteractiveSceneCfg):
         terrain_generator=ROUGH_TERRAINS_CFG,
         max_init_terrain_level=5,
         collision_group=-1,
-        physics_material=sim_utils.RigidBodyMaterialCfg(
+        physics_material=PhysxRigidBodyMaterialCfg(
             friction_combine_mode="multiply",
             restitution_combine_mode="multiply",
             static_friction=1.0,
@@ -308,17 +310,6 @@ class EventCfg:
     #         "asset_cfg": SceneEntityCfg("robot", joint_names=".*"),
     #         "friction_distribution_params": (1.0, 1.0),
     #         "armature_distribution_params": (0.5, 1.5),
-    #         "operation": "scale",
-    #     },
-    # )
-
-    # Skip: inertia updated via mass randomization by setting recompute_inertia=True
-    # randomize_rigid_body_inertia = EventTerm(
-    #     func=mdp.randomize_rigid_body_inertia,
-    #     mode="startup",
-    #     params={
-    #         "asset_cfg": SceneEntityCfg("robot", body_names=".*"),
-    #         "inertia_distribution_params": (0.5, 1.5),
     #         "operation": "scale",
     #     },
     # )
@@ -836,6 +827,17 @@ class LocomotionVelocityRoughEnvCfg(ManagerBasedRLEnvCfg):
         else:
             if self.scene.terrain.terrain_generator is not None:
                 self.scene.terrain.terrain_generator.curriculum = False
+
+    def configure_lw_sensors(self):
+        """Apply after choosing the LW preset. Keep the general reward/observation history unchanged."""
+        base = lw_body_path("base_link")
+        self.scene.height_scanner.prim_path = base
+        self.scene.height_scanner_base.prim_path = base
+        contact = self.scene.base_contact_forces
+        contact.prim_path = base
+        contact.update_period = self.sim.dt
+        contact.history_length = self.decimation
+        contact.filter_prim_paths_expr = lw_contact_partners()
 
     def disable_zero_weight_rewards(self):
         """If the weight of rewards is 0, set rewards to None"""
