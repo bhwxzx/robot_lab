@@ -5,15 +5,20 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 
 import onnx
 import torch
+from isaaclab.app.sim_launcher import validate_launch
+from isaaclab.envs import ManagerBasedRLEnv
+from isaaclab.envs.common import ViewerCfg, _apply_deprecated_viewer_cfg
 from onnx.reference import ReferenceEvaluator
 from tensordict import TensorDict
 
@@ -41,8 +46,7 @@ def motion_matrix():
                         or options.motion_mode != mode or motion.fixed_start != (mode != "randomized_phase")
                         or cfg.observations.policy.enable_corruption != randomized
                         or strategy != ("random" if randomized else "off") or bool(motion.pose_range) != randomized
-                        or bool(motion.velocity_range) != randomized or (cfg.viewer.asset_name, cfg.viewer.env_index)
-                        != ("robot", 0) or cfg.viewer.origin_type != "asset_root"):
+                        or bool(motion.velocity_range) != randomized or cfg.viewer != ViewerCfg()):
                     raise AssertionError((args.task, mode, strategy, physics))
                 path = Path(motion.motion_file)
                 yield dict(task=args.task, mode=mode, argv=argv, physics=physics, viz=viz,
@@ -60,8 +64,8 @@ def synthetic_runner():
         actions.append(action.clone())
         return obs, torch.zeros(1), torch.tensor([len(actions) == 1]), {}
 
-    env = SimpleNamespace(get_observations=lambda: obs, cfg=cfg, num_actions=10, num_envs=1,
-                          unwrapped=SimpleNamespace(device="cpu", step_dt=0.02), step=step)
+    raw = SimpleNamespace(device="cpu", step_dt=0.02, sim=SimpleNamespace(visualizers=[]))
+    env = SimpleNamespace(get_observations=lambda: obs, cfg=cfg, num_actions=10, num_envs=1, unwrapped=raw, step=step)
     with contextlib.redirect_stdout(io.StringIO()):
         runner = play.create_rsl_rl_runner(env, agent, inference=True)
     return runner, env, actions
@@ -124,6 +128,84 @@ class MotionPlaybackTests(unittest.TestCase):
     def test_modes_and_physics(self):
         self.assertEqual(len(list(motion_matrix())), 18)
         self.assertNotIn("omni.kit.app", sys.modules)
+
+    def test_native_motion_camera(self):
+        """Use the native launch configuration and RSL-RL loop with a CPU robot and a simulated window."""
+        renderers = {"newton": "opengl", "newton_rtx": "rtx"}
+        for kind, physics, viz in product(("leg", "wheel"), ("ovphysx", "newton_mjwarp"), renderers):
+            with self.subTest(kind=kind, physics=physics, viz=viz):
+                argv = arguments("play_beyondmimic", "--type", kind, "--physics", physics, "--viz", viz,
+                                 "--show-reference", "--max_steps=3")
+                options, args, cfg, agent = resolve(argv)
+                with patch.dict(os.environ, DISPLAY=""):
+                    _, kit_sources = validate_launch(cfg, args)
+                self.assertFalse(kit_sources)
+                view, = cfg.sim.visualizer_cfgs
+                self.assertEqual((view.backend.visualizer_type, view.backend.initial_renderer),
+                                 ("newton", renderers[viz]))
+                initial = view.window.size, view.eye, view.lookat
+                _apply_deprecated_viewer_cfg(cfg)
+                self.assertEqual((view.window.size, view.eye, view.lookat), initial)
+                self._check_camera_loop(argv, options, args, cfg, agent, view)
+
+    def test_headless_motion_video(self):
+        # --video adds a capture-only Newton view even without a keyboard event source or a window.
+        argv = arguments("play_beyondmimic", "--headless", "--video", "--video_length=3", "--show-reference")
+        options, args, cfg, agent = resolve(argv)
+        _, kit_sources = validate_launch(cfg, args)
+        self.assertFalse(kit_sources)
+        view, = cfg.sim.visualizer_cfgs
+        self.assertTrue(view.headless)
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            self._check_camera_loop(argv, options, args, cfg, agent, view)
+
+    def _check_camera_loop(self, argv, options, args, cfg, agent, view):
+        # Newton stores the last world pose back into its cfg. Offsets must not accumulate between steps.
+        view.eye, view.lookat = (2., -2., 1.), (0., 0., 0.25)
+        viewer = Mock(cfg=view, sensor_view_selected=False, key_event_source=None)
+
+        def set_view(eye, target):
+            view.eye, view.lookat = eye, target
+
+        viewer.set_camera_view.side_effect = set_view
+        positions = torch.tensor([[1., 2., 0.5], [99., 99., 99.]])
+        robot = SimpleNamespace(data=SimpleNamespace(root_pos_w=SimpleNamespace(torch=positions)))
+        env = Mock(spec=ManagerBasedRLEnv, cfg=cfg, sim=Mock(visualizers=[viewer]), num_envs=1, device="cpu",
+                   step_dt=cfg.sim.dt * cfg.decimation, max_episode_length=100, scene={"robot": robot},
+                   obs_buf={"policy": torch.zeros(1, 590)}, action_manager=SimpleNamespace(total_action_dim=10))
+        env.unwrapped = env
+        env.reset.return_value = env.obs_buf, {}
+        moves = iter(((2., False, False), (3., True, False), (-5., False, True)))
+
+        def advance(action):
+            x, viewer.sensor_view_selected, done = next(moves)
+            positions[0, 0] = x
+            return env.obs_buf, torch.ones(1), torch.tensor([done]), torch.tensor([False]), {}
+
+        env.step.side_effect = advance
+        with (
+            patch.object(play, "prepare_playback", return_value=(options, args, cfg, agent)),
+            patch.object(play, "_resolve_checkpoint", return_value="synthetic.pt"),
+            patch.object(play.lw_playback, "read_checkpoint", return_value={}),
+            patch.object(play, "launch_simulation"), patch.object(play, "close_env") as close,
+            patch.object(play, "create_isaaclab_env", return_value=env),
+            patch.object(play, "create_rsl_rl_runner") as build, contextlib.redirect_stdout(io.StringIO()),
+        ):
+            policy = build.return_value.get_inference_policy.return_value
+            policy.return_value = torch.zeros(1, 10)
+            play.main(argv)
+        close.assert_called_once_with(env)
+        env.reset.assert_called_once_with()
+        self.assertEqual((env.step.call_count, policy.reset.call_count), (3, 3))
+        self.assertTrue(cfg.commands.motion.debug_vis)
+        env.render.assert_not_called()
+        env.sim.render.assert_not_called()
+        viewer.set_camera_keys_enabled.assert_not_called()
+        self.assertEqual(viewer.set_camera_view.call_args_list, [
+            call((3., 0., 1.5), (1., 2., 0.75)),
+            call((4., 0., 1.5), (2., 2., 0.75)),
+            call((-3., 0., 1.5), (-5., 2., 0.75)),
+        ])
 
     def test_defaults_and_compatibility(self):
         argv = arguments("play_beyondmimic")

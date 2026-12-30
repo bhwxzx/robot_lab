@@ -33,11 +33,27 @@ from robot_lab.tasks.manager_based.locomotion.velocity.velocity_env_cfg import (
 
 
 
+def _configure_wheel_reset(term):
+    term.func = mdp.reset_lw_joints_by_offset
+    term.params.update(
+        position_range=(-0.2, 0.2),
+        velocity_range=(-0.3, 0.3),
+        avoid_self_collision=True,
+        min_clearance=0.001,
+        max_sampling_attempts=8,
+    )
+
+
 def _wheel_contact_sensor() -> SceneEntityCfg:
     """Match LW body order even when the contact sensor enumerates left before right."""
     return SceneEntityCfg(
         "contact_forces", body_names=["right_wheel_link", "left_wheel_link"], preserve_order=True
     )
+
+
+def _stance_width_wheels() -> SceneEntityCfg:
+    """feet_distance_y_exp targets +Y (left) first, independently of contact sensor order."""
+    return SceneEntityCfg("robot", body_names=["left_wheel_link", "right_wheel_link"], preserve_order=True)
 
 
 @configclass
@@ -370,7 +386,7 @@ class LWWheelRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
         # ------------------------------Sence------------------------------
         self.scene.robot = LW_WHEEL_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.configure_lw_sensors()
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
+        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG.replace(curriculum=True)
         # self.scene.terrain.max_init_terrain_level = 0
 
         # ------------------------------Observations------------------------------
@@ -424,9 +440,7 @@ class LWWheelRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
         ]
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.add_joint_default_pos = None
-        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
-        self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
-        self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
+        _configure_wheel_reset(self.events.randomize_reset_joints)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
         # self.events.push_robot_hard.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.randomize_apply_external_force_torque = None
@@ -481,9 +495,11 @@ class LWWheelRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.action_smoothness_legs.weight = -0.03
         self.rewards.action_smoothness_wheels.weight = -0.03
 
-        # Contact sensorstand_still
+        # Wheels support the robot. Exclude feet to avoid counting base-to-foot self-contact twice.
         self.rewards.undesired_contacts.weight = -1.0
-        self.rewards.undesired_contacts.params["sensor_cfg"].body_names = ["base_link", ".*hip_link", ".*thigh_link",".*shank_link", ".*wheel_link"]
+        self.rewards.undesired_contacts.params["sensor_cfg"].body_names = [
+            "base_link", ".*hip_link", ".*thigh_link", ".*shank_link"
+        ]
         # self.rewards.contact_forces.weight = 0
         # self.rewards.contact_forces.params["sensor_cfg"].body_names = [self.foot_link_name]
 
@@ -531,6 +547,7 @@ class LWWheelRoughTeacherEnvCfg_Play(LWWheelRoughTeacherEnvCfg):
         super().__post_init__()
 
         self.curriculum.terrain_levels = None
+        self.scene.terrain.terrain_generator.curriculum = False
         self.commands.base_velocity.ranges.lin_vel_x = (-0.7, 0.7)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
@@ -714,7 +731,7 @@ class LWWheelRoughStudentEnvCfg(LocomotionVelocityRoughEnvCfg):
         # ------------------------------Sence------------------------------
         self.scene.robot = LW_WHEEL_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.configure_lw_sensors()
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
+        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG.replace(curriculum=True)
         # self.scene.terrain.max_init_terrain_level = 0
 
         # ------------------------------Observations------------------------------
@@ -768,9 +785,7 @@ class LWWheelRoughStudentEnvCfg(LocomotionVelocityRoughEnvCfg):
         ]
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.add_joint_default_pos = None
-        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
-        self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
-        self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
+        _configure_wheel_reset(self.events.randomize_reset_joints)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
         # self.events.push_robot_hard.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.randomize_apply_external_force_torque = None
@@ -800,6 +815,7 @@ class LWWheelRoughStudentEnvCfg_Play(LWWheelRoughStudentEnvCfg):
         super().__post_init__()
 
         self.curriculum.terrain_levels = None
+        self.scene.terrain.terrain_generator.curriculum = False
         self.commands.base_velocity.ranges.lin_vel_x = (-0.7, 0.7)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
@@ -1028,9 +1044,7 @@ class LWWheelRoughDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
-        self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
-        self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
+        _configure_wheel_reset(self.events.randomize_reset_joints)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
         self.events.randomize_apply_external_force_torque.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.add_joint_default_pos.params["asset_cfg"].joint_names = self.joint_names_without_wheels
@@ -1118,7 +1132,7 @@ class LWWheelRoughDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.feet_stumble.params["sensor_cfg"].body_names = [self.wheel_link_name]
         self.rewards.feet_distance_y_exp.weight = 5.0
         self.rewards.feet_distance_y_exp.params["stance_width"] = 0.516
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.wheel_link_name]
+        self.rewards.feet_distance_y_exp.params["asset_cfg"] = _stance_width_wheels()
         self.rewards.feet_distance_penalize.weight = -100.0
         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.48
         self.rewards.feet_distance_penalize.params["max_feet_distance"] = 0.53
@@ -1410,9 +1424,7 @@ class LWWheelRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
-        self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
-        self.events.randomize_reset_joints.params["position_range"] = (-0.2, 0.2)
-        self.events.randomize_reset_joints.params["velocity_range"] = (-0.3, 0.3)
+        _configure_wheel_reset(self.events.randomize_reset_joints)
         self.events.randomize_push_robot.params["velocity_range"] = {"x": (-1.5, 1.5), "y": (-1.5, 1.5)}
         self.events.randomize_apply_external_force_torque.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.add_joint_default_pos.params["asset_cfg"].joint_names = self.joint_names_without_wheels
@@ -1500,7 +1512,7 @@ class LWWheelRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.feet_stumble.params["sensor_cfg"].body_names = [self.wheel_link_name]
         self.rewards.feet_distance_y_exp.weight = 5.0
         self.rewards.feet_distance_y_exp.params["stance_width"] = 0.516
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.wheel_link_name]
+        self.rewards.feet_distance_y_exp.params["asset_cfg"] = _stance_width_wheels()
         self.rewards.feet_distance_penalize.weight = -100.0
         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.48
         self.rewards.feet_distance_penalize.params["max_feet_distance"] = 0.53

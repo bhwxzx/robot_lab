@@ -4,6 +4,7 @@
 
 import hashlib
 import json
+import time
 from collections import Counter
 from contextlib import nullcontext
 from itertools import combinations
@@ -380,11 +381,36 @@ def base_histories(sensor):
     return data.net_normal_forces_w_history.torch, data.normal_force_matrix_w_history.torch
 
 
+def wheel_reset_report(raw, ids):
+    """Check the pose read back before stepping, including a non-contiguous partial reset."""
+    term = raw.event_manager.get_term_cfg("randomize_reset_joints")
+    if not term.params.get("avoid_self_collision"):
+        return None
+    reset = term.func
+    pos = raw.scene["robot"].data.joint_pos.torch[ids]
+    margin = term.params["min_clearance"]
+    attempts = reset.last_attempts
+    assert len(pos) == len(attempts)
+    assert torch.equal(reset.first_clearance >= margin, attempts == 1)
+    gap = reset.clearance(pos)
+    assert torch.isfinite(gap).all() and (gap >= margin).all()
+    return dict(rows=len(pos), minimum_projected_gap_m=gap.min().item(),
+                first_rejected=int((attempts != 1).sum()), fallback=int((attempts == 0).sum()),
+                attempts_histogram=attempts.bincount(minlength=term.params["max_sampling_attempts"] + 1).tolist())
+
+
 def velocity_reset_batch(env, audit):
     """Use the task's reset, delays, terrain and autoreset. Record contact before buffers are cleared."""
     raw = env.unwrapped
     counts = audit.counts() if audit else {}
+    torch.cuda.synchronize()
+    torch.cuda.reset_peak_memory_stats()
+    start_time = time.perf_counter()
     obs, _ = env.reset()
+    torch.cuda.synchronize()
+    reset_ms = 1000 * (time.perf_counter() - start_time)
+    peak_bytes = torch.cuda.max_memory_allocated()
+    wheel = wheel_reset_report(raw, slice(None))
     assert all(v.isfinite().all() for v in obs.values())
     used_rsi = torch.zeros(raw.num_envs, device=raw.device, dtype=torch.bool)
     if audit:
@@ -406,6 +432,10 @@ def velocity_reset_batch(env, audit):
         net, pairs = base_histories(sensor)
         assert net.shape == (raw.num_envs, DECIMATION, 1, 3)
         assert pairs.shape == (*net.shape[:-1], len(LW_BODY_NAMES), 3)
+        if wheel is not None and not internal:
+            # Newest sample is first. The last frame of control step one is physics step one.
+            first = pairs[:, -1].norm(dim=-1).amax((1, 2))
+            wheel.update(first_physics_over_1N=int((first > 1).sum()), first_physics_peak_N=float(first.max()))
         internal.append(pairs.norm(dim=-1).amax((1, 2, 3)))
         external.append((net - pairs.sum(-2)).norm(dim=-1).amax((1, 2)))
         return flag
@@ -427,7 +457,8 @@ def velocity_reset_batch(env, audit):
     assert raw.sim.get_physics_step_count() - start == max(HORIZONS) * DECIMATION
     report = first_episode_report({k: torch.stack(v) for k, v in flags.items()},
                                   torch.stack(internal), torch.stack(external), used_rsi)
-    return dict(**report, regular_offsets=offsets, reference_resets=counts)
+    return dict(**report, regular_offsets=offsets, reference_resets=counts, wheel_reset=wheel,
+                reset_ms=reset_ms, peak_torch_allocated_bytes=peak_bytes)
 
 
 def check_velocity_resets(args):
@@ -458,6 +489,8 @@ def check_velocity_resets(args):
     assert cfg.events.randomize_actuator_delays.params["strategy"] == "random"
     assert cfg.events.randomize_reset_joints.params["position_range"] == (-0.2, 0.2)
     assert cfg.events.randomize_reset_joints.params["velocity_range"] == (-0.3, 0.3)
+    wheel = "-wheel-" in args.task
+    assert cfg.events.randomize_reset_joints.params.get("avoid_self_collision", False) == wheel
     with launch_simulation(cfg, {"device": cfg.sim.device, "visualizer": ["none"]}):
         env = gym.make(args.task, cfg=cfg)
         try:
@@ -479,11 +512,17 @@ def check_velocity_resets(args):
                 ids = torch.arange(0, raw.num_envs, 2, device=raw.device, dtype=torch.int32)
                 sensor = raw.scene["base_contact_forces"]
                 before = [x.clone() for x in base_histories(sensor)]
+                robot = raw.scene["robot"]
+                untouched = robot.data.joint_pos.torch[1::2].clone()
                 raw.reset(env_ids=ids)
+                partial = wheel_reset_report(raw, ids)
+                if wheel:
+                    torch.testing.assert_close(robot.data.joint_pos.torch[1::2], untouched, atol=1e-5, rtol=0)
                 if audit:
                     audit.check(raw)
                 check_partial_reset(before, base_histories(sensor), ids)
             return dict(backend=type(manager).__name__, batches=batches, partial_reset_rows=len(ids),
+                        partial_wheel_reset=partial,
                         rsi_all_resets=audit.report() if audit else None)
         finally:
             close_env(env)

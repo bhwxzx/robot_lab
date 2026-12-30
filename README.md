@@ -27,14 +27,34 @@ registered configurations before simulation.
 The migration through phase 9.3B covered LW control and resets, native evaluation,
 JIT and ONNX export, playback, materials and viewer appearance. Phase 10.5 added
 task and agent checks for training. Phase 10.6 migrated LW ground materials to
-the current PhysX configuration. In phase 10.7, training, playback and distillation
-share the same RSL-RL installation check. The CPU checks stop before simulation and learning.
-Synthetic policy checks do not establish convergence or the performance of a
-trained checkpoint.
+the current PhysX configuration. Since phase 10.7, training, playback and distillation
+share the same RSL-RL installation check. Phase 10.10 deployed the converted LW
+USD and added a clearance check to Wheel velocity resets. Phases 10.11A–10.13
+extended [checkpoint checks](#velocity-checkpoint-compatibility) to Leg and Wheel
+and added keyboard control. Phase 10.14 locked the video and ONNX dependencies.
+Phase 10.15 moved BeyondMimic policy tracking to the native Newton camera and
+updated the actuator CSV reader to use the project environment.
 
-The previous training workflow and its documentation are available on `main`
-(baseline `814b563`, Conda `isaacsim-5.1`). Both environments use editable source.
-Save changes and finish running jobs before switching branches, then activate the matching environment.
+The CPU checks stop before simulation and learning. Synthetic policy checks do
+not establish convergence or the performance of a trained checkpoint.
+
+The [`legacy-isaacsim-5.1` tag](https://github.com/bhwxzx/robot_lab/tree/legacy-isaacsim-5.1)
+preserves the previous training workflow at `814b563`. On the workstation,
+the `isaacsim-5.1` environment uses an editable RSL-RL 3.0.1 installation
+from that checkout's `rsl_rl/` directory. Use the legacy environment only
+with its matching checkout. Finish running jobs and save your changes
+before switching versions.
+
+### Historical Wheel ROA analyses
+
+[Scale comparison](scripts/analysis/assess_wheel_roa_scale.py) and
+[policy comparison](scripts/analysis/assess_wheel_roa_comparison.py) reproduce
+the September 2026 Wheel ROA experiments. Both require `isaacsim-5.1` and the
+original run data. Their static mode uses the archived input protocol and their
+closed mode reads completed evaluation bundles. These tools write analysis
+artifacts and can append to the run index. Preserve the original evidence when
+reproducing those experiments. For current runs, use the native
+[policy evaluator](scripts/reinforcement_learning/rsl_rl/evaluate_policy.py).
 
 ## Install from source
 
@@ -57,9 +77,10 @@ parent/
 
 ### Fresh isolated environment
 
-Run these commands from the root of `robot_lab`. Use the default dependency groups
-to include the upstream development package and NVIDIA runtime. The first sync
-needs access to the configured package indexes or a populated uv cache.
+Run these commands from the root of `robot_lab`. Keep the default `dev` group
+enabled. It includes the upstream development package, the NVIDIA runtime and
+the project's `evaluation` group. The first sync needs access to the configured
+package indexes or a populated uv cache.
 
 ```bash
 unset UV_PROJECT_ENVIRONMENT PYTHONPATH
@@ -71,6 +92,12 @@ source .venv/bin/activate
 isaaclab list_envs
 ```
 
+Isaac Lab's `video` extra supplies MoviePy for `--video` recording. LW evaluation
+uses the FFmpeg executable bundled with `imageio-ffmpeg` to encode and verify
+recordings. The `evaluation` group also supplies `onnxruntime` for CPU inference
+and `onnxsim` for export profiles that simplify the graph. The lock keeps
+ImageIO at 2.37.2 to match the workstation.
+
 The lock selects NumPy 2.4.6 to satisfy Numba 0.64.0. Isaac Lab's component
 distributions have their own version numbers. In particular, the `isaaclab`
 component of v3.1.0 is 52.2.1. The [upstream packaging override](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/pyproject.toml#L462-L464)
@@ -79,9 +106,11 @@ constraint even when the environment matches the lock. Investigate any additiona
 
 ### Existing workstation
 
-The validated Conda environment already contains the 158 runtime dependencies.
-Activate it and use its interpreter directly. A new checkout of this branch needs
-one editable installation from the repository root.
+The validated Conda environment contains the locked runtime packages, including
+the video and ONNX tools. It has the individual Isaac Lab components without the
+dependency-only `isaaclab-dev` package. Activate it and use its interpreter
+directly. A new checkout of this branch needs one editable installation from
+the repository root.
 
 ```bash
 conda activate isaaclab-3.1
@@ -91,21 +120,57 @@ python scripts/tools/list_envs.py
 ```
 
 Keep both the upstream and project `uv sync` commands out of this shared Conda prefix.
-Do not add the legacy `rsl_rl/` directory to `PYTHONPATH`. The installed
-`rsl-rl-lib-extras` distribution provides the `rsl_rl` module. The editable install
-keeps assets under `source/robot_lab/data` and registers `robot_lab.tasks` via
+The installed `rsl-rl-lib-extras` 6.x distribution provides the `rsl_rl` module.
+LW algorithms and adapters live in [robot_lab.rl](source/robot_lab/robot_lab/rl/).
+The [training and playback scripts](scripts/reinforcement_learning/rsl_rl/) use
+that installed module without any `PYTHONPATH` changes. The editable Robot Lab
+installation keeps assets under `source/robot_lab/data` and registers `robot_lab.tasks` via
 [Isaac Lab's external project entry point](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/developer-tools/template_generator.html).
+
+### VS Code setup
+
+Open the repository root in VS Code. Use **Python: Select Interpreter** to choose
+the existing `isaaclab-3.1` Conda environment or the project's locked `.venv`.
+From **Tasks: Run Task**, run `check_python_env` to inspect the selection or
+`setup_python_env` to create missing workspace files. The terminal equivalents
+with the same environment active are
+
+```bash
+python -B .vscode/tools/setup_vscode.py --check
+python -B .vscode/tools/setup_vscode.py
+```
+
+Both commands check Python 3.12, the local Robot Lab source, the Isaac Lab
+component versions and editable paths in `uv.lock`, and the official RSL-RL 6.x
+import. They require no Kit startup or GPU. An environment mismatch stops setup
+before any files are created.
+
+`--check` only reports the proposed interpreter, analysis paths and file status.
+Missing files and differences from the generated templates are informational.
+Setup creates only missing `.vscode/settings.json` and `.vscode/launch.json`.
+Existing files and symlinks are preserved. If you maintain custom settings,
+compare the reported `python.analysis.extraPaths` with your list to include
+the OvPhysX and Newton sources. These paths affect editor analysis only.
 
 ## Verify the framework
 
 From the repository root, run the CPU checks with the matching environment active.
-They cover registration, backend selection and LW configuration without launching a simulator.
+They cover the locked package versions, video and ONNX imports, registration,
+backend selection and LW configuration without launching a simulator.
 
 ```bash
 CUDA_VISIBLE_DEVICES="" python -B -m unittest \
   scripts.tests.test_isaaclab_imports scripts.tests.test_task_registry \
   scripts.tests.test_physics_presets scripts.tests.test_lw_velocity_cfg \
   scripts.tests.test_lw_beyondmimic_cfg
+```
+
+To check FFmpeg encoding and decoding, ONNX simplification and CPU inference
+against synthetic policies, run the following tests in the same environment.
+
+```bash
+CUDA_VISIBLE_DEVICES="" python -B -m unittest \
+  scripts.tests.test_lw_evaluation_video scripts.tests.test_lw_export_policy
 ```
 
 The following GPU checks use the local [LW model](source/robot_lab/data/Robots/LW)
@@ -319,6 +384,19 @@ force before testing the 1 N threshold. Both sample all four physics steps.
 The general velocity contact sensor still uses three samples for observations
 and rewards. BeyondMimic Leg has no thigh/shank ground termination.
 
+All six Wheel velocity tasks and their Play variants sample joint offsets within
+±0.2 rad and velocity offsets within ±0.3 rad/s. After applying the soft joint
+limits, the reset checks for at least 1 mm of projected clearance between the
+base and each foot plate. Only rejected rows are sampled again, up to eight
+draws in total. The nominal fallback must pass the same clearance and limit checks.
+
+During motion, self-contact can still contribute to `undesired_contacts`. Each
+monitored link counts once if its net normal force exceeds 5 N in any of the
+three samples. Wheel DWAQ and ROA monitor the base, hips, thighs, shanks and
+foot plates. The Wheel teacher excludes the plates, and the distillation
+student disables the term. Wheels are excluded. Internal contact alone does
+not trigger the base-to-ground termination.
+
 To check an independent conversion, set `ROBOT_LAB_TEST_LW_USD` to the
 absolute path of its root layer and run `python -B -m unittest scripts.tests.test_lw_collision`.
 The optional `--usd PATH --filter none|thighs|reference` mode of
@@ -363,9 +441,9 @@ To verify the active interpreter before training or playing a policy, run
 The check compares the module Python would import with the file provided by
 `rsl-rl-lib-extras` 6.x. A mismatch stops playback before checkpoint lookup and
 stops the distillation launcher before it starts its shared TensorBoard dashboard.
-If the paths differ, check `python -c "import sys; print(sys.executable)"` and
-remove the legacy `rsl_rl/` directory from `PYTHONPATH`. For a missing package
-or an incompatible version, activate the matching [project environment](#install-from-source).
+If the paths differ, check the active interpreter and look for another copy of
+`rsl_rl` in the working directory or on `PYTHONPATH`. For a missing package or
+an incompatible version, activate the matching [project environment](#install-from-source).
 
 These commands print options without starting a run.
 
@@ -385,17 +463,124 @@ explicit OvPhysX and Newton MJWarp for a total of 72 configurations.
 CUDA_VISIBLE_DEVICES="" python -B -m unittest scripts.tests.test_lw_train_launchers.LauncherTests
 ```
 
-For [playback](scripts/reinforcement_learning/rsl_rl/play.py), select a matching
-RSL-RL 6.x run with its saved configuration and checkpoint. The velocity launcher
-selects the Play variant automatically. The examples below use the latest matching
-run and stop after 500 control steps.
+### Play the latest policy
+
+The [velocity launcher](scripts/start_play.sh) selects the Play variant and
+defaults to `--checkpoint latest` unless you supply a checkpoint or search
+pattern. For [BeyondMimic](scripts/start_play_beyondmimic.sh), pass
+`--checkpoint latest` explicitly to override the agent's search patterns.
+Both examples stop after 500 control steps.
 
 ```bash
 bash scripts/start_play.sh --type leg --terrain Flat --method normal-ppo --checkpoint latest --num_envs 1 --max_steps 500
 bash scripts/start_play_beyondmimic.sh --type wheel --checkpoint latest --max_steps 500
 ```
 
-For BeyondMimic reference motion, see [LW motion conversion and replay](scripts/tools/beyondmimic/README.md).
+`latest` searches `logs/rsl_rl/<experiment>/` for the newest run whose
+`run.json` matches the training task, RSL-RL library and agent entry point.
+It orders matching checkpoints by filename with numeric ordering, so
+`model_17.pt` follows `model_9.pt`. Runs without a matching manifest are
+skipped. For a specific velocity run, use `--checkpoint DIR` to search only
+that directory, `--checkpoint FILE` for one model or `--load_run PATTERN`
+to select runs by name. Legacy RSL-RL 3.x weights require separate conversion.
+
+BeyondMimic policy playback uses one environment. The Newton and Newton RTX
+views follow the position of `robot` in environment 0, keeping the configured
+eye and target offsets fixed in world axes during leg/wheel transitions.
+`--show-reference` adds reference markers. For reference motion without a policy,
+see [LW motion conversion and replay](scripts/tools/beyondmimic/README.md).
+
+### Keyboard control
+
+Use a visible `--viz newton` or `--viz newton_rtx` window with a velocity task.
+`--keyboard` selects one environment and disables the episode timeout.
+
+```bash
+bash scripts/start_play.sh --type leg --terrain Rough --method Roa --keyboard
+bash scripts/start_play.sh --type wheel --terrain Flat --method Dwaq --keyboard --free-camera
+```
+
+W/S drive forward and backward, Q/E turn, and A/D move sideways when the
+command range permits it. The default Play tasks have zero lateral speed.
+Leg Dwaq supports lateral commands with `--train_env_cfg`, which also enables
+training randomization. Releasing all keys or losing focus clears the command
+on the next control step.
+
+The camera follows the robot's heading from 3 m behind and 0.5 m above its
+root. Add `--free-camera` to steer the camera with the mouse. In both modes
+the movement keys control the robot. Both keyboard and BeyondMimic tracking
+pause while a scene sensor is selected and resume on returning to the viewer.
+
+### Velocity checkpoint compatibility
+
+Keep `run.json`, `params/env.yaml` and `params/agent.yaml` with the run's
+`model_<iteration>.pt`. Before loading Leg or Wheel weights, Play compares the
+saved runner, algorithm, model settings and observation groups with the selected
+agent. It checks the policy observations, actions, timing, gravity, joint and
+body order and initial joint states against the saved environment. A missing
+snapshot triggers a warning and the remaining checks still run. An invalid or
+conflicting snapshot stops playback before weight loading.
+
+The Play variant can turn off random actuator delays and change commands,
+pushes and gain randomization. Use `--train_env_cfg` to select the training
+variant. For training, `--resume` without a source on the velocity PPO launchers
+selects the latest matching run. Resuming also requires the training state,
+including the optimizer state unless `--no-resume_optimizer_state` is set.
+
+#### Wheel velocity checkpoint compatibility
+
+Wheel checks also cover the USD path and spawner, actuator settings, self-collision,
+contact sensors, reset sampling and base contact termination. Play accepts the
+environment namespace that Isaac Lab expands when building the scene. A change
+to the link hierarchy still fails the check. Matching paths do not establish
+that the USD layers have identical contents.
+
+Native evaluation and formal JIT/ONNX export require the saved configuration.
+They also check `rewards.undesired_contacts`, including the monitored links
+and weight. Evaluation can explicitly override joint reset ranges, delay
+strategy and fixed delays. These options leave the clearance and contact checks
+in effect. If a mismatch is reported, check the named field and the selected
+run before proceeding. Keep the original training snapshots intact.
+
+### Actuator network CSV input
+
+The [actuator network tool](scripts/tools/actuator_net/actuator_net_train.py)
+reads one CSV or a folder of CSVs with Python's `csv` module and NumPy.
+For each motor `i` starting at zero, include `tau_est_i`, `tau_cal_i`,
+`joint_pos_i`, `joint_pos_target_i` and `joint_vel_i` with finite numeric
+values. Each file needs at least three samples for the current and two previous
+frames. Histories start over at each file boundary.
+
+Check the CLI, CSV input and both playback cameras on CPU without training
+or opening a simulator.
+
+```bash
+python -B scripts/tools/actuator_net/actuator_net_train.py --help
+CUDA_VISIBLE_DEVICES="" python -B -m unittest \
+  scripts.tests.test_actuator_net_train scripts.tests.test_lw_motion_play \
+  scripts.tests.test_lw_rsl_rl_cfg scripts.tests.test_lw_play_launchers
+```
+
+### Review TensorBoard logs
+
+Preview candidate runs from the repository root.
+
+```bash
+python -B scripts/tools/clean_trash.py
+```
+
+The tool scans only `logs/rsl_rl/<experiment>/<YYYY-MM-DD_HH-MM-SS>[_name]/`
+in this checkout. It lists nonempty runs containing only regular files with
+standard TensorBoard event names. A single checkpoint, `params/`, `run.json`,
+an export, a link or any other entry protects the run. A `SHA256SUMS` file
+protects its entire subtree. Migration and asset conversion logs stay outside
+the scan.
+
+An event file may still belong to an active run. Stop any writers and review
+the list before adding `--apply`. That option requires typing `DELETE` in an
+interactive terminal to remove **all listed runs**. The tool checks each run
+again, skips changes detected since the preview and removes only the listed
+event files and the empty run directory. It never deletes a directory recursively.
 
 ### Export LW rough terrain for MuJoCo
 
@@ -475,3 +660,54 @@ The project uses some code from the following open-source code repositories:
 
 - [linden713/humanoid_amp](https://github.com/linden713/humanoid_amp)
 - [HybridRobotics/whole_body_tracking](https://github.com/HybridRobotics/whole_body_tracking)
+- [leggedrobotics/rsl_rl](https://github.com/leggedrobotics/rsl_rl)
+
+<details>
+<summary>RSL-RL 3.0.1 copyright notices and BSD-3-Clause license</summary>
+
+The LW extensions include code carried over from the former RSL-RL source tree.
+The following notices come from its file headers and license. The dependency
+path in the license refers to [the original tree at `814b563`](https://github.com/bhwxzx/robot_lab/tree/814b563971f1d8eff6af7fd8aecd6659cb440fbc/rsl_rl/licenses/dependencies).
+
+```text
+Copyright (c) 2020 Preferred Networks, Inc.
+Copyright (c) 2021-2024, The RSL-RL Project Developers.
+Copyright (c) 2021-2025, ETH Zurich and NVIDIA CORPORATION
+Copyright (c) 2022-2025, The Isaac Lab Project Developers.
+Copyright (c) 2025-2026, The Legged Lab Project Developers.
+Copyright (c) 2025-2026, The TienKung-Lab Project Developers.
+All rights reserved.
+
+Copyright (c) 2025, ETH Zurich
+Copyright (c) 2025, NVIDIA CORPORATION & AFFILIATES
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+See licenses/dependencies for license information of dependencies of this package.
+```
+
+</details>

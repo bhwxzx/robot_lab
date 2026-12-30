@@ -2,17 +2,22 @@
 """CPU checks for the LW shell launchers, native command line and optional dashboard."""
 
 import io
+import json
 import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
+from contextlib import chdir
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import gymnasium as gym
+import torch
+from isaaclab.utils.io import dump_yaml
 from isaaclab_rl.entrypoints.backends import cli_args_rsl_rl, train_rsl_rl
 from isaaclab_rl.entrypoints.backends.runner_rsl_rl import configure_rsl_rl_env_cfg
 from isaaclab_rl.entrypoints.common import apply_env_overrides
@@ -29,6 +34,7 @@ PREFIX = "RobotLab-Isaac-Velocity-"
 MOTION = "RobotLab-Isaac-BeyondMimic-Flat-LW-"
 DEFAULT_AGENT = "rsl_rl_cfg_entry_point"
 VELOCITY_AGENT = "rsl_rl_velocity_cfg_entry_point"
+POLICY_LAUNCHERS = ("normal_ppo", "dwaq", "roa", "amp", "amp_dwaq", "amp_roa", "command_amp")
 
 # Capture argument boundaries, including the three delegating AMP wrappers. Never execute a trainer.
 CAPTURE = r"""
@@ -86,6 +92,36 @@ def native_args(flags):
     return argv[2:]
 
 
+def training_selection(name, *flags):
+    command, = commands(name, *flags)
+    args, agent = train.cli_args.resolve_train_agent(native_args(command))
+    return args, cli_args_rsl_rl.update_rsl_rl_cfg(agent, args)
+
+
+def saved_run(args, agent):
+    """Synthetic resume metadata and checkpoint structure, never used by a training process."""
+    run = Path("logs/rsl_rl", agent.experiment_name, "2026_named run").resolve()
+    run.mkdir(parents=True)
+    manifest = dict(version=1, created_at="2026-12-30", library="rsl_rl", task=args.task,
+                    metadata={"agent": args.agent})
+    (run / "run.json").write_text(json.dumps(manifest))
+    dump_yaml(str(run / "params/agent.yaml"), agent)
+    state = dict(actor_state_dict={"w": torch.ones(1)}, critic_state_dict={"w": torch.ones(1)},
+                 optimizer_state_dict={}, iter=17, infos={})
+    if "Dwaq" in args.task:
+        state["vae_optimizer_state_dict"] = {}
+    if "Roa" in args.task:
+        state["hist_encoder_optimizer_state_dict"] = {}
+    if hasattr(agent, "amp_history_length"):
+        state.update(amp_contract=dict(algorithm=str(agent.algorithm.class_name).split(":")[-1],
+                                       velocity_estimation=getattr(agent, "use_velocity_estimation", True),
+                                       terrain=agent.critic.terrain_dim),
+                     amp_data={}, amp_discriminator_state_dict={}, amp_optimizer_state_dict={})
+    torch.save(state, run / "model_9.pt")
+    torch.save(state, run / "model_17.pt")
+    return run, state
+
+
 def resolve(flags):
     with patch.object(sys, "argv", ["test"]):
         argv = native_args(flags)
@@ -124,10 +160,180 @@ INVALID = (
     ("distil", "--resume"), ("distil", "--stage=bad"), ("distil", "--logger=wandb", "--logger=tensorboard"),
     ("roa", "--tensorboard", "--tb-port=0"), ("amp", "--open-tensorboard", "--tb-port=65536"),
     ("beyondmimic", "--tb-port", "6006"), ("amp", "--task=other"), ("dwaq", "--num_envs="),
+    ("roa", "--resume=false"), ("dwaq", "--checkpoint", "--seed=17"), ("normal_ppo", "--load_run="),
+    ("roa", "--max_iterations=0"), ("dwaq", "--max_iterations", "1.5"), ("normal_ppo", "--seed=bad"),
+    ("roa", "--no-resume_optimizer_state=true"), ("dwaq", "--checkpoint=a", "--checkpoint", "b"),
+    ("amp", "--resume=false"), ("amp_roa", "--load_run="), ("amp_dwaq", "--checkpoint", "--resume"),
+    ("command_amp", "--checkpoint=a", "--checkpoint=b"), ("amp", "--no-resume_optimizer_state=false"),
+    ("normal_ppo", "--unknown"), ("beyondmimic", "--resume"),
 )
 
 
 class LauncherTests(unittest.TestCase):
+    def test_ppo_resume_uses_manifest_selector_on_both_backends(self):
+        seen = set()
+        for name, flags, tasks in launchers():
+            if name not in POLICY_LAUNCHERS:
+                continue
+            for physics in ("ovphysx", "newton_mjwarp"):
+                with (self.subTest(task=tasks[0], physics=physics), tempfile.TemporaryDirectory() as tmp, chdir(tmp)):
+                    fresh, cfg = training_selection(name, *flags)
+                    run, _ = saved_run(fresh, cfg)
+                    other = run.parent / "z_legacy"
+                    other.mkdir()
+                    (other / "model_999.pt").touch()
+                    args, agent = training_selection(
+                        name, *flags, "--physics", physics, "--resume", "--max_iterations", "20",
+                        "--seed=17", "--no-resume_optimizer_state",
+                    )
+                    self.assertEqual((args.task, args.max_iterations, agent.seed), (tasks[0], 20, 17))
+                    self.assertTrue(agent.resume)
+                    self.assertFalse(args.resume_optimizer_state)
+                    self.assertEqual(args.checkpoint, str(run / "model_17.pt"))
+                    self.assertEqual(cli_args_rsl_rl.resolve_rsl_rl_training_checkpoint(args, agent, "runs"),
+                                     args.checkpoint)
+                    seen.add((args.task, physics))
+        self.assertEqual(len(seen), 34)
+
+    def test_ppo_explicit_sources_and_fresh_run(self):
+        for name in POLICY_LAUNCHERS:
+            with self.subTest(launcher=name), tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+                args, agent = training_selection(name, "--max_iterations=30", "--seed", "0")
+                self.assertEqual((args.max_iterations, agent.seed), (30, 0))
+                self.assertFalse(agent.resume)
+                self.assertIsNone(args.checkpoint)
+                self.assertTrue(args.resume_optimizer_state)
+                run, _ = saved_run(args, agent)
+                path = str(run / "model_17.pt")
+                for value in (path, str(run), "latest", "best"):
+                    args, agent = training_selection(name, "--resume", "--checkpoint", value)
+                    self.assertEqual(args.checkpoint, path)
+                    self.assertTrue(agent.resume and args.resume_optimizer_state)
+                with patch.object(cli_args_rsl_rl, "resolve_seed", wraps=cli_args_rsl_rl.resolve_seed) as seed:
+                    args, agent = training_selection(name, f"--checkpoint={path}", "--load_run", "other", "--seed=-1")
+                    seed.assert_called_once_with(-1)
+                    self.assertEqual(args.seed, agent.seed)
+                    self.assertGreaterEqual(agent.seed, 0)
+                with patch.object(cli_args_rsl_rl, "retrieve_file_path", return_value=path) as explicit:
+                    selected = cli_args_rsl_rl.resolve_rsl_rl_training_checkpoint(args, agent, "runs")
+                    self.assertEqual(selected, path)
+                    explicit.assert_called_once_with(path)
+                for resume in ([], ["--resume"]):
+                    args, agent = training_selection(name, "--load_run=2026_.* run", *resume)
+                    self.assertEqual(args.checkpoint, path)
+                    self.assertTrue(agent.resume)
+                    self.assertEqual(agent.load_run, "2026_.* run")
+
+    def test_resume_defaults_exclude_distillation(self):
+        for name in POLICY_LAUNCHERS:
+            with self.subTest(launcher=name):
+                argv, = commands(name, "--resume")
+                self.assertIn("--resume", argv)
+                self.assertEqual(argv.count("--checkpoint=latest"), 1)
+        argv, = commands("distil", "--stage=student", "--resume", "--checkpoint", __file__)
+        self.assertEqual(argv[argv.index("--checkpoint") + 1], str(Path(__file__).resolve()))
+        self.assertNotIn("--checkpoint=latest", argv)
+
+    def test_amp_resume_resolves_velocity_agent_and_custom_experiment_first(self):
+        for name, flags in (("command_amp", ["--agent", VELOCITY_AGENT, "--velocity=off"]),
+                            ("amp_roa", ["--experiment_name", "my experiment", "--velocity=off"])):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+                args, agent = training_selection(name, *flags)
+                self.assertFalse(agent.use_velocity_estimation)
+                self.assertFalse(agent.experiment_name.endswith("_velocity"))
+                run, _ = saved_run(args, agent)
+                wrong = run.parent / "newer"
+                wrong.mkdir()
+                meta = json.loads((run / "run.json").read_text())
+                meta.update(created_at="2026-12-31", metadata={"agent": "other"})
+                (wrong / "run.json").write_text(json.dumps(meta))
+                (wrong / "model_21.pt").touch()
+                selected, _ = training_selection(name, *flags, "--resume")
+                self.assertEqual(selected.checkpoint, str(run / "model_17.pt"))
+                selected, _ = training_selection(name, *flags, "--resume", "agent.load_run=2026_.*",
+                                                  "agent.load_checkpoint=model_9.pt")
+                self.assertEqual(selected.checkpoint, str(run / "model_9.pt"))
+                with self.assertRaisesRegex(ValueError, "does not match"):
+                    training_selection(name, *flags, "--checkpoint", str(wrong))
+
+    def test_legacy_sources_stop_before_dashboard_or_training(self):
+        for name in POLICY_LAUNCHERS:
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+                _, agent = training_selection(name)
+                old = Path("logs/rsl_rl", agent.experiment_name, "2026_old").resolve()
+                (old / "params").mkdir(parents=True)
+                (old / "params/agent.yaml").write_text("policy: {}\n")
+                model = old / "model_50000.pt"
+                model.touch()
+                with (patch.object(train, "run_train_cli") as train_cli,
+                      patch.object(tb, "training_dashboard") as dashboard, patch.object(torch, "load") as load):
+                    for flags, error in (
+                        (["--resume"], "No compatible manifested run"),
+                        (["--load_run=2026_.*"], "Legacy policy"),
+                        (["--resume", "--load_run", "2026_old"], "Legacy policy"),
+                        (["--checkpoint", str(old)], "Legacy policy"),
+                        (["--checkpoint", str(model)], "Legacy policy"),
+                    ):
+                        argv, = commands(name, "--tensorboard", *flags)
+                        with self.subTest(flags=flags), self.assertRaisesRegex(ValueError, error):
+                            train.main(argv)
+                    train_cli.assert_not_called()
+                    dashboard.assert_not_called()
+                    load.assert_not_called()
+
+    def test_local_resume_checkpoint_format_and_optimizer_switch(self):
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            args, agent = training_selection("amp")
+            run, state = saved_run(args, agent)
+            path = run / "model_17.pt"
+            for changes, error in (
+                ({"model_state_dict": {}}, "RSL-RL 6.x"),
+                ({"student_state_dict": {}}, "RSL-RL 6.x"),
+                ({"amp_contract": {**state["amp_contract"], "velocity_estimation": False}}, "contract mismatch"),
+            ):
+                with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                    torch.save({**state, **changes}, path)
+                    training_selection("amp", "--resume")
+            state.pop("amp_optimizer_state_dict")
+            torch.save(state, path)
+            with self.assertRaisesRegex(ValueError, "amp_optimizer_state_dict"):
+                training_selection("amp", "--resume")
+            state.pop("optimizer_state_dict")
+            torch.save(state, path)
+            with self.assertRaisesRegex(ValueError, "optimizer state"):
+                training_selection("amp", "--resume")
+            selected, _ = training_selection("amp", "--resume", "--no-resume_optimizer_state")
+            self.assertEqual(selected.checkpoint, str(path))
+
+    def test_missing_corrupt_and_remote_resume_references(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "missing.pt"
+            with patch.object(train, "run_train_cli") as run, patch.object(tb, "training_dashboard") as dashboard:
+                argv, = commands("amp", "--checkpoint", str(path))
+                with self.assertRaisesRegex(FileNotFoundError, "missing.pt"):
+                    train.main(argv)
+                path.touch()
+                with self.assertRaisesRegex(ValueError, "Cannot read RSL-RL checkpoint"):
+                    train.main(argv)
+                dashboard.assert_not_called()
+                run.assert_not_called()
+            remote = "wandb:entity/project/run"
+            with patch.object(cli_args_rsl_rl, "resolve_wandb_checkpoint") as download:
+                args, _ = training_selection("amp", "--checkpoint", remote)
+                self.assertEqual(args.checkpoint, remote)
+                download.assert_not_called()
+
+    def test_direct_training_aliases_pin_the_same_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp, chdir(tmp):
+            args, agent = training_selection("amp")
+            run, _ = saved_run(args, agent)
+            for flags in (["--resume"], ["--load_run", "2026_named run"]):
+                with self.subTest(flags=flags):
+                    argv = native_args(["--task", args.task, "--headless", *flags])
+                    selected, cfg = train.cli_args.resolve_train_agent(argv)
+                    self.assertTrue(cfg.resume)
+                    self.assertEqual(selected.checkpoint, str(run / "model_17.pt"))
+
     def test_all_native_configs(self):
         registered = {t for t in gym.registry if t.startswith("RobotLab-") and "-LW-" in t and "-Play-" not in t}
         self.assertEqual(len(registered), 23)
@@ -245,6 +451,10 @@ source scripts/start_distil.sh "$@"
                 self.assertEqual(result.returncode, 0)
                 self.assertIn("--open-tensorboard", result.stdout)
                 self.assertNotIn(TRAIN, result.stdout)
+                if name in POLICY_LAUNCHERS:
+                    for option in ("--resume", "--checkpoint", "--load_run", "--no-resume_optimizer_state",
+                                   "--max_iterations", "--seed"):
+                        self.assertIn(option, result.stdout)
                 if name == "command_amp":
                     self.assertNotIn("Rough", result.stdout)
                 if name == "amp_dwaq":

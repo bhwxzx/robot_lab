@@ -1,81 +1,91 @@
 name: Bug report
-description: File a bug report for the repository
-
+description: Report a reproducible problem with Robot Lab on native Isaac Lab 3.1.
 body:
-- type: markdown
-  attributes:
-    value: |
-      **Your help in making robot_lab better is greatly appreciated!**
+  - type: markdown
+    attributes:
+      value: |
+        Search [this repository's issues](https://github.com/bhwxzx/robot_lab/issues?q=is%3Aissue) first.
+        Remove credentials, private paths and sensitive data from commands and logs.
 
-      * Please ensure that:
-        * The issue hasn't already been reported by using the [issue search](https://github.com/fan-ziqi/robot_lab/search?q=is%3Aissue&type=issues).
-        * The issue is not listed in the Isaac Lab's[Known Issues](https://isaac-sim.github.io/IsaacLab/main/source/refs/issues.html) documentation.
-        * The issue is not listed in the Isaac Sim's [Known Issues](https://docs.isaacsim.omniverse.nvidia.com/latest/overview/known_issues.html) documentation.
-      * For questions, please consider [open a discussion](https://github.com/fan-ziqi/robot_lab/discussions).
-      <br>
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: What did you expect to happen? What happened instead?
+    validations:
+      required: true
 
-- type: textarea
-  attributes:
-    label: Description
-    description: A clear and concise description of the bug/issue. Try to provide a minimal example to reproduce it.
-    placeholder: |
-      Markdown formatting might be applied to the text.
+  - type: input
+    id: task
+    attributes:
+      label: Task ID
+      description: For a task-specific problem, include the full registered ID.
+      placeholder: RobotLab-Isaac-Velocity-Flat-LW-wheel-Dwaq-v0
 
-      ```python
-      # use triple backticks for code blocks or terminal output/error messages
-      ```
-  validations:
-    required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the working directory, exact launch command, configuration overrides and seed if applicable.
+    validations:
+      required: true
 
-- type: input
-  attributes:
-    label: Isaac Lab version
-    description: It can be found in the `VERSION` file located in either the repository or the build folder.
-    placeholder: e.g. 2.3.0
-  validations:
-    required: true
-- type: input
-  attributes:
-    label: Isaac Sim version
-    description: It can be found in the `VERSION` file located in either the repository or the build folder.
-    placeholder: e.g. 5.1.0
-  validations:
-    required: true
-- type: input
-  attributes:
-    label: Operating System (OS)
-    placeholder: e.g. Ubuntu 24.04
-  validations:
-    required: true
-- type: input
-  attributes:
-    label: GPU Name
-    placeholder: e.g. RTX 4090
-  validations:
-    required: true
-- type: input
-  attributes:
-    label: GPU Driver and CUDA versions
-    description: The GPU driver and CUDA versions can be obtained with the command `nvidia-smi`.
-    placeholder: e.g. Driver 550.144.03, CUDA 12.4
-  validations:
-    required: true
+  - type: textarea
+    id: revisions
+    attributes:
+      label: Robot Lab and Isaac Lab revisions
+      description: |
+        Run `git rev-parse HEAD` in Robot Lab. In the Isaac Lab checkout, run
+        `git describe --tags --always` and `git rev-parse HEAD`.
+        If you use a packaged build, give the release and installation method.
+      placeholder: |
+        Robot Lab commit
+        Isaac Lab release (e.g. v3.1.0) and commit
+    validations:
+      required: true
 
-- type: textarea
-  attributes:
-    label: Logs
-    description: |
-      Include the relevant log files. See the *Checking the internal logs from the simulator* in Isaac Lab's
-      [Tricks and Troubleshooting](https://isaac-sim.github.io/IsaacLab/main/source/refs/troubleshooting.html)
-      documentation for details about the locations of the log files.
-    placeholder: |
-      Paste the log content here or attach the log files.
+  - type: input
+    id: packages
+    attributes:
+      label: Python, PyTorch and RSL-RL versions
+      description: Report the versions in the environment that ran the command. Mark missing packages as unavailable.
+      placeholder: Python 3.12.16, torch 2.11.0+cu130, rsl-rl-lib-extras 6.0.0.2
+    validations:
+      required: true
 
-      ```txt
-      Use triple backticks to format the pasted log text.
-      ```
+  - type: dropdown
+    id: physics
+    attributes:
+      label: Physics backend
+      options:
+        - ovphysx
+        - newton_mjwarp
+        - Other or unknown
 
-- type: textarea
-  attributes:
-    label: Additional information
-    placeholder: Any other information that might be helpful.
+  - type: dropdown
+    id: viewer
+    attributes:
+      label: Visualization backend
+      description: If sensor rendering is involved, also give the renderer in the reproduction steps.
+      options:
+        - none (headless)
+        - newton
+        - newton_rtx
+        - Other or unknown
+
+  - type: textarea
+    id: system
+    attributes:
+      label: Operating system and GPU
+      description: |
+        Include the OS version and, for GPU runs, the GPU model and driver from `nvidia-smi`.
+        Report `torch.version.cuda` separately for the CUDA version used to build PyTorch.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or traceback
+      description: Include the first error and the lines leading up to it.
+      render: text

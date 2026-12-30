@@ -2,6 +2,7 @@
 """LW playback configuration and CPU checks that run before simulation starts."""
 
 import json
+import warnings
 from pathlib import Path
 
 import torch
@@ -11,9 +12,13 @@ from tensordict import TensorDict
 from robot_lab.rl.rsl_rl_runtime import check_rsl_rl_installation
 
 if __package__:
+    from .cli_args import is_lw_velocity
+    from .evaluation import policy as policy_checks
     from .evaluation.contracts import JOINTS, live_contract
     from .evaluation.motion_contracts import TERMS
 else:
+    from cli_args import is_lw_velocity
+    from evaluation import policy as policy_checks
     from evaluation.contracts import JOINTS, live_contract
     from evaluation.motion_contracts import TERMS
 
@@ -34,9 +39,6 @@ def prepare_motion(cfg, mode: str, show_reference: bool) -> None:
     else:
         from evaluation.motion import digest, prepare
 
-    cfg.viewer.origin_type = "asset_root"
-    cfg.viewer.asset_name = "robot"
-    cfg.viewer.env_index = 0
     motion = cfg.commands.motion
     motion.debug_vis = show_reference
     scenario = {
@@ -50,7 +52,7 @@ def prepare_motion(cfg, mode: str, show_reference: bool) -> None:
     prepare(cfg, scenario, record=False)
 
 
-def _check_metadata(directory: Path, task: str, entry: str, agent) -> None:
+def _check_metadata(directory: Path, task: str, entry: str, cfg, agent) -> None:
     """Check provenance when present, including tasks with identical actor shapes."""
     run = directory / "run.json"
     if run.is_file():
@@ -60,7 +62,24 @@ def _check_metadata(directory: Path, task: str, entry: str, agent) -> None:
                 or meta.get("metadata", {}).get("agent", entry) != entry):
             raise ValueError(f"Checkpoint run does not match {task} / {entry}: {run}")
     params = directory / "params" / "agent.yaml"
-    if params.is_file():
+    if is_lw_velocity(task):
+        missing = []
+        for path in (params, params.with_name("env.yaml")):
+            if not path.exists() and not path.is_symlink():
+                missing.append(str(path))
+                continue
+            try:
+                root = yaml.compose(path.read_text(encoding="utf-8"))
+                if path == params:
+                    policy_checks.check_velocity_agent(root, agent)
+                else:
+                    policy_checks.check_velocity_environment(root, cfg, wheel=policy_checks.is_wheel_velocity(task))
+            except (OSError, ValueError, yaml.YAMLError) as error:
+                raise ValueError(f"Incompatible configuration snapshot {path}: {error}") from error
+        if missing:
+            warnings.warn(f"Missing {', '.join(missing)}. Cannot verify all training settings for {task}.",
+                          RuntimeWarning, stacklevel=2)
+    elif params.is_file():
         saved = yaml.load(params.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
         if (not isinstance(saved, dict) or "policy" in saved
                 or saved.get("class_name") != agent.class_name or not isinstance(saved.get("algorithm"), dict)
@@ -106,27 +125,14 @@ def _policy_schema(task, cfg, agent, role):
 def read_checkpoint(path: Path, task: str, entry: str, cfg, agent, role: str) -> dict:
     """Keep the checked CPU tensors for strict inference-only loading, avoiding a second file read."""
     check_rsl_rl_installation()
-    _check_metadata(path.parent, task, entry, agent)
+    _check_metadata(path.parent, task, entry, cfg, agent)
     data = torch.load(path, weights_only=True, map_location="cpu")
     if not isinstance(data, dict) or "model_state_dict" in data:
         raise ValueError("Expected an RSL-RL 6.x checkpoint. Convert legacy weights separately.")
     weights = data.get(f"{role}_state_dict")
     if not isinstance(weights, dict) or not weights or {"actor_state_dict", "student_state_dict"} <= data.keys():
         raise ValueError(f"Expected an unambiguous RSL-RL 6.x {role} checkpoint for {task}")
-    if hasattr(agent, "amp_history_length"):
-        from rsl_rl.utils import resolve_callable
-
-        algorithm = resolve_callable(agent.algorithm.class_name)
-        amp = data.get("amp_contract")
-        if (not isinstance(amp, dict) or amp.get("algorithm") != algorithm.__name__
-                or amp.get("velocity_estimation") != getattr(agent, "use_velocity_estimation", True)
-                or amp.get("terrain") != agent.critic.terrain_dim):
-            raise ValueError(f"AMP checkpoint contract mismatch for {task}")
-    elif "amp_contract" in data:
-        raise ValueError(f"Unexpected AMP checkpoint for {task}")
-    velocity = getattr(getattr(agent, role), "use_velocity_estimation", None)
-    if "use_velocity_estimation" in data and data["use_velocity_estimation"] != velocity:
-        raise ValueError("ROA velocity architecture mismatch")
+    policy_checks.check_policy_architecture(data, task, agent, role)
     model = _policy_schema(task, cfg, agent, role)
     schema = model.state_dict()
     if any(not isinstance(t, torch.Tensor) or (k in schema and t.dtype != schema[k].dtype)

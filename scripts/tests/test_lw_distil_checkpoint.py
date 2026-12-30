@@ -8,18 +8,22 @@ import signal
 import sys
 import tempfile
 import unittest
+from copy import deepcopy
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import onnx
 import torch
-from isaaclab_rl.entrypoints.backends.runner_rsl_rl import create_rsl_rl_runner
+from isaaclab_rl.entrypoints.backends import train_rsl_rl
+from isaaclab_rl.entrypoints.backends.runner_rsl_rl import create_rsl_rl_runner, rsl_rl_load_cfg
+from isaaclab_tasks.utils import resolve_task_config
 from onnx.reference import ReferenceEvaluator
 from tensordict import TensorDict
 
 from scripts.reinforcement_learning.rsl_rl import play, train
 from scripts.tests.test_lw_distil_cfg import PREFIX, resolve
+from scripts.tests.test_lw_train_launchers import native_args
 
 
 def build(mode, role):
@@ -80,6 +84,73 @@ class DistillationCheckpointTests(unittest.TestCase):
             torch.testing.assert_close(restored.alg.teacher(obs), expected)
             torch.testing.assert_close(restored.alg.student(obs), runner.alg.student(obs))
             self.assertFalse(restored.alg.optimizer.state)
+
+    @torch.no_grad()
+    def test_student_cli_loads_teacher_or_resumes_student(self):
+        no_optimizer = "--no-resume_optimizer_state"
+        for mode in ("leg", "wheel"):
+            task = PREFIX + mode + "-student-v0"
+            for role, flags, has_optimizer in (
+                ("teacher", [], True),
+                ("teacher", [no_optimizer], True),
+                ("student", ["--resume"], True),
+                ("student", ["agent.resume=true"], True),
+                ("student", ["--resume", no_optimizer], True),
+                ("student", ["--resume", no_optimizer], False),
+                ("student", ["agent.resume=true", no_optimizer], False),
+            ):
+                with self.subTest(mode=mode, role=role, flags=flags, has_optimizer=has_optimizer):
+                    resume = role == "student"
+                    source, _ = build(mode, role)
+                    source.alg.optimizer.param_groups[0]["lr"] = 0.0007
+                    data = torch.load(save(source, 17), weights_only=True)
+                    if not has_optimizer:
+                        data.pop("optimizer_state_dict")
+                    # Use an existing path for the file check and keep all weights in memory.
+                    original = sys.argv
+                    with patch.object(torch, "load", return_value=data) as read:
+                        argv = native_args(["--task", task, "--checkpoint", __file__, *flags])
+                    read.assert_called_once_with(Path(__file__), map_location="cpu", weights_only=True)
+                    self.assertIs(sys.argv, original)
+                    with patch.object(sys, "argv", ["train.py"]):
+                        args = train_rsl_rl._parse_args(argv)
+                        _, agent = resolve_task_config(args.task, args.agent)
+                    self.assertEqual(agent.resume, resume)
+                    self.assertEqual(args.checkpoint, __file__)
+
+                    target, _ = build(mode, "student")
+                    target.alg.optimizer.param_groups[0]["lr"] = 0.0003
+                    expected_teacher = data["teacher_state_dict" if resume else "actor_state_dict"]
+                    expected_student = (
+                        data["student_state_dict"] if resume else deepcopy(target.alg.student.state_dict())
+                    )
+                    buffer = io.BytesIO()
+                    torch.save(data, buffer)
+                    buffer.seek(0)
+                    load_cfg = rsl_rl_load_cfg(target, args.resume_optimizer_state)
+                    target.load(buffer, load_cfg=load_cfg, map_location="cpu")
+                    self.assertTrue(target.alg.teacher_loaded)
+                    torch.testing.assert_close(target.alg.teacher.state_dict(), expected_teacher, rtol=0, atol=0)
+                    torch.testing.assert_close(target.alg.student.state_dict(), expected_student, rtol=0, atol=0)
+                    self.assertEqual(target.current_learning_iteration, 17 if resume else 0)
+                    expected_lr = 0.0007 if resume and no_optimizer not in flags else 0.0003
+                    self.assertEqual(target.alg.optimizer.param_groups[0]["lr"], expected_lr)
+
+    def test_student_cli_rejects_wrong_role_and_missing_requested_optimizer(self):
+        for mode in ("leg", "wheel"):
+            flags = ["--task", PREFIX + mode + "-student-v0", "--checkpoint", __file__, "agent.resume=true"]
+            with self.subTest(mode=mode), patch.object(train, "run_train_cli") as launch:
+                teacher, _ = build(mode, "teacher")
+                student, _ = build(mode, "student")
+                data = torch.load(save(student, 17), weights_only=True)
+                data.pop("optimizer_state_dict")
+                with patch.object(torch, "load", return_value=data):
+                    with self.assertRaisesRegex(ValueError, "optimizer state"):
+                        train.main(flags)
+                with patch.object(torch, "load", return_value=torch.load(save(teacher, 17), weights_only=True)):
+                    with self.assertRaisesRegex(ValueError, "Missing LW teacher"):
+                        train.main([*flags, "--no-resume_optimizer_state"])
+                launch.assert_not_called()
 
     @torch.no_grad()
     def test_play_real_weights_and_wrong_checkpoint(self):

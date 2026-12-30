@@ -9,6 +9,8 @@
 """Play RSL-RL 6.x policies. Export is opt-in and always targets a new directory."""
 
 import argparse
+import math
+import re
 import sys
 from contextlib import ExitStack
 from copy import copy
@@ -27,9 +29,11 @@ import warp as wp
 
 wp.config.enable_backward = False
 
+import gymnasium as gym
 import torch
 from isaaclab.app import launch_simulation
 from isaaclab.cli import load_external_tasks
+from isaaclab.envs.mdp.commands import UniformVelocityCommand
 from isaaclab.utils.seed import configure_seed
 from isaaclab_rl.entrypoints.backends import cli_args_rsl_rl, play_rsl_rl
 from isaaclab_rl.entrypoints.backends.runner_rsl_rl import (
@@ -38,6 +42,7 @@ from isaaclab_rl.entrypoints.backends.runner_rsl_rl import (
     wrap_rsl_rl_env,
 )
 from isaaclab_rl.entrypoints.common import (
+    CHECKPOINT_SELECTORS,
     apply_env_overrides,
     apply_video_recording,
     close_env,
@@ -45,6 +50,7 @@ from isaaclab_rl.entrypoints.common import (
     pre_launch_video_config,
 )
 from isaaclab_rl.rsl_rl import RslRlDistillationRunnerCfg
+from isaaclab_rl.utils.wandb import is_wandb_checkpoint
 from isaaclab_tasks.utils import resolve_task_config
 
 if __package__:
@@ -66,25 +72,127 @@ def play_task(task: str, train_env_cfg: bool, agent: str = "rsl_rl_cfg_entry_poi
     return candidate
 
 
-def keyboard_commands(cfg, keys: set[str]):
+class KeyboardVelocityCommand(UniformVelocityCommand):
+    """Publish held keys through the same base velocity term used by observations and rewards."""
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self._keys: set[str] = set()
+        self._changed = True
+
+    def on_key(self, code: str, pressed: bool):
+        (self._keys.add if pressed else self._keys.discard)(code)
+        self._changed = True
+
+    def clear_keys(self):
+        self._keys.clear()
+        self._changed = True
+
+    def _axis(self, positive, negative, limits):
+        forward = positive in self._keys
+        if forward == (negative in self._keys):
+            return 0.0
+        return limits[1] if forward else limits[0]
+
+    def _resample_command(self, env_ids):
+        # Resets and periodic resampling must preserve the operator's current input.
+        ranges = self.cfg.ranges
+        velocity = (
+            self._axis("KeyW", "KeyS", ranges.lin_vel_x),
+            self._axis("KeyA", "KeyD", ranges.lin_vel_y),
+            self._axis("KeyQ", "KeyE", ranges.ang_vel_z),
+        )
+        self.vel_command_b[env_ids] = self.vel_command_b.new_tensor(velocity)
+        self.is_standing_env[env_ids] = not any(velocity)
+        self._changed = False
+
+    def _update_command(self):
+        # Apply input after scoring the previous action, before recording the next observation.
+        if self._changed:
+            self._resample_command(slice(None))
+
+
+def keyboard_commands(cfg):
     """Configure a single environment with commands from the active viewer window."""
     cfg.scene.num_envs = 1
     cfg.terminations.time_out = None
-    cfg.commands.base_velocity.debug_vis = False
-    cfg.viewer.origin_type = "asset_root"
-    cfg.viewer.asset_name = "robot"
-    cfg.viewer.env_index = 0
-    ranges = cfg.commands.base_velocity.ranges
+    command = cfg.commands.base_velocity
+    command.class_type = KeyboardVelocityCommand
+    command.heading_command = False
+    command.ranges.heading = None
+    command.debug_vis = False
 
-    def commands(env):
-        return torch.tensor([[
-            (("KeyW" in keys) - ("KeyS" in keys)) * ranges.lin_vel_x[1],
-            (("KeyA" in keys) - ("KeyD" in keys)) * ranges.lin_vel_y[1],
-            (("KeyQ" in keys) - ("KeyE" in keys)) * ranges.ang_vel_z[1],
-        ]], dtype=torch.float, device=env.device)
 
-    cfg.observations.policy.velocity_commands.func = commands
-    cfg.observations.policy.velocity_commands.params = {}
+class MotionFollowCamera(gym.Wrapper):
+    """Translate the native view with robot 0 without rotating it during a leg/wheel transition."""
+
+    def __init__(self, env, viewer):
+        super().__init__(env)
+        self._viewer = viewer
+        # Newton writes world poses back to its cfg, so retain the original offsets.
+        self._eye = tuple(viewer.cfg.eye)
+        self._lookat = tuple(viewer.cfg.lookat)
+
+    def reset(self, *args, **kwargs):
+        result = self.env.reset(*args, **kwargs)
+        self._update_view()
+        return result
+
+    def step(self, action):
+        result = self.env.step(action)
+        self._update_view()
+        return result
+
+    def _update_view(self):
+        if self._viewer.sensor_view_selected:
+            return
+        origin = self.unwrapped.scene["robot"].data.root_pos_w.torch[0].tolist()
+        eye = tuple(x + dx for x, dx in zip(origin, self._eye, strict=True))
+        target = tuple(x + dx for x, dx in zip(origin, self._lookat, strict=True))
+        self._viewer.set_camera_view(eye, target)
+
+
+class KeyboardFollowCamera(gym.Wrapper):
+    """Follow robot 0 in the keyboard window after each native reset or control step."""
+
+    def __init__(self, env, viewer):
+        super().__init__(env)
+        self._viewer = viewer
+        self._target = None
+        self._heading = 0.0
+        # Use a 100 ms time constant in simulation time, independent of the display frame rate.
+        self._alpha = 1.0 - math.exp(-self.unwrapped.step_dt / 0.1)
+
+    def reset(self, *args, **kwargs):
+        result = self.env.reset(*args, **kwargs)
+        self._target = None
+        self._update_view()
+        return result
+
+    def step(self, action):
+        result = self.env.step(action)
+        _, _, terminated, truncated, _ = result
+        self._update_view(terminated, truncated)
+        return result
+
+    def _update_view(self, *reset_flags: torch.Tensor) -> None:
+        # Newton's set_camera_view also moves the selected scene sensor.
+        if self._viewer.sensor_view_selected:
+            self._target = None
+            return
+        data = self.unwrapped.scene["robot"].data
+        # Transfer only env 0's position, yaw and reset flags to the host together.
+        fields = [data.root_pos_w.torch[0], data.heading_w.torch[:1]]
+        fields.extend(flag[:1] for flag in reset_flags)
+        x, y, z, heading, *resets = torch.cat(fields).tolist()
+        target = (x, y, z)
+        if self._target is not None and not any(resets):
+            target = tuple(a + self._alpha * (b - a) for a, b in zip(self._target, target, strict=True))
+            heading = self._heading + self._alpha * math.remainder(heading - self._heading, math.tau)
+        self._target, self._heading = target, heading
+        x, y, z = target
+        eye = (x - 3.0 * math.cos(heading), y - 3.0 * math.sin(heading), z + 0.5)
+        self._viewer.set_camera_view(eye, target)
 
 
 def export_policy(runner, directory: Path) -> None:
@@ -99,7 +207,10 @@ def _parse_arguments(argv: list[str]):
     parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     parser.add_argument("--export_dir", nargs="?", const=True, metavar="DIR",
                         help="Export JIT and ONNX to a new directory (default: <checkpoint directory>/exported)")
-    parser.add_argument("--keyboard", action="store_true", help="W/S, A/D and Q/E in the viewer")
+    parser.add_argument("--keyboard", action="store_true",
+                        help="Follow the robot. W/S forward/back, Q/E turn, A/D strafe if supported")
+    parser.add_argument("--free-camera", action="store_true",
+                        help="Use the mouse for the camera during --keyboard. Movement keys control the robot.")
     parser.add_argument("--max_steps", type=int, help="Stop playback after this many control steps")
     parser.add_argument("--motion-mode", choices=("nominal_start", "randomized_start", "randomized_phase"),
                         help="LW BeyondMimic reset and randomization mode (default: nominal_start)")
@@ -108,6 +219,8 @@ def _parse_arguments(argv: list[str]):
         parser.print_help()
         print("LW defaults: --physics ovphysx --viz newton. Aliases: --headless, --load_run RUN,"
               " --use_pretrained_checkpoint")
+        print("LW velocity defaults to --checkpoint latest. Use --load_run for a run pattern"
+              " or --checkpoint DIR to search only that directory.")
     argv = list(argv)
     if sum(token.split("=", 1)[0] == "--export_dir" for token in argv) > 1:
         parser.error("Specify --export_dir only once")
@@ -121,6 +234,8 @@ def _parse_arguments(argv: list[str]):
         parser.error("Use --export_dir without a value or specify a non-empty path")
     if options.max_steps is not None and options.max_steps < 1:
         parser.error("--max_steps must be positive")
+    if options.free_camera and not options.keyboard:
+        parser.error("--free-camera requires --keyboard")
     for flag in remaining:
         key = flag.split("=", 1)[0]
         if key in ("--resume", "--run_name", "--logger", "--log_project_name", "--max_iterations", "--distributed"):
@@ -158,6 +273,11 @@ def _parse_arguments(argv: list[str]):
         args.num_envs = 500
     # The native parser canonicalizes --physics, --viz and other presets into Hydra overrides.
     overrides = sys.argv[1:]
+    # --load_run is already an agent.load_run override. Preserve explicit search patterns.
+    if not motion and args.checkpoint is None and not any(
+        o.partition("=")[0].lstrip("+") in ("agent.load_run", "agent.load_checkpoint") for o in overrides
+    ):
+        args.checkpoint = "latest"
     for override in overrides:
         key, _, value = override.partition("=")
         if key in ("physics", "env.sim.physics") and value not in ("ovphysx", "newton_mjwarp"):
@@ -196,12 +316,32 @@ def prepare_playback(argv: list[str]):
     return options, args, cfg, agent
 
 
+def _resolve_checkpoint(selector, agent, cfg) -> str | None:
+    """Keep explicit velocity directories literal and delegate all other selectors to Isaac Lab."""
+    source = selector.checkpoint
+    if (cli_args.is_lw_velocity(selector.task) and source and source not in CHECKPOINT_SELECTORS
+            and source != "pretrained" and not is_wandb_checkpoint(source) and Path(source).is_dir()):
+        # Native Play treats the directory name as a run regex and can select a sibling.
+        pattern = re.compile(agent.load_checkpoint)
+        files = (p for p in Path(source).glob("*.pt") if pattern.match(p.name) and p.is_file())
+
+        def checkpoint_order(path: Path):
+            # Match Isaac Lab's numeric ordering so model_17.pt follows model_9.pt.
+            return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", path.name)]
+
+        selected = max(files, key=checkpoint_order, default=None)
+        if selected is None:
+            raise ValueError(f"No checkpoints in '{source}' match '{agent.load_checkpoint}'.")
+        return str(selected)
+    root = Path("logs/rsl_rl", agent.experiment_name).resolve()
+    return play_rsl_rl._resolve_checkpoint(selector, agent, cfg, str(root))
+
+
 def main(argv: list[str]) -> None:
     options, args, cfg, agent = prepare_playback(argv)
-    root = Path("logs/rsl_rl", agent.experiment_name).resolve()
     selector = copy(args)
     selector.task = play_task(args.task, True, args.agent)
-    checkpoint = play_rsl_rl._resolve_checkpoint(selector, agent, cfg, str(root))
+    checkpoint = _resolve_checkpoint(selector, agent, cfg)
     if checkpoint is None:
         return
     path = Path(checkpoint).resolve()
@@ -211,9 +351,8 @@ def main(argv: list[str]) -> None:
     print(f"Playing {args.task} from {path}")
     with launch_simulation(cfg, args), ExitStack() as cleanup:
         apply_env_overrides(args, cfg)
-        keys = set()
         if options.keyboard:
-            keyboard_commands(cfg, keys)
+            keyboard_commands(cfg)
         if args.video:
             directory = Path("logs/playback") / agent.experiment_name / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
             directory.mkdir(parents=True, exist_ok=False)
@@ -223,14 +362,22 @@ def main(argv: list[str]) -> None:
         raw = create_isaaclab_env(args.task, cfg, args, convert_marl_to_single_agent=False)
         cleanup.callback(close_env, raw)
         if options.keyboard:
-            sources = [v.key_event_source for v in raw.unwrapped.sim.visualizers if v.key_event_source is not None]
-            if not sources:
+            viewer = next((v for v in raw.unwrapped.sim.visualizers if v.key_event_source is not None), None)
+            if viewer is None:
                 raise ValueError("--keyboard requires a viewer with keyboard input, e.g. --viz newton")
 
-            def on_key(code, pressed):
-                (keys.add if pressed else keys.discard)(code)
-
-            cleanup.enter_context(sources[0].add_key_listener(on_key, keys.clear))
+            command = raw.unwrapped.command_manager.get_term("base_velocity")
+            cleanup.enter_context(viewer.key_event_source.add_key_listener(command.on_key, command.clear_keys))
+            # Reserve WASD/QE for teleoperation in both modes. Mouse navigation stays available.
+            viewer.set_camera_keys_enabled(False)
+            cleanup.callback(viewer.set_camera_keys_enabled, True)
+            if not options.free_camera:
+                raw = KeyboardFollowCamera(raw, viewer)
+        elif cli_args.is_lw_motion(args.task):
+            # A headless run has no window, but --video may supply a Newton visualizer for capture.
+            viewer = next((v for v in raw.unwrapped.sim.visualizers if v.cfg.backend.visualizer_type == "newton"), None)
+            if viewer is not None:
+                raw = MotionFollowCamera(raw, viewer)
         env = wrap_rsl_rl_env(raw, agent)
         runner = create_rsl_rl_runner(env, agent, inference=True)
         if args.deterministic:

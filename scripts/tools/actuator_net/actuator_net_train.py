@@ -1,26 +1,23 @@
+"""从仓库根目录运行。训练时可传入多个 CSV 所在目录或单个文件，回放时加载已有模型绘图。
 
-"""
-    1. [推荐] 联合训练 (使用包含多个 CSV 文件的文件夹):
-    python train_actuator_network.py --mode train --data my_robot/logs_folder --output my_robot/actuator_net.pt
-
-    2. 单文件训练:
-    python train_actuator_network.py --mode train --data my_robot/motor_log.csv --output my_robot/actuator_net.pt
-    
-    3. 评估与画图查看 (Play 模式，不训练，仅加载现有模型对比真实曲线):
-    python train_actuator_network.py --mode play --data my_robot/logs_folder --output my_robot/actuator_net.pt
+    model="$PWD/my_robot/actuator_net.pt"
+    python scripts/tools/actuator_net/actuator_net_train.py --mode train --data my_robot/logs_folder --output "$model"
+    python scripts/tools/actuator_net/actuator_net_train.py --mode train --data my_robot/motor_log.csv --output "$model"
+    python scripts/tools/actuator_net/actuator_net_train.py --mode play --data my_robot/logs_folder --output "$model"
 """
 
-import os
 import argparse
-from matplotlib import pyplot as plt
+import csv
+import glob
+import os
+
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.data import Dataset, DataLoader
+from matplotlib import pyplot as plt
 from torch.optim import Adam
-import pandas as pd
-import glob
+from torch.utils.data import DataLoader, Dataset
 
 BASE_PATH = os.path.join(os.path.dirname(__file__))
 
@@ -100,23 +97,45 @@ def build_mlp(config):
     mods +=[nn.Linear(config.units, config.out_dim)]
     return nn.Sequential(*mods)
 
+
 def load_data(data_path):
-    data = pd.read_csv(data_path)
-    if len(data) < 1:
+    """Read each signal as a (samples, motors) array in motor index order."""
+    signals = ("tau_est_", "tau_cal_", "joint_pos_", "joint_pos_target_", "joint_vel_")
+    with open(data_path, encoding="utf-8-sig", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        header = next((row for row in reader if row), None)
+        if header is None:
+            return None, 0
+        num_motors = sum(name.startswith("tau_est_") for name in header)
+        if not num_motors:
+            raise ValueError(f"{data_path}: missing tau_est_0")
+        indices = []
+        for signal in signals:
+            for motor in range(num_motors):
+                name = f"{signal}{motor}"
+                if header.count(name) != 1:
+                    raise ValueError(f"{data_path}: expected exactly one column named {name}")
+                indices.append(header.index(name))
+
+        def samples():
+            for row in reader:
+                if not row:
+                    continue
+                if len(row) != len(header):
+                    raise ValueError(f"expected {len(header)} fields, got {len(row)}")
+                yield tuple(row[i] for i in indices)
+
+        # Stream only the required columns, ignoring unrelated text fields.
+        try:
+            values = np.fromiter(samples(), dtype=(np.float64, len(indices)))
+        except (ValueError, csv.Error) as exc:
+            raise ValueError(f"{data_path}:{reader.line_num}: {exc}") from exc
+    if values.size == 0:
         return None, 0
+    if not np.isfinite(values).all():
+        raise ValueError(f"{data_path}: non-finite motor data")
+    return dict(zip(signals, np.split(values, len(signals), axis=1), strict=True)), num_motors
 
-    num_motors = sum(1 for col in data.columns if col.startswith("tau_est_"))
-    columns =["tau_est_", "tau_cal_", "joint_pos_", "joint_pos_target_", "joint_vel_"]
-
-    data_dict = {col:[] for col in columns}
-    for col in columns:
-        for i in range(num_motors):
-            data_dict[col].append(data[f"{col}{i}"].values)
-
-    for key in data_dict.keys():
-        data_dict[key] = np.array(data_dict[key]).T
-
-    return data_dict, num_motors
 
 def process_data(data_dict, num_motors, step, config):
 
@@ -161,27 +180,23 @@ def process_data(data_dict, num_motors, step, config):
     
     return xs, ys, valid_indices
 
-def load_and_process_folder(folder_path, step, config):
-    all_xs = []
-    all_ys =[]
-    
-    csv_files = glob.glob(os.path.join(folder_path, "*.csv"))
-    if len(csv_files) == 0:
-        print(f"Error: No CSV files found in directory {folder_path}!")
-        return None, None
-        
-    print(f"Found {len(csv_files)} CSV files. Start processing...")
-    global_num_motors = None
-    
-    for file_path in csv_files:
-        data_dict, num_motors = load_data(file_path)
-        if data_dict is None:
-            continue
 
-        if len(data_dict["tau_est_"]) <= step:
+def _recordings(data_path, step):
+    """Use the same history requirement for the training set and the plot."""
+    files = glob.glob(os.path.join(data_path, "*.csv")) if os.path.isdir(data_path) else [data_path]
+    for file_path in files:
+        data_dict, num_motors = load_data(file_path)
+        if data_dict is None or len(data_dict["tau_est_"]) <= step:
             print(f"Warning: File {os.path.basename(file_path)} is too short. Skipping...")
             continue
-            
+        yield file_path, data_dict, num_motors
+
+
+def load_and_process_folder(folder_path, step, config):
+    all_xs = []
+    all_ys = []
+    global_num_motors = None
+    for file_path, data_dict, num_motors in _recordings(folder_path, step):
         if global_num_motors is None:
             global_num_motors = num_motors
         elif global_num_motors != num_motors:
@@ -189,7 +204,8 @@ def load_and_process_folder(folder_path, step, config):
             continue
             
         xs, ys, _ = process_data(data_dict, num_motors, step, config)
-        
+        if xs is None:
+            continue
         all_xs.append(xs)
         all_ys.append(ys)
         print(f" - Loaded {os.path.basename(file_path)}: {xs.shape[0]} valid samples.")
@@ -259,17 +275,16 @@ def train_actuator_network(xs, ys, actuator_network_path, config):
 
 def train_actuator_network_and_plot_predictions(data_path, actuator_network_path, load_pretrained_model=False, config=None):
     step = 2
+    sample = next(_recordings(data_path, step), None)
+    if sample is None:
+        raise ValueError(f"{data_path}: no CSV recording with at least {step + 1} samples")
+    _, data_dict_for_plot, num_motors = sample
     if load_pretrained_model:
         model = torch.jit.load(actuator_network_path).eval()
-        sample_file = glob.glob(os.path.join(data_path, "*.csv"))[0] if os.path.isdir(data_path) else data_path
-        data_dict_for_plot, num_motors = load_data(sample_file)
     else:
         if os.path.isdir(data_path):
             xs, ys = load_and_process_folder(data_path, step, config)
-            sample_file = glob.glob(os.path.join(data_path, "*.csv"))[0]
-            data_dict_for_plot, num_motors = load_data(sample_file)
         else:
-            data_dict_for_plot, num_motors = load_data(data_path)
             xs, ys, _ = process_data(data_dict_for_plot, num_motors, step, config)
         
         if xs is None: return

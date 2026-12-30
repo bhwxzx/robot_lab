@@ -136,6 +136,70 @@ class SpeedTests(unittest.TestCase):
         torch.testing.assert_close(velocity, before)
 
 
+class WheelResetTests(unittest.TestCase):
+    def setUp(self):
+        from robot_lab.assets.LW import LW_JOINT_NAMES, LW_WHEEL_DEFAULT_JOINT_POS
+
+        self.nominal = torch.tensor([LW_WHEEL_DEFAULT_JOINT_POS[k] for k in LW_JOINT_NAMES])
+        self.defaults = self.nominal.repeat(4, 1)
+        self.defaults[2, 0] += 0.01
+        self.limits = torch.tensor([-1.5, 1.5]).expand(4, 10, 2).clone()
+        data = SimpleNamespace(default_joint_pos=wrapped(self.defaults), default_joint_vel=wrapped(torch.zeros(4, 10)),
+                               soft_joint_pos_limits=wrapped(self.limits))
+        self.robot = SimpleNamespace(cfg=make_lw_cfg("wheel"), data=data, joint_names=LW_JOINT_NAMES,
+                                     write_joint_position_to_sim_index=Mock(), write_joint_velocity_to_sim_index=Mock())
+        self.env = SimpleNamespace(scene={"robot": self.robot}, device="cpu")
+        cfg = SimpleNamespace(params={"avoid_self_collision": True})
+        self.reset = mdp.reset_lw_joints_by_offset(cfg, self.env)
+
+    def test_resample_only_failed_rows_and_write_once(self):
+        ids = torch.tensor([2, 0, 3], dtype=torch.int32)
+        original = self.defaults.clone()
+        first = torch.zeros(3, 10)
+        first[:, 8] = 0.1
+        first[1:, 0] = 0.2
+        second = torch.zeros(2, 10)
+        second[1, 0] = 0.2
+        self.limits[2, 8, 1] = 0.05
+        self.reset.clearance = lambda q: torch.where(q[:, 0] > 0.1, 0.0, 0.001)
+        with patch.object(mdp.events.math_utils, "sample_uniform",
+                          side_effect=[first, second, torch.full((3, 10), 0.3)]) as draw:
+            self.reset(self.env, ids, (-0.2, 0.2), (-0.3, 0.3), True, 0.001, 2)
+        self.assertEqual([tuple(call.args[2]) for call in draw.call_args_list], [(3, 10), (2, 10), (3, 10)])
+        self.assertEqual(self.reset.last_attempts.tolist(), [1, 2, 0])
+        expected = original[ids].clone()
+        expected[0, 8] = 0.05
+        self.robot.write_joint_position_to_sim_index.assert_called_once()
+        self.robot.write_joint_velocity_to_sim_index.assert_called_once()
+        for writer, key, values in ((self.robot.write_joint_position_to_sim_index, "position", expected),
+                                    (self.robot.write_joint_velocity_to_sim_index, "velocity", torch.full((3, 10), 0.3))):
+            self.assertIs(writer.call_args.kwargs["env_ids"], ids)
+            torch.testing.assert_close(writer.call_args.kwargs[key], values)
+        torch.testing.assert_close(self.defaults, original)
+
+    def test_unsafe_fallback_never_written(self):
+        self.reset.clearance = lambda q: q.new_zeros(len(q))
+        with self.assertRaisesRegex(RuntimeError, "nominal fallback"):
+            self.reset(self.env, slice(None), (-0.2, 0.2), (-0.3, 0.3), True, 0.001, 1)
+        self.robot.write_joint_position_to_sim_index.assert_not_called()
+        self.robot.write_joint_velocity_to_sim_index.assert_not_called()
+
+    def test_seeded_full_reset_and_empty_selection(self):
+        def sample():
+            self.reset(self.env, slice(None), (-0.2, 0.2), (-0.3, 0.3), True)
+            return self.robot.write_joint_position_to_sim_index.call_args.kwargs["position"]
+
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(42)
+            pos = sample()
+            torch.manual_seed(42)
+            torch.testing.assert_close(sample(), pos, rtol=0, atol=0)
+        self.assertTrue((self.reset.clearance(pos) >= 0.001).all())
+        self.assertLessEqual((pos - self.defaults).abs().max().item(), 0.200001)
+        self.reset(self.env, torch.empty(0, dtype=torch.int32), (-0.2, 0.2), (-0.3, 0.3), True)
+        self.assertEqual(self.reset.last_attempts.numel(), 0)
+
+
 class ContactHistoryTests(unittest.TestCase):
     def test_self_contact_is_subtracted_before_termination(self):
         net = torch.zeros(3, 4, 1, 3)

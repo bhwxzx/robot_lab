@@ -6,17 +6,21 @@ import shlex
 import subprocess
 import sys
 import unittest
+from functools import partial
 from itertools import product
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import gymnasium as gym
+import torch
 from isaaclab.managers import ObservationTermCfg, RewardTermCfg
+from isaaclab.utils.string import resolve_matching_names
 from isaaclab_rl.entrypoints.backends import train_rsl_rl
 from isaaclab_tasks.utils import resolve_task_config
 
 import robot_lab.tasks  # noqa: F401
-from robot_lab.assets.LW import lw_contact_partners
+from robot_lab.assets.LW import LW_BODY_NAMES, lw_contact_partners
 from scripts.reinforcement_learning.rsl_rl import cli_args
 
 PREFIX = "RobotLab-Isaac-Velocity-Rough-LW-"
@@ -73,6 +77,39 @@ class DistillationConfigTests(unittest.TestCase):
                     self.assertEqual(contact.filter_prim_paths_expr, lw_contact_partners())
                     delay = cfg.events.randomize_actuator_delays.params["strategy"]
                     self.assertEqual(delay, "off" if play else "random")
+
+    def test_teacher_undesired_contacts(self):
+        for mode, play, backend in product(("leg", "wheel"), (True, False), ("ovphysx", "newton_mjwarp")):
+            env, _ = resolve(mode, "teacher", play, backend)
+            term = env.rewards.undesired_contacts
+            self.assertEqual((term.weight, term.params["threshold"]), (-1.0, 5.0))
+            cases = [
+                ({"right_wheel_link": 50.0, "left_wheel_link": 50.0}, 2.0 if mode == "leg" else 0.0),
+                ({"right_foot_link": 50.0, "left_foot_link": 50.0}, 0.0),
+                ({"base_link": 50.0}, 1.0),
+                ({"base_link": 50.0, "right_foot_link": -50.0}, 1.0),
+                ({"left_hip_link": 10.0, "right_thigh_link": 10.0}, 2.0),
+                ({"right_shank_link": 5.0}, 0.0),
+                ({"right_shank_link": 5.1}, 1.0),
+                ({}, 0.0),
+            ]
+            for names in (LW_BODY_NAMES, LW_BODY_NAMES[::-1]):
+                with self.subTest(mode=mode, play=play, backend=backend, first_sensor=names[0]):
+                    forces = torch.zeros(len(cases), env.scene.contact_forces.history_length, len(names), 3)
+                    for row, (loads, _) in enumerate(cases):
+                        for body, force in loads.items():
+                            forces[row, 0, names.index(body), 2] = force
+                    sensor = SimpleNamespace(
+                        num_sensors=len(names),
+                        find_sensors=partial(resolve_matching_names, list_of_strings=names),
+                        data=SimpleNamespace(net_normal_forces_w_history=SimpleNamespace(torch=forces)),
+                    )
+                    sensors = {"contact_forces": sensor}
+                    scene = SimpleNamespace(sensors=sensors)
+                    resolved = term.copy()
+                    resolved.params["sensor_cfg"].resolve(sensors)
+                    counts = resolved.func(SimpleNamespace(scene=scene), **resolved.params)
+                    torch.testing.assert_close(counts, torch.tensor([count for _, count in cases]))
 
     def test_isolation(self):
         _, s = resolve("leg", "student")

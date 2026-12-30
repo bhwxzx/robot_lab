@@ -35,8 +35,15 @@ robot_lab = "robot_lab.tasks"
 # dependency-only root. Its component versions differ from the release tag.
 [dependency-groups]
 dev = [
-    "isaaclab-dev[ovphysx,rsl-rl]",
+    "isaaclab-dev[ovphysx,rsl-rl,video]",
     {include-group = "nvidia"},
+    {include-group = "evaluation"},
+]
+# LW evaluation uses the bundled FFmpeg encoder and runs exported ONNX policies on CPU.
+evaluation = [
+    "imageio-ffmpeg==0.6.0",
+    "onnxruntime==1.32.0",
+    "onnxsim==0.9.0",
 ]
 # Select the upstream NVIDIA index for the CUDA runtime and Warp wheels.
 nvidia = [

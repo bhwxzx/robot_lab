@@ -2,25 +2,20 @@
 
 ## Version 5 batch events
 
-New finite batches write one `evaluation_batch` event under `<run>/events/` after
-sealing the manifest. It uses the v4 identity/config/evidence availability contract
-and adds a manifest reference that revalidates every completed case, all failure/log
-records, the finite contract and report hashes. Context v2/config v2 are supported.
-No per-case events are emitted. Adopted summaries of existing cases do not duplicate
-historical events. Selection/export/archive events remain independent.
+Use `query_tuning_experience.py` to check which historical events are relevant
+to the current run. The query never selects parameters or changes training state.
 
-Query scans both legacy run-root JSON and `events/*.json`, applying the same bounded,
-non-symlink and schema checks. V5 batch events are evidence records, not parameter
-outcomes: `outcome.status` is unavailable and direct parameter changes remain false.
-The automatic event records unknown observation/deployment fingerprints honestly;
-unknown context cannot become compatible history. V1-v4 classifications and actual
-baseline/change/result-window requirements remain unchanged.
+After sealing the manifest, a finite batch writes one `evaluation_batch` event
+under `<run>/events/`. It retains the v4 evidence requirements and adds a
+manifest reference for revalidating completed cases, failures, logs, the batch
+contract and report hashes. Individual cases emit no events. Adopting summaries
+of existing cases does not duplicate history. Selection, export and archive
+events remain independent.
 
-
-Use `scripts/query_tuning_experience.py` to find historical tuning events that
-may be relevant to the current run. The query is an inventory and
-compatibility check. It never selects a parameter, generates an experiment,
-or changes training state.
+V5 records batch evidence with `outcome.status` set to `unavailable`. Automatic
+events mark unknown observation or deployment fingerprints as `unknown`, which
+prevents a compatibility match. The baseline, change and result-window
+requirements for outcome evidence still apply.
 
 ## Contents
 
@@ -32,47 +27,60 @@ or changes training state.
 
 ## Query contract
 
-Pass an existing absolute history root and the complete current context:
+Run from the repository root with the project's Python 3.12 environment
+active (`isaaclab-3.1` or the isolated environment built from `uv.lock`).
+Set `ABSOLUTE_POLICY_TUNING_ROOT` to the existing absolute history directory,
+normally `<repository>/learnings/policy_tuning`. Each `<run>` below means
+`<root>/<task>/<run-id>`.
+
+Use the matching [configuration capture receipt](effective-training-config.md#capture-contract).
+The context and configuration schemas determine their paths relative to `<run>`.
+
+| Schema | `CONTEXT_PATH` for `--run-identity` | Configuration file | Receipt field for `EFFECTIVE_CONFIG_PATH` |
+|---|---|---|---|
+| v2 | `provenance/context-<sha256>.json` | `provenance/config-<sha256>.json` | `path` |
+| v1 | `evidence/source/identity-<snapshot-id>.json` | `evidence/source/effective-config-<snapshot-id>.json` | `evidence_path` |
+
+Pass absolute paths. For v1, set `CONTEXT_PATH` to the existing
+`SOURCE_IDENTITY_PATH`. Each v2 filename uses its own file's hash. In both
+versions, set `EFFECTIVE_CONFIG_SHA256` to the configuration receipt's
+`sha256`. Supply the current observation and deployment fingerprints, using
+`unknown` for any that cannot be established.
 
 ```bash
-conda run -n isaacsim-5.1 python \
+python -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/query_tuning_experience.py \
   --root "$ABSOLUTE_POLICY_TUNING_ROOT" \
-  --run-identity "$SOURCE_IDENTITY_PATH" \
+  --run-identity "$CONTEXT_PATH" \
   --effective-config "$EFFECTIVE_CONFIG_PATH" \
   --effective-config-sha256 "$EFFECTIVE_CONFIG_SHA256" \
   --observation-fingerprint "$OBSERVATION_FINGERPRINT" \
   --deployment-fingerprint "$DEPLOYMENT_FINGERPRINT"
 ```
 
-The query revalidates the current identity and effective-config artifact, then
-derives task, algorithm, host ID, run ID, and reward fingerprint. It rejects a
-current artifact outside that run's `evidence/source/` directory, a mismatched
-whole-file SHA-256, or any internally inconsistent embedded YAML evidence.
+The query revalidates the current identity and configuration, then derives
+the task, algorithm, host ID, run ID and reward fingerprint. It rejects a
+configuration path inconsistent with the artifact's version or run, a
+whole-file hash mismatch or inconsistent embedded YAML.
 
-The tool scans only direct event files matching
-`<root>/<task>/<run-id>/*.json`. It does not recurse into `evidence/`, invoke
-Git, contact another host, or write an output file. JSON is emitted only to
-stdout. `--max-events` and `--max-event-bytes` bound the scan; exceeding the
-event-count limit is an error, while oversized event files are reported as
-invalid history.
+Event versions determine where the query looks for events across runs of
+the same task. Versions 1–4 live directly in `<run>/*.json`. Version 5 lives
+in `<run>/events/*.json`. The scan skips hidden files and does not recurse
+into `evidence/` or `provenance/`. It reads referenced evidence separately
+and prints JSON to stdout without writing files or contacting another host.
+Exceeding `--max-events` stops the query. Files larger than `--max-event-bytes`
+are reported as invalid history.
 
-Each event must:
+Each event must pass `record_tuning_experience.py` validation and match its
+task, run directory and immutable filename derived from `recorded_at` and
+`event_id`. The query requires regular files with no symlinks along the path.
+It hashes the exact event bytes and rejects files that change during reading.
 
-- pass `record_tuning_experience.py` validation;
-- be a regular non-symlinked file under non-symlinked task and run paths;
-- match the task and run ID encoded by its storage directory;
-- use the immutable filename derived from `recorded_at` and `event_id`.
-
-Every version-3, version-4 or version-5 event must also reference one effective-config
-artifact under its own `evidence/source/` directory. For events whose
-algorithm, host, observation, and deployment context match the current query,
-the tool verifies that artifact's path, whole-file SHA-256, run identity,
-reward fingerprint, and internal semantic fingerprints before classifying it
-as usable history.
-
-The query hashes the exact event bytes. A file that changes during reading is
-rejected rather than classified.
+Every v3, v4 or v5 event references a configuration under its own run using
+the layout above. Comparison requires a known, matching algorithm, host ID,
+observation fingerprint and deployment fingerprint. Before comparing, the
+query verifies the historical configuration's path, whole-file SHA-256,
+run identity, reward fingerprint and internal semantic fingerprints.
 
 ## Version-4 evidence contract
 

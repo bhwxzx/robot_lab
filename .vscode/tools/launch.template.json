@@ -27,40 +27,6 @@
             "args": ["--task", "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0", "--num_envs", "1", "--checkpoint", "latest"],
             "program": "${workspaceFolder}/scripts/reinforcement_learning/rsl_rl/play.py",
             "console": "integratedTerminal",
-        },
-
-        // For script execution inside a Docker
-        {
-            "name": "Docker: Current File",
-            "type": "debugpy",
-            "request": "launch",
-            "program": "${file}",
-            "console": "integratedTerminal",
-            "env": {
-                "PYTHONPATH": "${env:PYTHONPATH}:${workspaceFolder}"
-            }
-        },
-        {
-            "name": "Docker: Train LW Leg PPO",
-            "type": "debugpy",
-            "request": "launch",
-            "args": ["--task", "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0", "--num_envs", "4096", "--headless", "--logger", "tensorboard"],
-            "program": "${workspaceFolder}/scripts/reinforcement_learning/rsl_rl/train.py",
-            "console": "integratedTerminal",
-            "env": {
-                "PYTHONPATH": "${env:PYTHONPATH}:${workspaceFolder}"
-            }
-        },
-        {
-            "name": "Docker: Play LW Leg PPO",
-            "type": "debugpy",
-            "request": "launch",
-            "args": ["--task", "RobotLab-Isaac-Velocity-Flat-LW-leg-normal-ppo-v0", "--num_envs", "1", "--checkpoint", "latest"],
-            "program": "${workspaceFolder}/scripts/reinforcement_learning/rsl_rl/play.py",
-            "console": "integratedTerminal",
-            "env": {
-                "PYTHONPATH": "${env:PYTHONPATH}:${workspaceFolder}"
-            }
         }
     ]
 }

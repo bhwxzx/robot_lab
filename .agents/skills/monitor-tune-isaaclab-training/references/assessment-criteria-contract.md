@@ -95,15 +95,23 @@ approval hash automatically after changing the contract.
 
 ## Validation and assessment
 
-Validate without changing the file:
+Run the read-only validator from the repository root with Python 3.12 active
+in `isaaclab-3.1` or the isolated environment built from this project's
+`uv.lock`. Set `CRITERIA_PATH` to the absolute path of the criteria JSON.
+Supply all six expected scope values from the current run when checking
+eligibility. Omit all six only to inspect the document without comparing scope.
 
 ```bash
-conda run -n isaacsim-5.1 python \
+python -B \
   .agents/skills/monitor-tune-isaaclab-training/scripts/validate_assessment_criteria.py \
-  /absolute/criteria.json \
-  --task EXACT_TASK --run-id EXACT_RUN --backend EXACT_BACKEND \
-  --profile-id EXACT_PROFILE --algorithm EXACT_ALGORITHM --runner EXACT_RUNNER
+  "$CRITERIA_PATH" \
+  --task "$TASK" --run-id "$RUN_ID" --backend "$BACKEND" \
+  --profile-id "$PROFILE_ID" --algorithm "$ALGORITHM" --runner "$RUNNER"
 ```
+
+The validator can exit successfully for a draft. Require `status: approved`
+and `eligible: true` in the report from the full scope check before using
+the criteria for a decision.
 
 The report records the resolved absolute criteria path, whole-file SHA-256,
 canonical contract SHA-256, approval receipt, scope, mismatches, and errors.

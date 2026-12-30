@@ -1,4 +1,26 @@
 #!/usr/bin/env bash
+# 在 Rough 地形训练教师策略，或用教师策略蒸馏学生策略。
+#
+# 示例（仓库根目录，isaaclab-3.1 环境，按需替换检查点路径）
+#   bash scripts/start_distil.sh --type wheel --stage all
+#   bash scripts/start_distil.sh --stage teacher --resume --checkpoint /path/to/teacher/model_1000.pt
+#   bash scripts/start_distil.sh --stage student --checkpoint /path/to/teacher/model_5000.pt
+#   bash scripts/start_distil.sh --stage student --resume --checkpoint /path/to/student/model_1000.pt
+#
+# 可选参数
+#   --type MODE              leg（默认）或 wheel
+#   --stage STAGE            all（默认，验证教师末次检查点后新训学生）、teacher 或 student
+#   --resume                 恢复当前阶段，all 从教师阶段恢复
+#   --checkpoint FILE        仅 student 或 --resume 时必填，必须是已有的本地文件
+#                            新训学生用教师检查点，续训学生用学生检查点，其余续训用教师检查点
+#   --num_envs N             并行环境数，正整数，省略时沿用各阶段的任务配置
+#   --physics NAME           ovphysx（默认）或 newton_mjwarp
+#   --logger NAME            tensorboard（默认）或 wandb
+#   --tensorboard            启动本机面板，默认只记录日志
+#   --open-tensorboard       启动面板并打开浏览器
+#   --tb-port PORT           面板端口 1～65535，默认 6006，需启用面板
+#   -h, --help               显示帮助并退出
+
 # Run in the isaaclab-3.1 environment. Each stage gets a fresh simulator process.
 set -euo pipefail
 

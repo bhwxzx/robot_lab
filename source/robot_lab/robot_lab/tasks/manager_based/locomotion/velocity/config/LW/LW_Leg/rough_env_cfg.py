@@ -44,6 +44,11 @@ def _foot_contact_sensor() -> SceneEntityCfg:
     )
 
 
+def _stance_width_feet() -> SceneEntityCfg:
+    """feet_distance_y_exp targets +Y (left) first, independently of contact sensor order."""
+    return SceneEntityCfg("robot", body_names=["left_foot_link", "right_foot_link"], preserve_order=True)
+
+
 @configclass
 class LWLegObservationsCfg(ObservationsCfg):
     """Observation specifications for the MDP."""
@@ -462,7 +467,7 @@ class LWLegRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.scene.robot = LW_LEG_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.configure_lw_sensors()
         # self.scene.height_scanner.pattern_cfg = patterns.GridPatternCfg(resolution=0.05, size=(0.8, 0.5)),
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
+        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG.replace(curriculum=True)
         self.scene.terrain.max_init_terrain_level = 5
 
         # ------------------------------Observations------------------------------
@@ -618,7 +623,7 @@ class LWLegRoughTeacherEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.feet_height_body.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_distance_y_exp.weight = 7.5
         self.rewards.feet_distance_y_exp.params["stance_width"] = 0.42 # 0.42
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
+        self.rewards.feet_distance_y_exp.params["asset_cfg"] = _stance_width_feet()
         self.rewards.feet_distance_penalize.weight = -100.0
         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.2
 
@@ -833,7 +838,7 @@ class LWLegRoughStudentEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.scene.robot = LW_LEG_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.configure_lw_sensors()
         # self.scene.height_scanner.pattern_cfg = patterns.GridPatternCfg(resolution=0.05, size=(0.8, 0.5)),
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
+        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG.replace(curriculum=True)
         self.scene.terrain.max_init_terrain_level = 5
 
         # ------------------------------Observations------------------------------
@@ -919,6 +924,7 @@ class LWLegRoughStudentEnvCfg_Play(LWLegRoughStudentEnvCfg):
         super().__post_init__()
 
         self.curriculum.terrain_levels = None
+        self.scene.terrain.terrain_generator.curriculum = False
         self.commands.base_velocity.ranges.lin_vel_x = (-0.7, 0.7)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
@@ -1234,7 +1240,7 @@ class LWLegRoughNormalPPOEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.feet_height_body.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_distance_y_exp.weight = 10.0
         self.rewards.feet_distance_y_exp.params["stance_width"] = 0.42 # 0.42
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
+        self.rewards.feet_distance_y_exp.params["asset_cfg"] = _stance_width_feet()
         self.rewards.feet_distance_penalize.weight = -100.0
         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.2
 
@@ -1443,7 +1449,7 @@ class LWLegRoughDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.scene.robot = LW_LEG_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.configure_lw_sensors()
         self.scene.height_scanner.pattern_cfg = patterns.GridPatternCfg(resolution=0.05, size=(1.6, 1.0))
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
+        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG.replace(curriculum=True)
 
         # ------------------------------Observations------------------------------
         self.observations.policy.joint_pos.func = mdp.joint_pos_rel_without_wheel
@@ -1618,7 +1624,7 @@ class LWLegRoughDwaqEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.rewards.track_adaptive_swing_height.params["asset_cfg"].body_names = [self.foot_link_name]
         self.rewards.feet_distance_y_exp.weight = 6.0
         self.rewards.feet_distance_y_exp.params["stance_width"] = 0.40 # 0.42
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
+        self.rewards.feet_distance_y_exp.params["asset_cfg"] = _stance_width_feet()
         self.rewards.feet_distance_penalize.weight = -100.0
         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.2
 
@@ -1650,6 +1656,7 @@ class LWLegRoughDwaqEnvCfg_Play(LWLegRoughDwaqEnvCfg):
         super().__post_init__()
 
         self.curriculum.terrain_levels = None
+        self.scene.terrain.terrain_generator.curriculum = False
         self.commands.base_velocity.ranges.lin_vel_x = (-1.0, 1.0)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)
@@ -1935,7 +1942,7 @@ class LWLegRoughAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.scene.robot = LW_LEG_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.configure_lw_sensors()
         # self.scene.height_scanner.pattern_cfg = patterns.GridPatternCfg(resolution=0.05, size=(0.8, 0.5)),
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
+        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG.replace(curriculum=True)
 
         # ------------------------------Observations------------------------------
         self.observations.policy.joint_pos.func = mdp.joint_pos_rel_without_wheel
@@ -2021,6 +2028,7 @@ class LWLegRoughAmpEnvCfg_Play(LWLegRoughAmpEnvCfg):
         super().__post_init__()
 
         self.curriculum.terrain_levels = None
+        self.scene.terrain.terrain_generator.curriculum = False
         self.events.randomize_actuator_delays.params["strategy"] = "off"
         self.events.randomize_actuator_gains = None
         self.events.randomize_apply_external_force_torque = None
@@ -2168,7 +2176,7 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.events.randomize_rigid_body_mass_others.params["asset_cfg"].body_names = [
             "right_.*", "left_.*",
             ]
-        
+
         self.events.randomize_com_positions.params["com_range"] = {"x": (-0.075, 0.075), "y": (-0.075, 0.075), "z": (-0.075, 0.075)}
         self.events.randomize_com_positions.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.randomize_reset_joints.func = mdp.reset_lw_joints_by_offset
@@ -2178,7 +2186,7 @@ class LWLegRoughCommandAmpEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.events.randomize_apply_external_force_torque.params["asset_cfg"].body_names = [self.base_link_name]
         self.events.add_joint_default_pos.params["asset_cfg"].joint_names = self.joint_names_without_wheels
         self.events.randomize_actuator_gains.params["asset_cfg"].joint_names = self.joint_names
-                
+
         self.events.push_robot_hard = None
         self.events.randomize_actuator_gains.params["distribution"] = "uniform"
         self.events.randomize_actuator_gains.params["stiffness_distribution_params"] = (0.8, 1.2)
@@ -2527,7 +2535,7 @@ class LWLegRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
         self.scene.robot = LW_LEG_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
         self.configure_lw_sensors()
         # self.scene.height_scanner.pattern_cfg = patterns.GridPatternCfg(resolution=0.05, size=(0.8, 0.5)),
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
+        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG.replace(curriculum=True)
         self.scene.terrain.max_init_terrain_level = 5
 
         # ------------------------------Observations------------------------------
@@ -2709,7 +2717,7 @@ class LWLegRoughRoaEnvCfg(LocomotionVelocityRoughEnvCfg):
 
         self.rewards.feet_distance_y_exp.weight = 3.0
         self.rewards.feet_distance_y_exp.params["stance_width"] = 0.42 # 0.42
-        self.rewards.feet_distance_y_exp.params["asset_cfg"].body_names = [self.foot_link_name]
+        self.rewards.feet_distance_y_exp.params["asset_cfg"] = _stance_width_feet()
         self.rewards.feet_distance_penalize.weight = -100.0
         self.rewards.feet_distance_penalize.params["min_feet_distance"] = 0.35 # 0.38
         self.rewards.feet_distance_penalize.params["max_feet_distance"] = 1.5
@@ -2748,8 +2756,6 @@ class LWLegRoughRoaEnvCfg_Play(LWLegRoughRoaEnvCfg):
     def __post_init__(self):
         super().__post_init__()
 
-        # self.curriculum.terrain_levels = None
-        self.scene.terrain.terrain_generator = BLIND_ROUGH_AND_STAIRS_TERRAINS_CFG
         self.commands.base_velocity.ranges.lin_vel_x = (-0.8, 0.8)
         self.commands.base_velocity.ranges.lin_vel_y = (-0.0, 0.0)
         self.commands.base_velocity.ranges.ang_vel_z = (-0.5, 0.5)

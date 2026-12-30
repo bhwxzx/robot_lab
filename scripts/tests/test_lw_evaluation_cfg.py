@@ -5,13 +5,21 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr
+from copy import deepcopy
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import gymnasium as gym
+import yaml
+from isaaclab.utils import to_dict
+from isaaclab.utils.io.yaml import _Dumper
+from isaaclab_tasks.utils import resolve_task_config
+
 import robot_lab.tasks  # noqa: F401
 from scripts.reinforcement_learning.rsl_rl import evaluate_policy
 from scripts.reinforcement_learning.rsl_rl.cli_args import validate_lw_task
 from scripts.reinforcement_learning.rsl_rl.evaluation.native import PHYSICS, check_request, launch_options, resolve_config
+from scripts.reinforcement_learning.rsl_rl.evaluation.policy import check_configuration, check_wheel_environment
 
 PREFIX = "RobotLab-Isaac-Velocity-Flat-LW-leg-"
 SCENARIO = dict(num_envs=4, seed=42, command_schedule=[], scenario_overrides={"observations.policy.enable_corruption": False})
@@ -168,17 +176,77 @@ class NativeConfigTests(unittest.TestCase):
 
 
 class EffectiveSnapshotTests(unittest.TestCase):
+    def test_wheel_physical_settings(self):
+        task = "RobotLab-Isaac-Velocity-Rough-LW-wheel-Roa-v0"
+        cfg, _ = resolve_config(task, SCENARIO, physics="newton_mjwarp")
+        root = yaml.compose(yaml.dump(to_dict(cfg), Dumper=_Dumper, sort_keys=False))
+        changes = {
+            "spawn.func": lambda c: setattr(c.scene.robot.spawn, "func", None),
+            "joint_ordering": lambda c: setattr(c.scene.robot, "joint_ordering", c.scene.robot.joint_ordering[::-1]),
+            "body_ordering": lambda c: setattr(c.scene.robot, "body_ordering", c.scene.robot.body_ordering[::-1]),
+            "joint_pos.left_hip_joint": lambda c: c.scene.robot.init_state.joint_pos.update(left_hip_joint=0.2),
+            "actuators.legs.class_type": lambda c: setattr(c.scene.robot.actuators["legs"], "class_type", None),
+            "actuators.legs.stiffness": lambda c: setattr(c.scene.robot.actuators["legs"], "stiffness", 50.0),
+            "actuator_effort_limit": lambda c: setattr(c.scene.robot.actuators["wheels"], "actuator_effort_limit", 5.0),
+            "max_delay": lambda c: setattr(c.scene.robot.actuators["legs"], "max_delay", 3),
+            "enabled_self_collisions": lambda c: setattr(c.scene.robot.spawn.articulation_props[0],
+                                                         "enabled_self_collisions", False),
+            "self_collision_enabled": lambda c: setattr(c.scene.robot.spawn.articulation_props[1],
+                                                        "self_collision_enabled", False),
+            "base_contact_forces.prim_path": lambda c: setattr(c.scene.base_contact_forces, "prim_path",
+                                                              "{ENV_REGEX_NS}/Robot/base_link"),
+            "filter_prim_paths_expr": lambda c: c.scene.base_contact_forces.filter_prim_paths_expr.reverse(),
+            "base_contact_forces.history_length": lambda c: setattr(c.scene.base_contact_forces, "history_length", 3),
+            "contact_forces.history_length": lambda c: setattr(c.scene.contact_forces, "history_length", 4),
+            "contact_forces.update_period": lambda c: setattr(c.scene.contact_forces, "update_period", 0.02),
+            "avoid_self_collision": lambda c: c.events.randomize_reset_joints.params.update(avoid_self_collision=False),
+            "min_clearance": lambda c: c.events.randomize_reset_joints.params.update(min_clearance=0.002),
+            "max_sampling_attempts": lambda c: c.events.randomize_reset_joints.params.pop("max_sampling_attempts"),
+            "illegal_contact.func": lambda c: setattr(c.terminations.illegal_contact, "func", None),
+            "illegal_contact.params.threshold": lambda c: c.terminations.illegal_contact.params.update(threshold=4.0),
+            "undesired_contacts.weight": lambda c: setattr(c.rewards.undesired_contacts, "weight", 0.0),
+            "undesired_contacts.params.sensor_cfg.body_names": lambda c:
+                c.rewards.undesired_contacts.params["sensor_cfg"].body_names.append(".*wheel_link"),
+        }
+        for field, change in changes.items():
+            with self.subTest(field=field):
+                candidate = deepcopy(cfg)
+                change(candidate)
+                with self.assertRaises(ValueError) as caught:
+                    check_wheel_environment(root, candidate)
+                self.assertIn(field, str(caught.exception))
+                self.assertIn("training=", str(caught.exception))
+                self.assertIn("current=", str(caught.exception))
+        check_wheel_environment(root, cfg)
+
+    def test_wheel_only_declared_scenario_changes_are_allowed(self):
+        task = "RobotLab-Isaac-Velocity-Flat-LW-wheel-Dwaq-v0"
+        cfg, agent = resolve_task_config(task, "rsl_rl_cfg_entry_point", overrides=[])
+        sources = {k: {"content_utf8": yaml.dump(to_dict(v), Dumper=_Dumper, sort_keys=False)}
+                   for k, v in (("agent", agent), ("environment", cfg))}
+        config = dict(source_files=sources, log_directory="/fixture", resolved_identity=dict(
+            runner_class=agent.class_name, algorithm_class=agent.algorithm.class_name))
+        identity = dict(task=task, runner="OnPolicyRunner", algorithm="DwaqPPO", backend="rsl_rl")
+        options = {"observations.policy.enable_corruption": False,
+                   "env.events.randomize_reset_joints.params.position_range": [-0.05, 0.05],
+                   "events.randomize_actuator_delays.params.strategy": "fixed",
+                   "events.randomize_actuator_delays.params.fixed_steps.legs": 1}
+        scenario = dict(SCENARIO, scenario_overrides=options)
+        plan = SimpleNamespace(checkpoint={"path": "/fixture/model_13.pt"}, scenario_contract=scenario)
+        live, restored = resolve_config(task, scenario)
+        check_configuration(live, restored, identity, config, plan)
+        self.assertEqual(live.scene.base_contact_forces.prim_path, "{ENV_REGEX_NS}/Robot/Geometry/base_link")
+        live.events.randomize_reset_joints.params["position_range"] = [-0.1, 0.1]
+        with self.assertRaisesRegex(ValueError, "position_range"):
+            check_configuration(live, restored, identity, config, plan)
+        live.events.randomize_reset_joints.params["position_range"] = [-0.05, 0.05]
+        live.events.randomize_reset_joints.params["avoid_self_collision"] = False
+        with self.assertRaisesRegex(ValueError, "avoid_self_collision"):
+            check_configuration(live, restored, identity, config, plan)
+
     def test_registered_snapshots_and_overrides(self):
-        import sys
         from pathlib import Path
-        from types import SimpleNamespace
 
-        import yaml
-        from isaaclab.utils import to_dict
-        from isaaclab.utils.io.yaml import _Dumper
-        from isaaclab_tasks.utils import resolve_task_config
-
-        from scripts.reinforcement_learning.rsl_rl.evaluation.policy import check_configuration
         sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".agents/skills/monitor-tune-isaaclab-training/scripts"))
         from algorithm_profiles import lw_task, lw_classes
         from capture_effective_training_config import lw_replay_options

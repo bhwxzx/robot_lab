@@ -59,7 +59,9 @@ def _check_lw_models(task: str, data: dict, required: tuple[str, ...]) -> None:
             raise ValueError(f"Nonfinite weights in {name}")
 
 
-def check_lw_checkpoint(path: Path, task: str, *, resume: bool, expected_iteration: int | None = None) -> int:
+def check_lw_checkpoint(
+    path: Path, task: str, *, resume: bool, resume_optimizer_state: bool = True, expected_iteration: int | None = None
+) -> int:
     """Check a local LW checkpoint before launching the next simulator process."""
     check_rsl_rl_installation()
     import torch
@@ -80,8 +82,8 @@ def check_lw_checkpoint(path: Path, task: str, *, resume: bool, expected_iterati
         required = ("actor",)
     if ("actor_state_dict" in data) == ("student_state_dict" in data):
         raise ValueError("Expected an unambiguous PPO or distillation checkpoint.")
-    if resume and "optimizer_state_dict" not in data:
-        raise ValueError("Resuming requires optimizer state.")
+    if resume and resume_optimizer_state and "optimizer_state_dict" not in data:
+        raise ValueError("Checkpoint is missing the requested optimizer state.")
     _check_lw_models(task, data, required)
     iteration = data.get("iter")
     if not isinstance(iteration, int) or iteration < 0 or "infos" not in data:
@@ -142,11 +144,10 @@ def main(argv: list[str]) -> int:
               "--tensorboard, --open-tensorboard and --tb-port PORT.")
         task_args = [f"--task={options.task}"] if options.task else []
         return run_train_cli([*backend, "--help", *task_args])
-    argv = [f"--task={options.task}", f"--agent={options.agent}", *argv]
+    argv = cli_args.native_argv([f"--task={options.task}", f"--agent={options.agent}", *argv])
     # Inspect native flags without consuming them or reordering Hydra overrides.
     probe = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    probe.add_argument("--checkpoint", default="")
-    probe.add_argument("--resume", action="store_true")
+    probe.add_argument("--checkpoint")
     probe.add_argument("--logger")
     native, remaining = probe.parse_known_args(argv)
     logger = native.logger
@@ -157,9 +158,17 @@ def main(argv: list[str]) -> int:
     if logger == "wandb":
         check_wandb()
     lw = options.task.startswith("RobotLab-Isaac-Velocity-Rough-LW-")
-    if lw and options.task.endswith("-student-v0"):
-        if native.checkpoint and Path(native.checkpoint).is_file():
-            check_lw_checkpoint(Path(native.checkpoint), options.task, resume=native.resume)
+    if lw and options.task.endswith("-student-v0") and native.checkpoint:
+        checkpoint = Path(native.checkpoint)
+        if checkpoint.is_file():
+            args, agent = cli_args.resolve_train_agent(argv)
+            check_lw_checkpoint(
+                checkpoint, options.task, resume=agent.resume, resume_optimizer_state=args.resume_optimizer_state
+            )
+            if not agent.resume and not args.resume_optimizer_state:
+                # Only the default RSL-RL load path recognizes a PPO actor as a Teacher.
+                # It already leaves the new Student's optimizer and iteration untouched.
+                argv = [arg for arg in argv if arg != "--no-resume_optimizer_state"]
     # The native training backend suppresses KeyboardInterrupt inside learn(). Report interruption
     # even if the final model already exists, so a shell pipeline cannot start the next stage.
     interrupted = False
@@ -173,7 +182,7 @@ def main(argv: list[str]) -> int:
     if lw and options.task.endswith(("-teacher-v0", "-student-v0")):
         previous = signal.signal(signal.SIGINT, on_interrupt)
     try:
-        launch_args = cli_args.amp_train_argv(options.task, cli_args.native_argv(argv))
+        launch_args = cli_args.amp_train_argv(options.task, argv)
         with tensorboard_utils.training_dashboard(enabled, options, launch_args):
             result = run_train_cli([*backend, *launch_args])
         return 130 if interrupted else result

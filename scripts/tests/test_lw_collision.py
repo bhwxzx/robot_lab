@@ -87,6 +87,64 @@ class LWCollisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             diagnostic_pairs("unexpected")
 
+    def test_wheel_reset_projections_match_complete_meshes(self):
+        """Compare the reduced GPU model on CPU with full USD points and independent URDF kinematics."""
+        import numpy as np
+        import torch
+        from scipy.spatial.transform import Rotation
+        from robot_lab.tasks.manager_based.locomotion.velocity.mdp.events import _WheelFootClearance
+
+        source = ET.parse(LW_URDF_PATH)
+        points = {}
+        joints = {}
+        cache = UsdGeom.XformCache()
+        for prim in Usd.PrimRange(self.robot, Usd.TraverseInstanceProxies()):
+            if prim.IsA(UsdPhysics.RevoluteJoint):
+                joints[prim.GetName()] = UsdPhysics.RevoluteJoint(prim)
+            if prim.HasAPI(UsdPhysics.CollisionAPI):
+                owner = prim.GetParent()
+                while not owner.HasAPI(UsdPhysics.RigidBodyAPI):
+                    owner = owner.GetParent()
+                if owner.GetName() in ("base_link", "right_foot_link", "left_foot_link"):
+                    matrix, _ = cache.ComputeRelativeTransform(prim, owner)
+                    np.testing.assert_allclose(matrix, np.eye(4), atol=1e-7)
+                    points[owner.GetName()] = np.asarray(UsdGeom.Mesh(prim).GetPointsAttr().Get(), dtype=float)
+
+        default = make_lw_cfg("wheel").init_state.joint_pos
+        rng = np.random.default_rng(2718)
+        q = np.array([default[j] for j in LW_JOINT_NAMES]) + rng.uniform(-0.21, 0.21, (128, 10))
+        q[0] = [default[j] for j in LW_JOINT_NAMES]
+        gaps = []
+        for side, sign in (("right", -1), ("left", 1)):
+            rotation = Rotation.identity(len(q))
+            offset = np.zeros((len(q), 3))
+            for part in ("hip", "thigh", "shank", "foot"):
+                name = f"{side}_{part}_joint"
+                joint = source.find(f"joint[@name='{name}']")
+                origin = joint.find("origin")
+                xyz = np.fromstring(origin.get("xyz"), sep=" ")
+                axis = np.fromstring(joint.find("axis").get("xyz"), sep=" ")
+                usd = joints[name]
+                np.testing.assert_allclose(usd.GetLocalPos0Attr().Get(), xyz, atol=1e-7)
+                np.testing.assert_allclose(usd.GetLocalPos1Attr().Get(), 0.0, atol=1e-7)
+                frame = usd.GetLocalRot0Attr().Get()
+                self.assertEqual(frame, usd.GetLocalRot1Attr().Get())
+                direction = np.eye(3)["XYZ".index(usd.GetAxisAttr().Get())]
+                np.testing.assert_allclose(frame.Transform(tuple(direction)), axis, atol=1e-7)
+                offset += rotation.apply(xyz)
+                rotation *= Rotation.from_euler("xyz", np.fromstring(origin.get("rpy"), sep=" "))
+                rotation *= Rotation.from_rotvec(q[:, LW_JOINT_NAMES.index(name), None] * axis)
+            axes = np.array([[-0.10, sign, 0.0], [-0.02, sign, 0.04]])
+            axes /= np.linalg.norm(axes, axis=-1, keepdims=True)
+            base = (points["base_link"] @ axes.T).max(0)
+            projected = (axes @ rotation.as_matrix()) @ points[f"{side}_foot_link"].T
+            gaps.append((projected.min(-1) + offset @ axes.T - base).max(1))
+        expected = np.minimum(*gaps)
+        measured = _WheelFootClearance("cpu")(torch.tensor(q, dtype=torch.float32))
+        np.testing.assert_allclose(measured.numpy(), expected, atol=1e-6)
+        self.assertGreater(expected[0], 0.001)
+        self.assertLess(expected.min(), 0.0)
+
     def test_newton_colliders(self):
         check_mesh_ownership(self, self.robot)
 
